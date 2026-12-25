@@ -109,7 +109,7 @@ func Explore(t *testing.T, workflowFile string, opts Options) *Report {
 	}
 	for i := range result.Failures {
 		if err := target.Write(runner.Definition.Name, &result.Failures[i]); err != nil {
-			t.Fatalf("relabtest: %v", err)
+			t.Errorf("relabtest: %v", err)
 		}
 	}
 	full := explore.NewReport(runner.Definition.Name, runner.Definition.Version, opts.Seed, result)

@@ -24,7 +24,13 @@ type ExitError struct{ Code int }
 
 func (e ExitError) Error() string { return fmt.Sprintf("exit status %d", e.Code) }
 
-func newExploreCmd(g *global) *cobra.Command {
+// recordedExploration is what --json prints: the report, and what made it.
+type recordedExploration struct {
+	Provenance
+	*explore.Report
+}
+
+func newExploreCmd(g *global, version string) *cobra.Command {
 	var (
 		opts        explore.Options
 		seed        int64
@@ -94,14 +100,15 @@ func newExploreCmd(g *global) *cobra.Command {
 				return incomplete(cmd, err)
 			}
 			for i := range result.Failures {
+				// Not being able to keep a failure does not undo having found it.
 				if err := target.Write(runner.Definition.Name, &result.Failures[i]); err != nil {
-					return incomplete(cmd, err)
+					cmd.PrintErrln("relab:", err)
 				}
 			}
 			report := explore.NewReport(runner.Definition.Name, runner.Definition.Version, seed, result)
 			report.HazardsFail, report.Inspect = strict, "relab run inspect"
 			if g.json {
-				if err := writeJSON(cmd, report); err != nil {
+				if err := writeJSON(cmd, recordedExploration{provenance(version), report}); err != nil {
 					return err
 				}
 			} else {
@@ -191,16 +198,21 @@ func runMinimize(cmd *cobra.Command, g *global, runner explore.Runner, path stri
 		return nil
 	}
 	if err := target.Write(scenario.Name+"-minimized", failure); err != nil {
-		return incomplete(cmd, err)
+		cmd.PrintErrln("relab:", err)
 	}
 	if g.json {
 		if err := writeJSON(cmd, map[string]any{"runs": runs, "failure": failure}); err != nil {
 			return err
 		}
 	} else {
-		cmd.Printf("%d faults reduced to %d in %d runs, reproduced in %d of %d repeats\n  written to %s\n  %s\n",
-			len(scenario.Faults), len(failure.Faults), runs, failure.Reproduced, failure.Repeats,
-			failure.Scenario, failure.Command)
+		cmd.Printf("%d faults reduced to %d in %d runs, reproduced in %d of %d repeats\n",
+			len(scenario.Faults), len(failure.Faults), runs, failure.Reproduced, failure.Repeats)
+		for _, one := range failure.Faults {
+			cmd.Printf("  %s\n", one)
+		}
+		if failure.Scenario != "" {
+			cmd.Printf("  written to %s\n  %s\n", failure.Scenario, failure.Command)
+		}
 	}
 	return ExitError{explore.ExitBroken}
 }

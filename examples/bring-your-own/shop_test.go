@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"example.com/shop"
+
 	"github.com/alexou8/relab/relabtest"
 	"github.com/alexou8/relab/sdk"
 )

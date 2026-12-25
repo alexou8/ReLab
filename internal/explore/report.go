@@ -315,9 +315,9 @@ func (t Target) Write(workflow string, f *Failure) error {
 		return fmt.Errorf("explore: make a directory for failures: %w", err)
 	}
 	path := filepath.Join(t.Dir, name+".yaml")
-	f.Scenario = path
+	var command string
 	if t.Command != nil {
-		f.Command = t.Command(path)
+		command = t.Command(path)
 	}
 
 	var b strings.Builder
@@ -334,12 +334,13 @@ func (t Target) Write(workflow string, f *Failure) error {
 		fmt.Fprintf(&b, "# It broke the same way in all %d repeats.\n", f.Repeats)
 	}
 	b.WriteString("# It fails until that is fixed, and is a regression test after.\n")
-	if f.Command != "" {
-		fmt.Fprintf(&b, "#   %s\n", f.Command)
+	if command != "" {
+		fmt.Fprintf(&b, "#   %s\n", command)
 	}
 	if err := os.WriteFile(path, append([]byte(b.String()), raw...), 0o600); err != nil {
 		return fmt.Errorf("explore: write a failure: %w", err)
 	}
+	f.Scenario, f.Command = path, command
 	return nil
 }
 

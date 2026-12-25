@@ -60,7 +60,7 @@ func Execute(version string) error {
 		newWorkersCmd(g),
 		newReplayCmd(g),
 		newTestCmd(g),
-		newExploreCmd(g),
+		newExploreCmd(g, version),
 		newDemoCmd(g),
 		newBenchCmd(g, version),
 		newExportCmd(g, version),

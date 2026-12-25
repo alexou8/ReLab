@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -359,5 +360,24 @@ func TestAFailureIsWrittenAsAScenario(t *testing.T) {
 	}
 	if len(sc.Faults) != 2 || sc.Seed != 7 || sc.Workflow != "w.yaml" || sc.Assert.RunStatus != "SUCCEEDED" {
 		t.Errorf("wrote %+v", sc)
+	}
+}
+
+// TestAFailureThatCannotBeWrittenNamesNoFile: a path in the report that leads
+// nowhere would be worse than none.
+func TestAFailureThatCannotBeWrittenNamesNoFile(t *testing.T) {
+	occupied := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(occupied, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	failure := &explore.Failure{Faults: []fault.Fault{
+		explore.Point{Task: "charge", Attempt: 1, Kind: explore.BeforeAck}.Fault(),
+	}}
+	target := explore.Target{Dir: occupied, Command: func(p string) string { return "run " + p }}
+	if err := target.Write("w", failure); err == nil {
+		t.Fatal("writing below a file succeeded")
+	}
+	if failure.Scenario != "" || failure.Command != "" {
+		t.Errorf("it names %q and %q", failure.Scenario, failure.Command)
 	}
 }

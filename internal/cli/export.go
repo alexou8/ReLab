@@ -26,8 +26,17 @@ import (
 // and a live API are the same thing to a reader; nothing in the dashboard gets
 // a second code path it could quietly diverge on.
 type Snapshot struct {
-	// Provenance, because a recording presented without it is indistinguishable
-	// from a fabrication.
+	Provenance
+	Note string `json:"note,omitempty"`
+
+	Runs    []SnapshotRun   `json:"runs"`
+	Workers []engine.Worker `json:"workers"`
+	Stats   engine.Stats    `json:"stats"`
+}
+
+// Provenance says when a recording was made and by what. One presented without
+// it is indistinguishable from a fabrication.
+type Provenance struct {
 	RecordedAt time.Time `json:"recorded_at"`
 	Version    string    `json:"relab_version"`
 	// Commit is the full revision the binary was built from, and Modified
@@ -38,11 +47,15 @@ type Snapshot struct {
 	// Platform and KillMethod say what a worker-crash fault was on this machine.
 	Platform   string `json:"platform"`
 	KillMethod string `json:"kill_method"`
-	Note       string `json:"note,omitempty"`
+}
 
-	Runs    []SnapshotRun   `json:"runs"`
-	Workers []engine.Worker `json:"workers"`
-	Stats   engine.Stats    `json:"stats"`
+func provenance(version string) Provenance {
+	p := Provenance{
+		RecordedAt: time.Now().UTC(), Version: version,
+		Platform: runtime.GOOS + "/" + runtime.GOARCH, KillMethod: proc.KillMethod,
+	}
+	p.Commit, p.Modified = buildRevision()
+	return p
 }
 
 // SnapshotRun carries one run with everything the run detail page reads.
@@ -94,14 +107,10 @@ func newExportCmd(g *global, version string) *cobra.Command {
 			}
 
 			snapshot := Snapshot{
-				RecordedAt: time.Now().UTC(),
-				Version:    version,
-				Platform:   runtime.GOOS + "/" + runtime.GOARCH,
-				KillMethod: proc.KillMethod,
+				Provenance: provenance(version),
 				Note:       note,
 				Runs:       make([]SnapshotRun, 0, len(ids)),
 			}
-			snapshot.Commit, snapshot.Modified = buildRevision()
 			for _, id := range ids {
 				run, err := eng.RunByID(ctx, id)
 				if err != nil {

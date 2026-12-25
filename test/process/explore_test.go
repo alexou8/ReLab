@@ -31,6 +31,7 @@ type explored struct {
 		Scenario string   `json:"scenario"`
 	} `json:"failures"`
 	NotCovered []string `json:"not_covered"`
+	KillMethod string   `json:"kill_method"`
 }
 
 // relab runs the built binary and returns what it printed and exited with.
@@ -70,6 +71,9 @@ func TestExploreTellsThreeWorkflowsApart(t *testing.T) {
 		}
 		if len(got.NotCovered) == 0 {
 			t.Error("the result does not say what it did not cover")
+		}
+		if got.KillMethod == "" {
+			t.Error("the result does not say what a crash was")
 		}
 		return got, code, dsn
 	}
