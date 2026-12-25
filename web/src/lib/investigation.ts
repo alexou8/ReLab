@@ -9,7 +9,7 @@
 
 import type { Run, RunEffects, RunEvent } from "./api";
 import { recordedRun } from "./demo";
-import { broke, type Case, type Exploration, type Verdict } from "./exploration";
+import { broke, findCase, type Case, type Exploration, type Verdict } from "./exploration";
 
 /** What sets each of the recorded example workflows apart. */
 export const HOW: Record<string, string> = {
@@ -41,6 +41,8 @@ export interface Investigation {
   selected: Case;
   task: string;
   attempt: number;
+  /** The effect the point is at, where the task has others and it has to be said. */
+  effect: string | null;
   /** The one that was opened, then every other workflow at the same point. */
   sides: [Side, ...Side[]];
   /** The first of the others that came through the same fault. */
@@ -48,42 +50,30 @@ export interface Investigation {
 }
 
 /** Whether a cell can be opened. */
-export function openable(c: Case | null): c is Case & { runId: string } {
-  return c !== null && broke(c.verdict) && c.runId !== null && recordedRun(c.runId)?.effects !== undefined;
+export function openable(c: Case): c is Case & { runId: string } {
+  return broke(c.verdict) && c.runId !== null && recordedRun(c.runId)?.effects !== undefined;
 }
 
 /** The first cell that shows a failure, rather than an expected hazard. */
 export function firstFailure(explorations: Exploration[]): Case | null {
-  const cases = explorations.flatMap((e) => e.rows.flatMap((r) => r.cases)).filter(openable);
+  const cases = explorations.flatMap((e) => e.rows.flatMap((r) => r.cells.flat())).filter(openable);
   return cases.find((c) => c.verdict !== "hazard") ?? null;
 }
 
 export function investigate(explorations: Exploration[], id: string): Investigation | null {
-  for (const exploration of explorations) {
-    for (const row of exploration.rows) {
-      const column = row.cases.findIndex((c) => c?.id === id);
-      const selected = row.cases[column] ?? null;
-      if (!openable(selected)) continue;
-      const own = side(exploration.workflow, selected);
-      if (!own) return null;
-      const others = explorations
-        .filter((e) => e !== exploration)
-        .map((e) => {
-          const same = e.rows.find((r) => r.task === row.task && r.attempt === row.attempt);
-          const c = same?.cases[column];
-          return c ? side(e.workflow, c) : null;
-        })
-        .filter((s) => s !== null);
-      return {
-        selected,
-        task: row.task,
-        attempt: row.attempt,
-        sides: [own, ...others],
-        survivor: others.find((s) => s.verdict === "pass") ?? null,
-      };
-    }
-  }
-  return null;
+  const found = findCase(explorations, id);
+  if (!found || !openable(found.selected)) return null;
+  const own = side(found.workflow, found.selected);
+  if (!own) return null;
+  const others = found.elsewhere.map((e) => side(e.workflow, e.same)).filter((s) => s !== null);
+  return {
+    selected: found.selected,
+    task: found.task,
+    attempt: found.attempt,
+    effect: found.oneOfSeveral ? found.selected.effect : null,
+    sides: [own, ...others],
+    survivor: others.find((s) => s.verdict === "pass") ?? null,
+  };
 }
 
 function side(workflow: string, c: Case): Side | null {

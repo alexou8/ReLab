@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { caseHref, describe, KINDS, type Case, type Exploration, type Verdict } from "@/lib/exploration";
+import { caseHref, describe, KINDS, type Case, type Exploration } from "@/lib/exploration";
 import { HOW, openable } from "@/lib/investigation";
 import { VerdictWord } from "./verdict-word";
 
@@ -22,7 +22,7 @@ export function CrashMatrix({
   children?: React.ReactNode;
 }) {
   const first = explorations[0]!;
-  const hazards = explorations.some((e) => e.rows.some((r) => r.cells.includes("hazard")));
+  const hazards = explorations.some((e) => e.rows.some((r) => r.cells.flat().some((c) => c.verdict === "hazard")));
   return (
     <>
       <table className="cpm">
@@ -54,14 +54,23 @@ export function CrashMatrix({
                   {row.task}
                   {e.rows.some((r) => r.attempt > 1) ? ` #${row.attempt}` : null}
                 </th>
-                {row.cells.map((verdict, i) => (
+                {row.cells.map((cell, i) => (
                   <td key={KINDS[i]!.id}>
-                    <Cell
-                      verdict={verdict}
-                      behind={row.cases[i]!}
-                      name={`${row.task}, ${KINDS[i]!.label}, in ${e.workflow}`}
-                      opened={opened}
-                    />
+                    {cell.length === 0 ? (
+                      <span className="cpm-none">
+                        <span aria-hidden="true">·</span>
+                        <span className="sr-only">no such point</span>
+                      </span>
+                    ) : null}
+                    {cell.map((one) => (
+                      <Outcome
+                        key={one.id}
+                        of={one}
+                        named={cell.length > 1}
+                        where={`${row.task}, ${KINDS[i]!.label}, in ${e.workflow}`}
+                        opened={opened}
+                      />
+                    ))}
                   </td>
                 ))}
               </tr>
@@ -111,35 +120,31 @@ export function CrashMatrix({
   );
 }
 
-function Cell({
-  verdict,
-  behind,
-  name,
+/** What came of one crash point. A cell has one, or one for each effect. */
+function Outcome({
+  of,
+  named,
+  where,
   opened,
 }: {
-  verdict: Verdict | null;
-  behind: Case | null;
-  name: string;
+  of: Case;
+  /** Whether the effect has to be named, because the cell has another. */
+  named: boolean;
+  where: string;
   opened: string | null;
 }) {
-  if (!verdict) {
-    return (
-      <span className="cpm-none">
-        <span aria-hidden="true">·</span>
-        <span className="sr-only">no such point</span>
-      </span>
-    );
-  }
-  if (!openable(behind)) return <VerdictWord verdict={verdict} />;
+  const said = (
+    <>
+      <VerdictWord verdict={of.verdict} />
+      {named ? <span className="cpm-effect"> {of.effect}</span> : null}
+    </>
+  );
+  if (!openable(of)) return named ? <div>{said}</div> : said;
   // A link and not a button: it has an address, and works before any script.
   return (
-    <Link
-      className="cpm-open"
-      href={caseHref(behind.id)}
-      aria-current={behind.id === opened ? "true" : undefined}
-    >
-      <VerdictWord verdict={verdict} />
-      <span className="sr-only">: open {name}</span>
+    <Link className="cpm-open" href={caseHref(of.id)} aria-current={of.id === opened ? "true" : undefined}>
+      {said}
+      <span className="sr-only">: open {where}</span>
     </Link>
   );
 }

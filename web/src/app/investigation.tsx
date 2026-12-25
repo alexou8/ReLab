@@ -21,7 +21,7 @@ const WHAT_HAPPENED: Record<string, string> = {
  * without JavaScript, and costs nothing until a cell is opened.
  */
 export function InvestigationPanel({ found }: { found: Investigation }) {
-  const { selected, task, attempt, sides, survivor } = found;
+  const { selected, task, attempt, effect, sides, survivor } = found;
   const own = sides[0];
   const { failure } = selected;
   const point = KINDS.find((k) => k.id === selected.kind)!.label;
@@ -30,7 +30,7 @@ export function InvestigationPanel({ found }: { found: Investigation }) {
       <div className="inv-head">
         <h3 id="failure" tabIndex={-1}>
           {task}
-          {attempt > 1 ? ` (attempt ${attempt})` : null}, “{point}”, in {own.workflow}
+          {attempt > 1 ? ` (attempt ${attempt})` : null}, “{point}”{effect ? ` of ${effect}` : null}, in {own.workflow}
         </h3>
         <Link href="/#explore" className="inv-close">
           Back to the matrix
@@ -49,6 +49,7 @@ export function InvestigationPanel({ found }: { found: Investigation }) {
           ? `It broke the same way in ${failure.reproduced} of ${failure.repeats} repeats.`
           : null}
       </p>
+      {failure ? <ScenarioActions name={nameOf(failure.path)} yaml={failure.yaml} /> : null}
 
       <h4>The same fault in each workflow</h4>
       <table className="inv-sides">
@@ -134,8 +135,9 @@ function Line({ entry, aside }: { entry: Entry; aside: boolean }) {
   );
 }
 
+const nameOf = (path: string) => path.split(/[/\\]/).at(-1)!;
+
 function Scenario({ path, yaml, command, faults }: { path: string; yaml: string; command: string; faults: number }) {
-  const name = path.split(/[/\\]/).at(-1)!;
   return (
     <>
       <p className="inv-lead">
@@ -146,7 +148,6 @@ function Scenario({ path, yaml, command, faults }: { path: string; yaml: string;
         <code className="wrap">{command}</code>. It fails until the handler is fixed, and is a
         regression test after.
       </p>
-      <ScenarioActions name={name} yaml={yaml} />
       {/* Scrolls sideways on a phone, so the keyboard has to be able to reach it. */}
       <pre className="inv-yaml" tabIndex={0} role="region" aria-label="Scenario file">
         {yaml}

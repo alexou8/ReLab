@@ -3,9 +3,9 @@ import type { RunEvent, RunStatus } from "../src/lib/api";
 import { evidenceOf } from "../src/lib/events";
 import { buildExperiment } from "../src/lib/experiment";
 import { type JournalPage, missingSeqs, readJournal, runThenJournal } from "../src/lib/journal";
-import { describe as inWords, readExplorations } from "../src/lib/exploration";
+import { describe as inWords, findCase, readExplorations } from "../src/lib/exploration";
 import { invitationFor } from "../src/lib/invitation";
-import { direct, exploration, fixtureExplorations, guarded } from "./fixture";
+import { direct, exploration, fixtureExplorations, guarded, pointAt } from "./fixture";
 
 const events = (...seqs: number[]): RunEvent[] =>
   seqs.map((Seq) => ({
@@ -147,11 +147,47 @@ test.describe("the crash-point matrix", () => {
     }
   });
 
-  test("a cell that covers two effects shows the worse", () => {
+  const at = (doc: ReturnType<typeof exploration>, task: string) =>
+    readExplorations([doc])[0]!.rows.find((r) => r.task === task)!;
+
+  test("a cell that covers two effects shows both", () => {
     const doc = exploration("w", PASS);
-    doc.points.push({ points: [{ task: "charge", attempt: 1, kind: "before-record" }], verdict: "hazard" });
-    const charge = readExplorations([doc])[0]!.rows.find((r) => r.task === "charge");
-    expect(charge?.cells).toEqual(["pass", "pass", "hazard", "pass", "pass"]);
+    doc.points.push({ points: [pointAt("charge", "before-record", "receipt")], verdict: "hazard" });
+    const cells = at(doc, "charge").cells.map((cell) => cell.map((c) => c.verdict));
+    expect(cells).toEqual([["pass"], ["pass"], ["pass", "hazard"], ["pass"], ["pass"]]);
+    expect(at(doc, "charge").cells[2]!.map((c) => c.id)).toEqual([
+      "w/charge/1/before-record/external-charge",
+      "w/charge/1/before-record/receipt",
+    ]);
+    expect(inWords(readExplorations([doc])[0]!)[0]).toBe(
+      "charge repeated an effect in the window no ledger can close, at “effect, no record” of receipt.",
+    );
+  });
+
+  test("the same point twice is refused", () => {
+    const doc = exploration("w", PASS);
+    doc.points.push({ points: [pointAt("charge", "before-record")], verdict: "hazard" });
+    expect(readExplorations([doc])).toEqual([]);
+  });
+
+  test("a failure is compared only with the same effect elsewhere", () => {
+    // Every workflow loses its worker at the record of an effect, and the second
+    // tried its two in the other order.
+    const all = readExplorations(
+      Object.entries({ a: ["charge", "receipt"], b: ["receipt", "charge"], c: ["receipt"] }).map(([name, effects]) => {
+        const doc = exploration(name, ["pass", "pass", "", "pass", "pass"]);
+        for (const effect of effects) {
+          doc.points.push({ points: [pointAt("charge", "before-record", effect)], verdict: "hazard" });
+        }
+        return doc;
+      }),
+    );
+    const found = findCase(all, "a/charge/1/before-record/charge")!;
+    expect(found.oneOfSeveral).toBe(true);
+    expect(found.elsewhere.map((e) => e.same.id)).toEqual(["b/charge/1/before-record/charge"]);
+    // Without the effect, which of the two was meant cannot be known.
+    expect(findCase(all, "a/charge/1/before-record")).toBeNull();
+    expect(findCase(all, "c/charge/1/before-record")?.selected.effect).toBe("receipt");
   });
 
   test("what was not tried is said to be so", () => {

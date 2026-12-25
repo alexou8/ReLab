@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-/** Copy and download, for the scenario shown below them. */
+/** Copy and download, for the scenario that reproduces a failure. */
 export function ScenarioActions({ name, yaml }: { name: string; yaml: string }) {
   const [said, setSaid] = useState("");
 
@@ -12,21 +12,21 @@ export function ScenarioActions({ name, yaml }: { name: string; yaml: string }) 
       setSaid("Copied.");
     } catch {
       // Refused by the browser, or served without TLS from another machine.
-      setSaid("The browser did not allow it. Select the text below, or download the file.");
+      setSaid("The browser did not allow it. Download the file, or select its text further down.");
     }
   };
 
   return (
     <div className="inv-actions">
       <button type="button" className="exp-button" onClick={copy}>
-        Copy YAML
+        Copy scenario
       </button>
       <a
         className="exp-button inv-download"
         href={`data:application/yaml;charset=utf-8,${encodeURIComponent(yaml)}`}
         download={name}
       >
-        Download
+        Download scenario
       </a>
       <span role="status">{said}</span>
     </div>

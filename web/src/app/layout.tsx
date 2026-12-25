@@ -32,6 +32,7 @@ export default function RootLayout({
         <a className="skip" href="#main">
           Skip to content
         </a>
+        <StatusLine />
         <div className="layout">
           <header className="masthead">
             <div>
@@ -42,7 +43,6 @@ export default function RootLayout({
           </header>
           <main id="main">{children}</main>
         </div>
-        <StatusLine />
       </body>
     </html>
   );

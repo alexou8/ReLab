@@ -179,12 +179,20 @@ function recordedAt(doc: ReturnType<typeof exploration>, kind: string, runId: st
   return Object.assign(finding, { trials: [{ run_id: runId, violations }] });
 }
 
+/** A crash point, which names its effect if it is at one. */
+export const pointAt = (task: string, kind: string, effect = "external-charge") => ({
+  task,
+  attempt: 1,
+  kind,
+  ...(kind === "before-record" ? { effect } : {}),
+});
+
 /** A synthetic `relab explore --json`: one task per row, one verdict per kind. */
 export function exploration(workflow: string, charge: string[]) {
   const kinds = ["after-claim", "after-start", "before-record", "before-ack", "duplicate"];
   const row = (task: string, verdicts: string[]) =>
     verdicts.flatMap((verdict, i) =>
-      verdict ? [{ points: [{ task, attempt: 1, kind: kinds[i] }], verdict }] : [],
+      verdict ? [{ points: [pointAt(task, kinds[i]!)], verdict }] : [],
     );
   return {
     recorded_at: at(5000),

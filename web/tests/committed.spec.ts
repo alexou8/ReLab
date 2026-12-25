@@ -60,9 +60,25 @@ test("a crash-point matrix appears only if one was recorded", async ({ page }) =
   await expect(page.locator(".cpm tbody")).toHaveCount(recorded.length);
 });
 
-test("every cell the recording can open does, with its evidence", async ({ page }) => {
+test("every cell that did not pass opens, with its evidence", async ({ page }) => {
+  // What there has to be a link for is read from the recording. Counting what the
+  // page happens to link to would pass just as well over a page with no links.
+  const recorded = JSON.parse(
+    readFileSync(path.join(__dirname, "..", "src", "demo", "explorations.json"), "utf8"),
+  ) as {
+    workflow: string;
+    points: { verdict: string; points: { task: string; attempt: number; kind: string; effect?: string }[] }[];
+  }[];
+  const broken = recorded.flatMap(({ workflow, points }) =>
+    points
+      .filter((f) => ["fail", "unstable", "hazard"].includes(f.verdict))
+      .map(({ points: [p] }) => [workflow, p!.task, p!.attempt, p!.kind, ...(p!.effect ? [p!.effect] : [])].join("/")),
+  );
+  expect(broken, "the recording shows no failure to investigate").not.toEqual([]);
+
   await page.goto("/");
   const cells = await page.locator(".cpm a").evaluateAll((all) => all.map((a) => a.getAttribute("href")!));
+  expect(cells.sort()).toEqual(broken.map((id) => `/?cell=${id}#failure`).sort());
   for (const cell of cells) {
     await page.goto(cell);
     const panel = page.locator(".inv");

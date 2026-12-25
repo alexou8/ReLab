@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { EXPLORED, SCENARIO_NAME, SCENARIO_YAML } from "./fixture";
+import { EXPLORED, GUARDED_ID, SCENARIO_NAME, SCENARIO_YAML } from "./fixture";
 
 const CELL = "/?cell=effectful-unprotected/charge/1/before-ack#failure";
 const panel = (page: Page) => page.locator(".inv");
@@ -60,23 +60,71 @@ test("the journal is the whole of it, beside a run that survived", async ({ page
 test("the scenario can be copied and downloaded", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto(CELL);
-  await page.getByRole("button", { name: "Copy YAML" }).click();
+  await page.getByRole("button", { name: "Copy scenario" }).click();
   await expect(panel(page).getByRole("status")).toHaveText("Copied.");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   // Windows puts its own line ends on the clipboard.
   expect(copied.replaceAll("\r\n", "\n")).toBe(SCENARIO_YAML);
 
   const waiting = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Download" }).click();
+  await page.getByRole("link", { name: "Download scenario" }).click();
   const download = await waiting;
   expect(download.suggestedFilename()).toBe(SCENARIO_NAME);
   expect(readFileSync(await download.path(), "utf8")).toBe(SCENARIO_YAML);
 });
 
 test("a hazard is compared with the workflow that closes it", async ({ page }) => {
+  await page.goto("/?cell=effectful/charge/1/before-record/external-charge#failure");
+  await expect(panel(page)).toContainText("there is none for this cell");
+  const address = page.url();
+  await expect(panel(page).getByRole("button", { name: "Copy scenario" })).toHaveCount(0);
+
+  // Links from before the address named the effect still lead to it.
   await page.goto("/?cell=effectful/charge/1/before-record#failure");
   await expect(panel(page)).toContainText("there is none for this cell");
-  await expect(panel(page).getByRole("button", { name: "Copy YAML" })).toHaveCount(0);
+  await expect(page.locator(`.cpm a[aria-current]`)).toHaveAttribute("href", new URL(address).pathname + new URL(address).search + "#failure");
+});
+
+test("what to do about a failure comes before its journals", async ({ page }) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(CELL);
+    const copy = page.getByRole("button", { name: "Copy scenario" });
+    await expect(copy, `at ${width}`).toBeInViewport({ ratio: 1 });
+    const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y;
+    expect(await top(".inv-actions")).toBeGreaterThan(await top(".inv-lead"));
+    expect(await top(".inv-actions")).toBeLessThan(await top(".inv-journal"));
+  }
+});
+
+test("nothing is drawn over the page", async ({ page }) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const path of ["/", CELL, `/runs/${GUARDED_ID}`]) {
+      await page.goto(path);
+      await expect(page.locator(".statusline")).toBeVisible();
+      const over = await page.locator("body *").evaluateAll((all) =>
+        all
+          .filter((el) => ["fixed", "sticky"].includes(getComputedStyle(el).position))
+          .map((el) => el.outerHTML.slice(0, 80)),
+      );
+      expect(over, `${path} at ${width}`).toEqual([]);
+    }
+  }
+});
+
+test("on a phone the evidence is large enough to read", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ["/", CELL, `/runs/${GUARDED_ID}`, "/runs"]) {
+    await page.goto(path);
+    const small = await page.locator("main *").evaluateAll((all) =>
+      all
+        .filter((el) => [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()))
+        .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 13)
+        .map((el) => `${getComputedStyle(el).fontSize} ${el.outerHTML.slice(0, 80)}`),
+    );
+    expect(small, path).toEqual([]);
+  }
 });
 
 test("only a cell with a recorded run is a link", async ({ page }) => {

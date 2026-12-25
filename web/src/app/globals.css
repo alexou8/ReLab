@@ -110,6 +110,15 @@
   --s7: 48px;
 }
 
+/* Held in a hand, the two smallest sizes are too small for what the page is
+   there to show, so the scale starts at the size of its text. */
+@media (max-width: 760px) {
+  :root {
+    --t-xs: 13px;
+    --t-sm: 13px;
+  }
+}
+
 /*
  * Light is the same log printed on paper, not a second design. The hues are
  * the same hues, darkened to hold 4.5:1 on a warm ground.
@@ -195,8 +204,7 @@ pre {
 .layout {
   max-width: 1180px;
   margin: 0 auto;
-  /* Bottom padding clears the fixed status line. */
-  padding: var(--s5) var(--s5) 72px;
+  padding: var(--s5);
 }
 
 /*
@@ -281,23 +289,18 @@ nav.tabs a[aria-current="page"]::after {
 }
 
 /*
- * The status line. A terminal user looks at the bottom of the window to find
- * out what session they are in, so that is where this says whether the data is
- * live or recorded. It is out of the way and never in doubt.
+ * The status line says whether the data is live or recorded, before anything
+ * that is said about it. It scrolls away with the page: fixed to the window it
+ * would always be covering a line of the evidence.
  */
 .statusline {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s3);
+  gap: var(--s1) var(--s3);
   padding: 6px var(--s4);
   background: var(--surface);
-  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
   font-family: var(--mono);
   font-size: var(--t-sm);
   color: var(--muted);
@@ -323,14 +326,9 @@ nav.tabs a[aria-current="page"]::after {
   color: var(--rule);
 }
 
-/* On a narrow screen the status line would eat a third of the viewport, so it
-   scrolls back into the flow at the end of the document. */
-@media (max-width: 720px) {
-  .statusline {
-    position: static;
-  }
-  .layout {
-    padding-bottom: var(--s5);
+@media (max-width: 760px) {
+  .statusline .sep {
+    display: none;
   }
 }
 
@@ -725,7 +723,7 @@ tbody tr:hover {
 .notice code,
 .statusline code {
   font-family: var(--mono);
-  font-size: 0.94em;
+  font-size: max(var(--t-sm), 0.94em);
   color: var(--text);
 }
 
@@ -1880,6 +1878,11 @@ td.wrap {
   font-weight: 700;
 }
 
+.cpm-effect {
+  font-size: var(--t-sm);
+  overflow-wrap: anywhere;
+}
+
 .cpm-idle,
 .cpm-none {
   color: var(--muted);
@@ -1927,13 +1930,17 @@ td.wrap {
 @media (max-width: 760px) {
   .cpm th,
   .cpm td {
-    padding: var(--s2) 6px;
+    padding: var(--s2) 3px;
   }
-
-  .cpm thead th,
   .cpm tbody th,
+  .cpm thead th:first-child {
+    padding-left: 6px;
+  }
+  /* Six columns of words fit in the narrower face, and a verdict is one of the
+     things a person says. */
   .cpm-cell {
-    font-size: var(--t-xs);
+    font-family: var(--sans);
+    white-space: normal;
   }
 
   .cpm thead th {

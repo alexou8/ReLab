@@ -63,7 +63,7 @@ export default async function Overview({
   // endpoint for explorations, and showing recorded ones there would mix the two.
   const explorations = mode() === "demo" ? readExplorations(recordedExplorations()) : [];
   const found = typeof cell === "string" ? investigate(explorations, cell) : null;
-  const canOpen = explorations.some((e) => e.rows.some((r) => r.cases.some(openable)));
+  const canOpen = explorations.some((e) => e.rows.some((r) => r.cells.flat().some(openable)));
 
   // The run a first-time visitor should open. A run that was disrupted and
   // finished anyway is the whole argument in one page; without one, the newest

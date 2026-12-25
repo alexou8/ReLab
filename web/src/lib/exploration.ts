@@ -17,7 +17,7 @@ export const KINDS = [
 
 type Kind = (typeof KINDS)[number]["id"];
 
-/** Verdicts from best to worst, which decides a cell that covers two effects. */
+/** Verdicts from best to worst. */
 const VERDICTS = ["pass", "not-run", "not-reached", "error", "hazard", "unstable", "fail"] as const;
 
 export type Verdict = (typeof VERDICTS)[number];
@@ -25,17 +25,21 @@ export type Verdict = (typeof VERDICTS)[number];
 export interface Row {
   task: string;
   attempt: number;
-  /** One per entry of KINDS. Null where the task has no such point. */
-  cells: (Verdict | null)[];
-  /** What is behind each cell, in the same places. */
-  cases: (Case | null)[];
+  /**
+   * One cell per entry of KINDS. It is empty where the task has no such point,
+   * and has several cases where the point is at an effect and the task has more
+   * than one.
+   */
+  cells: Case[][];
 }
 
-/** What one cell of the matrix stands for. */
+/** One crash point of one workflow, and what came of it. */
 export interface Case {
   /** Stable from one recording to the next, so that it can be linked to. */
   id: string;
   kind: Kind;
+  /** The effect the point is at. Null for a point that is not at one. */
+  effect: string | null;
   verdict: Verdict;
   /** The recorded run that shows it. Null where the file names none. */
   runId: string | null;
@@ -99,30 +103,21 @@ function readOne(raw: unknown): Exploration | null {
     const verdict = verdictOf(finding);
     const point = record((record(finding)?.points as unknown[] | undefined)?.[0]);
     if (!verdict || typeof point?.task !== "string" || typeof point.attempt !== "number") return null;
+    if (point.effect !== undefined && typeof point.effect !== "string") return null;
     const column = KINDS.findIndex((k) => k.id === (point.kind as Kind));
     if (column < 0) return null;
     let row = rows.find((r) => r.task === point.task && r.attempt === point.attempt);
     if (!row) {
-      row = {
-        task: point.task,
-        attempt: point.attempt,
-        cells: KINDS.map(() => null),
-        cases: KINDS.map(() => null),
-      };
+      row = { task: point.task, attempt: point.attempt, cells: KINDS.map(() => []) };
       rows.push(row);
     }
-    const already = row.cells[column];
-    if (!already || VERDICTS.indexOf(verdict) > VERDICTS.indexOf(already)) {
-      row.cells[column] = verdict;
-      const kind = KINDS[column]!.id;
-      row.cases[column] = readCase(
-        [workflow, point.task, point.attempt, kind].join("/"),
-        kind,
-        verdict,
-        finding,
-        failures,
-      );
-    }
+    const kind = KINDS[column]!.id;
+    const effect = point.effect || null;
+    const cell = row.cells[column]!;
+    // The same point twice is not something the command writes.
+    if (cell.some((c) => c.effect === effect)) return null;
+    const id = [workflow, point.task, point.attempt, kind, ...(effect ? [effect] : [])].join("/");
+    cell.push(readCase({ id, kind, effect, verdict }, finding, failures));
   }
 
   const counts: Partial<Record<Verdict, number>> = {};
@@ -145,7 +140,11 @@ function readOne(raw: unknown): Exploration | null {
   };
 }
 
-function readCase(id: string, kind: Kind, verdict: Verdict, finding: unknown, failures: unknown[]): Case {
+function readCase(
+  point: Pick<Case, "id" | "kind" | "effect" | "verdict">,
+  finding: unknown,
+  failures: unknown[],
+): Case {
   const { points, trials } = record(finding) as { points: unknown[]; trials?: unknown };
   const trial = record(Array.isArray(trials) ? trials[0] : null);
   // The failure this point was the first to show. It names the run to look at.
@@ -153,9 +152,7 @@ function readCase(id: string, kind: Kind, verdict: Verdict, finding: unknown, fa
   const violations = failure?.violations ?? trial?.violations;
   const runId = failure?.run_id ?? trial?.run_id;
   return {
-    id,
-    kind,
-    verdict,
+    ...point,
     runId: typeof runId === "string" && runId !== "" ? runId : null,
     violations: (Array.isArray(violations) ? violations : [])
       .map((v) => record(v)?.detail)
@@ -190,6 +187,45 @@ function samePoints(a: unknown, b: unknown[]): boolean {
 export const broke = (verdict: Verdict) =>
   verdict === "fail" || verdict === "unstable" || verdict === "hazard";
 
+/** A crash point that was asked for, and the same one in the other workflows. */
+export interface Found {
+  workflow: string;
+  task: string;
+  attempt: number;
+  selected: Case;
+  /** Whether the task has another effect at this point, so that it has to be named. */
+  oneOfSeveral: boolean;
+  elsewhere: { workflow: string; same: Case }[];
+}
+
+/**
+ * The same point elsewhere is the same task, attempt, kind and effect. What
+ * became of another effect is no comparison.
+ */
+export function findCase(explorations: Exploration[], id: string): Found | null {
+  for (const { workflow, rows } of explorations) {
+    for (const { task, attempt, cells } of rows) {
+      for (const [column, cell] of cells.entries()) {
+        // A link to a point at an effect used to leave the effect out. It still
+        // leads somewhere where there is only one.
+        const selected =
+          cell.find((c) => c.id === id) ??
+          (cell.length === 1 && cell[0]!.effect !== null ? cell.find((c) => c.id === `${id}/${c.effect}`) : undefined);
+        if (!selected) continue;
+        const elsewhere = explorations
+          .filter((e) => e.workflow !== workflow)
+          .flatMap((e) => {
+            const row = e.rows.find((r) => r.task === task && r.attempt === attempt);
+            const same = row?.cells[column]!.find((c) => c.effect === selected.effect);
+            return same ? [{ workflow: e.workflow, same }] : [];
+          });
+        return { workflow, task, attempt, selected, oneOfSeveral: cell.length > 1, elsewhere };
+      }
+    }
+  }
+  return null;
+}
+
 /** The address of an opened cell. It outlives the recording: it names no run. */
 export function caseHref(id: string): string {
   return `/?cell=${id.split("/").map(encodeURIComponent).join("/")}#failure`;
@@ -201,7 +237,12 @@ export function describe(e: Exploration): string[] {
   for (const verdict of [...VERDICTS].reverse()) {
     if (verdict === "pass") continue;
     for (const row of e.rows) {
-      const where = KINDS.filter((_, i) => row.cells[i] === verdict).map((k) => `“${k.label}”`);
+      const where = row.cells.flatMap((cell, i) =>
+        cell
+          .filter((c) => c.verdict === verdict)
+          // Named where the column alone does not say which.
+          .map((c) => `“${KINDS[i]!.label}”${cell.length > 1 ? ` of ${c.effect}` : ""}`),
+      );
       if (where.length > 0) {
         const task = e.rows.some((r) => r.attempt > 1) ? `${row.task} (attempt ${row.attempt})` : row.task;
         lines.push(`${task} ${MEANING[verdict]} at ${list(where)}.`);

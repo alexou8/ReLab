@@ -51,8 +51,7 @@ try {
   if ((await experiment.count()) === 0) {
     throw new Error("this recording does not contain the two-outcome experiment; record a new one first");
   }
-  // Nothing may sit over the part being recorded.
-  await page.addStyleTag({ content: ".statusline { display: none } .exp button { outline: none }" });
+  await page.addStyleTag({ content: ".exp button { outline: none }" });
   await experiment.scrollIntoViewIfNeeded();
   const clip = await page.evaluate(() => {
     const box = document.querySelector(".exp").getBoundingClientRect();
