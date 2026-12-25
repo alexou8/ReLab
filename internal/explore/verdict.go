@@ -54,6 +54,9 @@ type Trial struct {
 	Violations []Violation `json:"violations,omitempty"`
 	// Missed describes the faults that never fired.
 	Missed string `json:"missed,omitempty"`
+	// Fired says, for each fault asked for, whether the journal has it where it
+	// was aimed.
+	Fired []bool `json:"-"`
 	// Repeats is how many times each effect happened beyond the first, by task
 	// and operation name.
 	Repeats map[EffectID]int `json:"-"`
@@ -92,7 +95,8 @@ func judge(points []Point, t *Trial) Verdict {
 
 // explainedByCrash reports whether a trial broke nothing but the promise no
 // ledger can keep: each repeated effect was protected, and was repeated no more
-// often than a worker was killed between performing and recording it.
+// often than a worker was killed between performing and recording it. Was, not
+// was meant to be: a crash the journal does not have excuses nothing.
 //
 // An effect outside the ledger is never excused. Its repeat has a remedy, and
 // the remedy is Do.
@@ -103,8 +107,8 @@ func explainedByCrash(points []Point, t *Trial) bool {
 		}
 	}
 	excused := map[EffectID]int{}
-	for _, p := range points {
-		if p.Kind == BeforeRecord && p.Protected {
+	for i, p := range points {
+		if p.Kind == BeforeRecord && p.Protected && i < len(t.Fired) && t.Fired[i] {
 			excused[EffectID{p.Task, p.Effect}]++
 		}
 	}

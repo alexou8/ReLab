@@ -180,6 +180,17 @@ func orNone(names []string) string {
 	return strings.Join(names, ", ")
 }
 
+// Fired reports whether a journal records a fault where the scenario aimed it.
+// rule is its position in the scenario, counting from 1.
+func Fired(f fault.Fault, rule int, recorded []replay.FaultState) bool {
+	return slices.ContainsFunc(recorded, func(got replay.FaultState) bool {
+		return f.FiredAt(rule, fault.Firing{
+			Rule: got.Rule, Type: fault.Type(got.Type), Point: fault.Point(got.Point),
+			TaskName: got.Task, Attempt: got.Attempt, Effect: got.Effect,
+		})
+	})
+}
+
 // requireFaults checks that every fault the scenario schedules was recorded, at
 // the point, task and attempt it names.
 //
@@ -195,12 +206,7 @@ func (r *Report) requireFaults(scenario *fault.Scenario, state *replay.RunState)
 			continue
 		}
 		required++
-		if !slices.ContainsFunc(state.Faults, func(got replay.FaultState) bool {
-			return f.FiredAt(i+1, fault.Firing{
-				Rule: got.Rule, Type: fault.Type(got.Type), Point: fault.Point(got.Point),
-				TaskName: got.Task, Attempt: got.Attempt, Effect: got.Effect,
-			})
-		}) {
+		if !Fired(f, i+1, state.Faults) {
 			missing = append(missing, fmt.Sprintf("fault %d (%s) never fired", i+1, f))
 		}
 	}

@@ -167,10 +167,9 @@ func Explore(ctx context.Context, runner Runner, opts Options) (*Result, error) 
 		}
 	}
 	if !opts.SkipPairs {
-		pairs := PairsOf(survivors, opts.MaxAttempts)
-		result.PairsPossible = len(pairs)
-		room := min(max(opts.MaxRuns-len(points), 0), len(pairs))
-		result.Pairs = x.tryAll(ctx, "pair", pairs, room)[:room]
+		pairs, possible := PairsOf(survivors, opts.MaxAttempts, opts.MaxRuns-len(points))
+		result.PairsPossible = possible
+		result.Pairs = x.tryAll(ctx, "pair", pairs, len(pairs))
 	}
 
 	var broken []*Finding

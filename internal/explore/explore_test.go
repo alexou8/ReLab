@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -39,7 +40,14 @@ func (f *fake) Run(_ context.Context, faults []fault.Fault) (*explore.Trial, err
 	defer func() { f.mu.Lock(); f.now--; f.mu.Unlock() }()
 
 	t := &explore.Trial{RunID: fmt.Sprint(call), Attempts: f.attempts}
-	broken := f.breaks(faults, call)
+	// "unfired" in front of an answer: it happened, and none of the faults did.
+	broken, unfired := strings.CutPrefix(f.breaks(faults, call), "unfired ")
+	for i := range faults {
+		t.Fired = append(t.Fired, !unfired)
+		if unfired {
+			t.Missed = fmt.Sprintf("fault %d never fired", i+1)
+		}
+	}
 	switch {
 	case broken == "error":
 		return nil, errors.New("no database")
@@ -95,10 +103,59 @@ func TestPointsComeFromWhatTheRunDid(t *testing.T) {
 	}
 }
 
+// pairsOf lists every pair, and checks the count given for them.
+func pairsOf(t *testing.T, survivors []explore.Point, attempts int) [][]explore.Point {
+	t.Helper()
+	pairs, possible := explore.PairsOf(survivors, func(string) int { return attempts }, math.MaxInt)
+	if len(pairs) != possible {
+		t.Errorf("%d pairs listed and %d counted", len(pairs), possible)
+	}
+	return pairs
+}
+
+func TestALimitedListOfPairsIsTheStartOfTheWholeOne(t *testing.T) {
+	survivors := explore.PointsOf(threeSteps(true))
+	all := pairsOf(t, survivors, 3)
+	for limit := range len(all) {
+		some, possible := explore.PairsOf(survivors, func(string) int { return 3 }, limit)
+		if len(some) != limit || possible != len(all) || fmt.Sprint(some) != fmt.Sprint(all[:limit]) {
+			t.Fatalf("limit %d gave %d of %d pairs, not the first of the %d", limit, len(some), possible, len(all))
+		}
+	}
+	if some, _ := explore.PairsOf(survivors, func(string) int { return 3 }, -1); len(some) != 0 {
+		t.Errorf("a budget already spent bought %d pairs", len(some))
+	}
+}
+
+// TestAPairBudgetIsAppliedBeforeThePairsAreBuilt: five thousand steps make a
+// quarter of a billion pairs. Listing them to keep ten took the memory of the
+// machine.
+func TestAPairBudgetIsAppliedBeforeThePairsAreBuilt(t *testing.T) {
+	var attempts []explore.Attempt
+	for i := range 5000 {
+		attempts = append(attempts, explore.Attempt{Task: fmt.Sprintf("step-%d", i), Number: 1,
+			Effects: []explore.Effect{{Op: "x", Protected: true}}})
+	}
+	survivors := explore.PointsOf(attempts)
+	var pairs [][]explore.Point
+	var possible int
+	allocated := testing.AllocsPerRun(1, func() {
+		pairs, possible = explore.PairsOf(survivors, func(string) int { return 3 }, 10)
+	})
+	// Five points a step: 25 for each of 5000*4999/2 combinations, and 19
+	// recoveries for each step.
+	if want := 25*5000*4999/2 + 19*5000; possible != want || len(pairs) != 10 {
+		t.Errorf("%d pairs of %d, want 10 of %d", len(pairs), possible, want)
+	}
+	if allocated > 1e6 {
+		t.Errorf("choosing 10 pairs took %.0f allocations", allocated)
+	}
+}
+
 func TestPairsAreWorthTrying(t *testing.T) {
 	survivors := explore.PointsOf(threeSteps(true))
 	limit := 2
-	pairs := explore.PairsOf(survivors, func(string) int { return limit })
+	pairs := pairsOf(t, survivors, limit)
 	seen := map[string]bool{}
 	for _, pair := range pairs {
 		key := fmt.Sprint(pair)
@@ -118,14 +175,14 @@ func TestPairsAreWorthTrying(t *testing.T) {
 	// A truncated list must still have touched every combination of tasks.
 	limit = 3
 	combinations := map[string]bool{}
-	for _, pair := range explore.PairsOf(survivors, func(string) int { return limit })[:6] {
+	for _, pair := range pairsOf(t, survivors, limit)[:6] {
 		combinations[pair[0].Task+pair[1].Task] = true
 	}
 	if len(combinations) != 6 {
 		t.Errorf("the first 6 pairs cover %d combinations of tasks, want all 6", len(combinations))
 	}
-	first := fmt.Sprint(explore.PairsOf(survivors, func(string) int { return 3 }))
-	if again := fmt.Sprint(explore.PairsOf(survivors, func(string) int { return 3 })); again != first {
+	first := fmt.Sprint(pairsOf(t, survivors, 3))
+	if again := fmt.Sprint(pairsOf(t, survivors, 3)); again != first {
 		t.Error("the order changed between two calls; a limited run would not repeat")
 	}
 }
@@ -161,6 +218,28 @@ func TestTheKnownWindowIsAHazardOnlyWhenItIsTheKnownWindow(t *testing.T) {
 	}
 	if got := verdictOf(true, fault.BeforeTaskAck); got != explore.Failed {
 		t.Errorf("a recorded effect repeated is %s, want a failure: the ledger did not work", got)
+	}
+}
+
+// TestADuplicateWithoutItsCrashIsNoHazard: the window is an excuse for a crash
+// that happened in it. An effect repeated in a run where the crash never came
+// was repeated by something else.
+func TestADuplicateWithoutItsCrashIsNoHazard(t *testing.T) {
+	f := &fake{attempts: threeSteps(true), breaks: func(faults []fault.Fault, _ int) string {
+		if hits(faults, "charge", 1, fault.AfterEffect) {
+			return "unfired " + explore.NoDuplicateEffects
+		}
+		return ""
+	}}
+	opts := options()
+	opts.SkipPairs = true
+	result, err := explore.Explore(context.Background(), f, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := explore.NewReport("w", 1, 1, result)
+	if n := report.Counts["points"][explore.Hazard]; n != 0 || report.ExitCode() != explore.ExitBroken {
+		t.Errorf("%d hazards and exit %d, want the duplicate reported as a failure", n, report.ExitCode())
 	}
 }
 

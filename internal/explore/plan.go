@@ -1,9 +1,7 @@
 package explore
 
 import (
-	"cmp"
 	"fmt"
-	"slices"
 
 	"github.com/alexou8/relab/internal/fault"
 )
@@ -123,85 +121,133 @@ func PointsOf(attempts []Attempt) []Point {
 // what the definition asked for.
 //
 // The order spreads a truncated list over every combination of tasks instead of
-// exhausting the first one. It depends on nothing but the arguments.
-func PairsOf(survivors []Point, maxAttempts func(task string) int) [][]Point {
-	type group struct{ a, b string }
-	var order []group
-	groups := map[group][][]Point{}
-	add := func(g group, pair []Point) {
-		if _, ok := groups[g]; !ok {
-			order = append(order, g)
-		}
-		groups[g] = append(groups[g], pair)
-	}
-
-	last := map[string]int{}
+// exhausting the first one. It depends on nothing but the survivors, so a
+// larger limit continues a smaller one's list.
+//
+// At most limit pairs are returned, with the number there are. They are counted
+// rather than listed: their number grows with the square of the survivors', and
+// a run is only ever given the budget to try a few of them.
+func PairsOf(survivors []Point, maxAttempts func(task string) int, limit int) (pairs [][]Point, possible int) {
+	var tasks []string
+	byTask := map[string][]Point{}
 	for _, p := range survivors {
-		last[p.Task] = max(last[p.Task], p.Attempt)
-	}
-	for i, a := range survivors {
-		for _, b := range survivors[i+1:] {
-			if a.Task != b.Task {
-				add(group{a.Task, b.Task}, []Point{a, b})
-			}
+		if byTask[p.Task] == nil {
+			tasks = append(tasks, p.Task)
 		}
-	}
-	for _, a := range survivors {
-		// Only a crash causes the next attempt, and only of the last attempt
-		// the task needed.
-		if a.Kind == Duplicate || a.Attempt != last[a.Task] {
-			continue
-		}
-		for _, b := range survivors {
-			if b.Task != a.Task || b.Attempt != a.Attempt {
-				continue
-			}
-			if b.Kind == BeforeRecord && b.Protected && a.Kind == BeforeAck {
-				// The effect is recorded, so the next attempt will not perform it.
-				continue
-			}
-			b.Attempt++
-			needed := b.Attempt
-			if b.Kind != Duplicate {
-				needed++
-			}
-			if needed > maxAttempts(a.Task) {
-				continue
-			}
-			add(group{a.Task, a.Task}, []Point{a, b})
-		}
+		byTask[p.Task] = append(byTask[p.Task], p)
 	}
 
 	// Recovering from a crash during recovery is the likelier thing to be
 	// broken, so those groups come first.
-	slices.SortStableFunc(order, func(x, y group) int {
-		return cmp.Compare(btoi(x.a != x.b), btoi(y.a != y.b))
-	})
-	for i, g := range order {
-		// Start each group somewhere else, or a short list tries the same two
-		// kinds on every combination of tasks.
-		pairs := groups[g]
-		shift := (i * 5) % len(pairs)
-		groups[g] = append(slices.Clone(pairs[shift:]), pairs[:shift]...)
+	var recoveries []pairGroup
+	for _, task := range tasks {
+		if g := recoveryPairs(byTask[task], maxAttempts(task)); g.size > 0 {
+			recoveries = append(recoveries, g)
+			possible += g.size
+		}
 	}
-	var out [][]Point
-	for round := 0; ; round++ {
-		took := false
-		for _, g := range order {
-			if round < len(groups[g]) {
-				out = append(out, groups[g][round])
-				took = true
+	// Of two different tasks: every pair, less those within one.
+	crossed := len(survivors) * len(survivors)
+	for _, task := range tasks {
+		crossed -= len(byTask[task]) * len(byTask[task])
+	}
+	possible += crossed / 2
+
+	want := min(max(limit, 0), possible)
+	groups := func(yield func(pairGroup) bool) {
+		for _, g := range recoveries {
+			if !yield(g) {
+				return
 			}
 		}
-		if !took {
-			return out
+		for i, a := range tasks {
+			for _, b := range tasks[i+1:] {
+				if !yield(crossPairs(byTask[a], byTask[b])) {
+					return
+				}
+			}
 		}
 	}
+	for round := 0; len(pairs) < want; round++ {
+		index := 0
+		for g := range groups {
+			if len(pairs) == want {
+				break
+			}
+			if round < g.size {
+				// Start each group somewhere else, or a short list tries the
+				// same two kinds on every combination of tasks.
+				pairs = append(pairs, g.at((round+index*5)%g.size))
+			}
+			index++
+		}
+	}
+	return pairs, possible
 }
 
-func btoi(b bool) int {
-	if b {
-		return 1
+// pairGroup is the pairs of one combination of tasks, none of them built until
+// it is asked for.
+type pairGroup struct {
+	size int
+	at   func(i int) []Point
+}
+
+func crossPairs(a, b []Point) pairGroup {
+	return pairGroup{size: len(a) * len(b), at: func(i int) []Point {
+		return []Point{a[i/len(b)], b[i%len(b)]}
+	}}
+}
+
+// recoveryPairs pairs a crash in a task's last attempt with a second fault in
+// the attempt that recovers from it.
+func recoveryPairs(points []Point, maxAttempts int) pairGroup {
+	last := 0
+	for _, p := range points {
+		last = max(last, p.Attempt)
 	}
-	return 0
+	// Second faults, and those of them that can follow a crash once every
+	// effect is recorded: the next attempt will not perform a protected one.
+	var crashes, seconds, afterAck []Point
+	for _, p := range points {
+		if p.Attempt != last {
+			continue
+		}
+		// Only a crash causes the next attempt.
+		if p.Kind != Duplicate {
+			crashes = append(crashes, p)
+		}
+		needed := last + 1
+		if p.Kind != Duplicate {
+			needed++
+		}
+		if needed > maxAttempts {
+			continue
+		}
+		p.Attempt++
+		seconds = append(seconds, p)
+		if p.Kind != BeforeRecord || !p.Protected {
+			afterAck = append(afterAck, p)
+		}
+	}
+	follow := func(crash Point) []Point {
+		if crash.Kind == BeforeAck {
+			return afterAck
+		}
+		return seconds
+	}
+	g := pairGroup{}
+	for _, crash := range crashes {
+		g.size += len(follow(crash))
+	}
+	g.at = func(i int) []Point {
+		for _, crash := range crashes {
+			next := follow(crash)
+			if i < len(next) {
+				return []Point{crash, next[i]}
+			}
+			i -= len(next)
+		}
+		return nil
+	}
+	return g
 }

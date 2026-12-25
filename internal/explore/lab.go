@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/alexou8/relab/internal/assert"
 	"github.com/alexou8/relab/internal/effect"
 	"github.com/alexou8/relab/internal/engine"
 	"github.com/alexou8/relab/internal/event"
@@ -50,11 +51,14 @@ func (r *LabRunner) Run(ctx context.Context, faults []fault.Fault) (*Trial, erro
 	if err != nil {
 		return nil, err
 	}
-	return r.trial(out), nil
+	return r.trial(out, faults), nil
 }
 
-func (r *LabRunner) trial(out *lab.Outcome) *Trial {
+func (r *LabRunner) trial(out *lab.Outcome, faults []fault.Fault) *Trial {
 	t := &Trial{RunID: out.RunID.String(), Repeats: map[EffectID]int{}}
+	for i, f := range faults {
+		t.Fired = append(t.Fired, assert.Fired(f, i+1, out.State.Faults))
+	}
 	add := func(invariant, subject, format string, args ...any) {
 		t.Violations = append(t.Violations, Violation{
 			Invariant: invariant, Subject: subject, Detail: fmt.Sprintf(format, args...),
