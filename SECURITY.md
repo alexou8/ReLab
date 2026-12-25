@@ -240,10 +240,25 @@ Direct dependencies, chosen to be few and boring:
 - The container runs as a non-root user (uid 10001) and contains only the
   binary and the example files.
 
-**Not done in v1:** dependency vulnerability scanning in CI (`govulncheck`),
-SBOM generation, image signing. These are named here rather than omitted,
-because a security document that lists only what was done is a marketing
-document.
+- CI fails on a known vulnerability in Go code that ReLab calls (`govulncheck`)
+  or in a package the dashboard ships (`npm audit --omit=dev`). `make vulns` runs
+  both.
+- A release carries an SPDX SBOM.
+
+**When an advisory applies,** the fix is to upgrade. If there is nothing to
+upgrade to, or the vulnerable part cannot be reached here, it can be accepted for
+a time: list it below with why it does not apply, who decided and when to look
+again, and exempt that one identifier in the CI step. Neither check is switched
+off or made non-blocking to get past one. A date that has passed is a failure to
+fix, not a reason to extend it.
+
+Accepted advisories: none.
+
+`web/package.json` overrides the `postcss` that Next.js pins, which is behind on
+its fixes. The override can go once Next.js 15 pins a version that is not.
+
+**Not done in v1:** image signing. It is named here rather than omitted, because
+a security document that lists only what was done is a marketing document.
 
 ## Security headers
 
@@ -344,18 +359,11 @@ Stated plainly, in the order they would matter:
 5. **No retention policy.** The journal grows without bound, so a long-running
    deployment accumulates whatever handlers put in it. Mitigation: delete old
    runs.
-6. **No dependency scanning in CI.** A vulnerable dependency would not be caught
-   automatically. Mitigation: run `govulncheck` and `npm audit` before
-   releasing.
-7. **The dashboard carries a build-time `postcss` advisory** that cannot be
-   resolved without moving `next` outside its supported range. It is reachable
-   only by a source map in CSS this repository writes itself, not by anything a
-   visitor sends. Mitigation: it clears when Next ships a release that bumps it.
-8. **The recording is whatever the export contained.** It is checked into the
+6. **The recording is whatever the export contained.** It is checked into the
    repository and served publicly, so anything in the database it was made from
    is public. Mitigation: record against a scratch database, which is what
    `scripts/record-demo.sh` documents.
-9. **OTLP is insecure by default.** Traces could be read on a hostile network.
+7. **OTLP is insecure by default.** Traces could be read on a hostile network.
    Mitigation: keep the collector local.
 
 None of these is a bug. All of them are consequences of v1's scope, and every

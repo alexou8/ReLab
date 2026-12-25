@@ -11,9 +11,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GO_VERSION: "1.25"
+  GO_VERSION: "1.26"
   # Pinned, and kept in step with the version contributors run locally.
   GOLANGCI_VERSION: "v2.5.0"
+  GOVULNCHECK_VERSION: "v1.11.0"
 
 jobs:
   check:
@@ -73,7 +74,7 @@ jobs:
       #
       # The action's "latest" resolves to the golangci-lint v1 line, which is
       # built with Go 1.24 and refuses outright to lint a module targeting Go
-      # 1.25 ("the Go language version used to build golangci-lint is lower
+      # 1.25 or later ("the Go language version used to build golangci-lint is lower
       # than the targeted Go version"). This repository's .golangci.yml is v2
       # schema regardless.
       #
@@ -159,6 +160,14 @@ jobs:
       - name: Run the process-level crash suite
         run: go test -v -timeout 15m ./test/process/
 
+      # The same crashes at random, for a minute, with leases so short that live
+      # workers lose theirs. The workers are this test binary, so the race
+      # detector watches them too.
+      - name: Stress recovery under the race detector
+        env:
+          RELAB_STRESS_FOR: 60s
+        run: go test -race -v -timeout 5m ./test/stress/
+
   # The two ways of exploring: the command on the shipped examples, and the
   # public test package from a module that has nothing else of ReLab's. Each step
   # takes about half a minute; the limits are for a run that hangs.
@@ -200,13 +209,30 @@ jobs:
         timeout-minutes: 5
         run: /tmp/relab explore examples/effectful-keyed.yaml --strict
 
-      # Exit 1 is "it broke". Any other status, success included, fails this.
+      # Exit 1 says that something broke. What has to break is the charge, in
+      # each of the three ways it can, every time and in no other respect; and
+      # what was written about it has to break it again.
       - name: Explore a workflow that should not
         timeout-minutes: 5
         run: |
           code=0
-          /tmp/relab explore examples/effectful-unprotected.yaml --no-pairs || code=$?
+          /tmp/relab explore examples/effectful-unprotected.yaml --no-pairs --json > /tmp/broken.json || code=$?
           test "$code" = 1
+          jq -e '
+            ([.failures[].found[0] | "\(.task) \(.kind)"] | sort)
+              == ["charge before-ack", "charge before-record", "charge duplicate"]
+            and all(.failures[];
+              .verdict == "fail" and .repeats > 0 and .reproduced == .repeats
+              and [.violations[].invariant] == ["no_duplicate_effects"]
+              and (.violations[0].detail | startswith("external-charge of charge happened 2 times")))
+          ' /tmp/broken.json
+          jq -r '.failures[].scenario' /tmp/broken.json | while read -r scenario; do
+            code=0
+            /tmp/relab test examples/effectful-unprotected.yaml --scenario "$scenario" --json > /tmp/again.json || code=$?
+            cat /tmp/again.json
+            test "$code" = 1
+            jq -e '[.results[] | select(.passed | not) | .name] == ["duplicate_effects"]' /tmp/again.json
+          done
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -248,6 +274,33 @@ jobs:
       # synthetic fixture.
       - name: Browser smoke test
         run: npm test
+
+  # Fails on an advisory that applies to what is built or shipped. SECURITY.md
+  # says what to do about one that has no fix.
+  advisories:
+    name: known vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: go install golang.org/x/vuln/cmd/govulncheck@${{ env.GOVULNCHECK_VERSION }}
+      - name: Go code that is called
+        if: success() || failure()
+        run: govulncheck ./...
+      - name: The example module
+        if: success() || failure()
+        working-directory: examples/bring-your-own
+        run: govulncheck ./...
+      - name: Dashboard dependencies that are shipped
+        if: success() || failure()
+        working-directory: web
+        run: npm audit --omit=dev
 
   # Compiles and vets; it runs no tests, because the hosted Windows runners have
   # no PostgreSQL service container. A Unix-only system call broke this build

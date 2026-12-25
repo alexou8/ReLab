@@ -4,7 +4,7 @@
 
 [![ci](https://github.com/alexou8/relab/actions/workflows/ci.yml/badge.svg)](https://github.com/alexou8/relab/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![go](https://img.shields.io/badge/go-1.25-blue)](go.mod)
+[![go](https://img.shields.io/badge/go-1.26-blue)](go.mod)
 **[Live demo](https://relabca.vercel.app)** (a recording of real runs, no sign-up)
 
 ```console

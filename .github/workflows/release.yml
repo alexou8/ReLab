@@ -10,7 +10,7 @@ on:
 # the binary, the image and the checksum file, so an artifact can always say
 # which tag it came from.
 env:
-  GO_VERSION: "1.25"
+  GO_VERSION: "1.26"
 
 permissions:
   contents: read

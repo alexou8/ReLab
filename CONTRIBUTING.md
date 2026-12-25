@@ -15,7 +15,7 @@ it towards being one needs that conversation first, in an issue.
 
 ## Getting a working checkout
 
-Go 1.25+ and PostgreSQL 16+, or Docker.
+Go 1.26+ and PostgreSQL 16+, or Docker.
 
 ```bash
 git clone https://github.com/alexou8/relab
