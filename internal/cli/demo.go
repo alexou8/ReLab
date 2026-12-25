@@ -4,6 +4,7 @@ import (
 	"embed"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"time"
 
@@ -201,7 +202,7 @@ func unpackDemo(keep bool) (string, func(), error) {
 		return "", nil, fmt.Errorf("read the embedded demo files: %w", err)
 	}
 	for _, entry := range entries {
-		data, err := demoAssets.ReadFile(filepath.Join("demoassets", entry.Name()))
+		data, err := demoAssets.ReadFile(path.Join("demoassets", entry.Name()))
 		if err != nil {
 			return "", nil, fmt.Errorf("read embedded %s: %w", entry.Name(), err)
 		}

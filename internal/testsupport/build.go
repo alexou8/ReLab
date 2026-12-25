@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -42,7 +43,12 @@ func ModuleRoot(t *testing.T) string {
 func BuildRelab(t *testing.T) string {
 	t.Helper()
 	root := ModuleRoot(t)
-	out := filepath.Join(t.TempDir(), "relab")
+	// Windows will not execute a file whose name lacks the extension.
+	name := "relab"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	out := filepath.Join(t.TempDir(), name)
 
 	cmd := exec.CommandContext(context.Background(), "go", "build", "-o", out, "./cmd/relab")
 	cmd.Dir = root

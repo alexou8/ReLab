@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"syscall"
 	"time"
+
+	"github.com/alexou8/relab/internal/proc"
 )
 
 // InjectedError marks a failure that a fault caused rather than the handler.
@@ -58,12 +58,15 @@ func apply(ctx context.Context, f Fault) error {
 // gentler exit tests a shutdown path rather than a crash, and the shutdown path
 // is not the one that has to work when a machine loses power.
 //
+// Windows has no signals; TerminateProcess is the same abrupt end there. See
+// package proc.
+//
 // This function does not return.
 func applyWorkerCrash() error {
-	if err := syscall.Kill(os.Getpid(), syscall.SIGKILL); err != nil {
-		return fmt.Errorf("fault: worker-crash could not signal its own process: %w", err)
+	if err := proc.KillSelf(); err != nil {
+		return fmt.Errorf("fault: worker-crash could not kill its own process: %w", err)
 	}
-	// Unreachable: SIGKILL cannot be caught or ignored. Returning an error
+	// Unreachable: neither call can be caught or ignored. Returning an error
 	// rather than nothing keeps the function honest if that ever changes.
 	return &InjectedError{Type: WorkerCrash, Detail: "the process did not die"}
 }

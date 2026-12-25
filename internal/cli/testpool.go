@@ -8,13 +8,13 @@ import (
 	"os/exec"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/alexou8/relab/internal/engine"
 	"github.com/alexou8/relab/internal/fault"
+	"github.com/alexou8/relab/internal/proc"
 	"github.com/alexou8/relab/internal/workflow"
 )
 
@@ -117,7 +117,7 @@ func (p *workerPool) start(ctx context.Context, slot int, binary, scenarioPath s
 	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 	// Its own process group, so stopping the pool cannot signal this process.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	proc.Isolate(cmd)
 	if err := cmd.Start(); err != nil {
 		return err
 	}
@@ -181,7 +181,10 @@ func (p *workerPool) stop() {
 	// — which is the path a scenario that kills a worker is testing anyway.
 	for _, cmd := range procs {
 		if cmd.Process != nil {
-			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
+			if err := proc.TerminateGroup(cmd); err != nil {
+				// It has already gone, or this platform cannot ask it to.
+				_ = proc.KillGroup(cmd)
+			}
 		}
 	}
 	drained := make(chan struct{})
@@ -193,7 +196,7 @@ func (p *workerPool) stop() {
 	}
 	for _, cmd := range procs {
 		if cmd.Process != nil {
-			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			_ = proc.KillGroup(cmd)
 		}
 	}
 	p.wg.Wait()

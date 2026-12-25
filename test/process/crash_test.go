@@ -15,7 +15,6 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -23,6 +22,7 @@ import (
 
 	"github.com/alexou8/relab/internal/engine"
 	"github.com/alexou8/relab/internal/event"
+	"github.com/alexou8/relab/internal/proc"
 	"github.com/alexou8/relab/internal/store"
 	"github.com/alexou8/relab/internal/testsupport"
 	"github.com/alexou8/relab/internal/workflow"
@@ -164,8 +164,8 @@ func TestGracefulShutdownDoesNotStrandWork(t *testing.T) {
 
 	w := env.startWorker(t, "polite")
 	env.waitForRunningTask(t, run, "crunch")
-	if err := w.cmd.Process.Signal(syscall.SIGTERM); err != nil {
-		t.Fatalf("SIGTERM: %v", err)
+	if err := proc.TerminateGroup(w.cmd); err != nil {
+		t.Fatalf("ask the worker to stop: %v", err)
 	}
 	// A second worker completes whatever the first did not.
 	env.startWorker(t, "successor")
@@ -198,7 +198,7 @@ func (w *workerProc) kill() error {
 	if w.cmd.Process == nil {
 		return fmt.Errorf("worker %s has no process", w.hostname)
 	}
-	return w.cmd.Process.Signal(syscall.SIGKILL)
+	return w.cmd.Process.Kill()
 }
 
 func newEnv(t *testing.T) *env {
@@ -279,19 +279,19 @@ func (e *env) startWorkerWith(t *testing.T, name string, extra map[string]string
 	cmd.Stderr = &prefixWriter{t: t, prefix: name}
 	// A process group means a killed test cannot leave orphaned workers holding
 	// leases against a database the next test is about to drop.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	proc.Isolate(cmd)
 
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("start worker %s: %v", name, err)
 	}
-	proc := &workerProc{cmd: cmd, hostname: hostname}
+	started := &workerProc{cmd: cmd, hostname: hostname}
 	t.Cleanup(func() {
 		if cmd.Process != nil {
-			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			_ = proc.KillGroup(cmd)
 			_ = cmd.Wait()
 		}
 	})
-	return proc
+	return started
 }
 
 // heldTask identifies a task that is currently executing, and where.

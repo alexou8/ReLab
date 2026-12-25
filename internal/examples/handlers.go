@@ -13,9 +13,9 @@ import (
 	"fmt"
 	"os"
 	"sort"
-	"syscall"
 	"time"
 
+	"github.com/alexou8/relab/internal/proc"
 	"github.com/alexou8/relab/sdk"
 )
 
@@ -116,9 +116,9 @@ func effectThenDie(ctx context.Context, tc *sdk.TaskContext) (any, error) {
 	}
 
 	if os.Getenv("RELAB_EFFECT_THEN_DIE") != "" && tc.Attempt == 1 {
-		// SIGKILL to this process: no deferred function runs, no outcome is
+		// An abrupt end to this process: no deferred function runs, no outcome is
 		// recorded, and the task can only come back through lease expiry.
-		if err := syscall.Kill(os.Getpid(), syscall.SIGKILL); err != nil {
+		if err := proc.KillSelf(); err != nil {
 			return nil, fmt.Errorf("failed to kill own process for the test: %w", err)
 		}
 		// Unreachable in practice; kept so the function has an honest return.
