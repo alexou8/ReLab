@@ -77,6 +77,8 @@ test.describe("reading a whole journal", () => {
     expect(missingSeqs(events(1, 2, 3))).toEqual([]);
     expect(missingSeqs(events(1, 4, 5))).toEqual([2, 3]);
     expect(missingSeqs(events(2))).toEqual([1]);
+    expect(missingSeqs(events(1, 2), 2)).toEqual([]);
+    expect(missingSeqs(events(1, 2), 4)).toEqual([3, 4]);
   });
 });
 

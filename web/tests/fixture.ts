@@ -20,6 +20,8 @@ export const GUARDED_ID = "00000000-0000-4000-8000-000000000001";
 export const DIRECT_ID = "00000000-0000-4000-8000-000000000002";
 /** A run whose journal has lost sequence number 3. */
 export const GAP_ID = "00000000-0000-4000-8000-000000000003";
+/** A finished run whose journal has lost its last event, and so has no gap in it. */
+export const CUT_ID = "00000000-0000-4000-8000-000000000004";
 
 const at = (ms: number) => new Date(Date.UTC(2026, 0, 1) + ms).toISOString();
 
@@ -34,7 +36,7 @@ function journal(entries: [string, string, number][]): RunEvent[] {
   }));
 }
 
-function run(ID: string, ScenarioName: string): Run {
+function run(ID: string, ScenarioName: string, EventSeq: number): Run {
   return {
     ID,
     WorkflowName: "effectful",
@@ -42,6 +44,7 @@ function run(ID: string, ScenarioName: string): Run {
     Status: "SUCCEEDED",
     ScenarioName,
     Seed: 1,
+    EventSeq,
     FailureReason: "",
     CreatedAt: at(0),
     StartedAt: at(0),
@@ -88,7 +91,7 @@ const crash: [string, string, number][] = [
 ];
 
 export const guarded = () => ({
-  run: run(GUARDED_ID, "worker-crash-after-effect"),
+  run: run(GUARDED_ID, "worker-crash-after-effect", 12),
   tasks: [],
   events: journal([
     ...crash,
@@ -100,7 +103,7 @@ export const guarded = () => ({
 });
 
 export const direct = () => ({
-  run: run(DIRECT_ID, "worker-crash-unprotected"),
+  run: run(DIRECT_ID, "worker-crash-unprotected", 11),
   tasks: [],
   events: journal([
     ...crash,
@@ -122,13 +125,18 @@ export function fixtureSnapshot(): Snapshot {
       guarded(),
       {
         ...broken,
-        run: run(GAP_ID, ""),
+        run: run(GAP_ID, "", 12),
         events: broken.events.filter((e) => e.Seq !== 3),
+      },
+      {
+        ...broken,
+        run: run(CUT_ID, "", 12),
+        events: broken.events.slice(0, -1),
       },
     ],
     workers: [],
     stats: {
-      runs_by_status: { SUCCEEDED: 3 },
+      runs_by_status: { SUCCEEDED: 4 },
       tasks_by_status: {},
       workers_by_status: {},
       queue_depth: 0,

@@ -75,8 +75,10 @@ export default async function RunDetail({
       ? events
       : events.filter((e) => groupsOf(e.Type).includes(filter));
 
-  // Over the whole journal, never over the filtered rows.
-  const missing = missingSeqs(events);
+  // Over the whole journal, never over the filtered rows. A run in progress may
+  // have written more since its events were read, which is not a gap.
+  const ended = run.CompletedAt !== null;
+  const missing = missingSeqs(events, ended ? run.EventSeq : 0);
 
   return (
     <>
@@ -244,7 +246,9 @@ export default async function RunDetail({
         The run&rsquo;s complete recorded history, in sequence order. This is the
         same journal <code>relab replay</code> reduces.{" "}
         {missing.length === 0
-          ? `All ${events.length} sequence numbers are present.`
+          ? ended
+            ? `All ${events.length} sequence numbers are present.`
+            : `The run has not ended; no sequence number up to ${events.length} is missing.`
           : null}
         {filter !== "all"
           ? ` This filter hides ${events.length - shown.length} of them, so the numbers below skip; that is the filter, not missing history.`

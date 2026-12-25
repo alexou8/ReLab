@@ -70,11 +70,15 @@ export async function readJournal(
 }
 
 /**
- * Sequence numbers missing from a journal. ReLab allocates them gaplessly from
- * 1, so anything returned here is lost history, and it has to be computed over
- * the whole journal: a filtered view is full of jumps that mean nothing.
+ * Sequence numbers missing from a journal, at most a hundred. ReLab allocates
+ * them gaplessly from 1, so anything returned here is lost history, and it has to
+ * be computed over the whole journal: a filtered view is full of jumps that mean
+ * nothing.
+ *
+ * last is the run's own count of its events, once it has ended. Without it a
+ * journal that lost its end looks whole, because no later event shows the gap.
  */
-export function missingSeqs(events: RunEvent[]): number[] {
+export function missingSeqs(events: RunEvent[], last = 0): number[] {
   const missing: number[] = [];
   let expected = 1;
   for (const { Seq } of events) {
@@ -82,6 +86,9 @@ export function missingSeqs(events: RunEvent[]): number[] {
       missing.push(expected);
     }
     expected = Seq + 1;
+  }
+  for (; expected <= last && missing.length < 100; expected++) {
+    missing.push(expected);
   }
   return missing;
 }

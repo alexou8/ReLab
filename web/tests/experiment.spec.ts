@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { DIRECT_ID, GAP_ID } from "./fixture";
+import { DIRECT_ID, GAP_ID, CUT_ID } from "./fixture";
 
 test("opens on the outcome: one charge against two, pass against fail", async ({ page }) => {
   await page.goto("/");
@@ -63,4 +63,10 @@ test("a journal with a real gap says so, whatever the filter", async ({ page }) 
     await expect(page.getByText("Sequence number 3 should exist and does not.")).toBeVisible();
     await expect(page.getByText(/sequence numbers are present/)).toHaveCount(0);
   }
+});
+
+test("a journal that lost its end does not count as complete", async ({ page }) => {
+  await page.goto(`/runs/${CUT_ID}`);
+  await expect(page.getByText("Sequence number 12 should exist and does not.")).toBeVisible();
+  await expect(page.getByText(/sequence numbers are present/)).toHaveCount(0);
 });

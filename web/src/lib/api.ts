@@ -82,6 +82,8 @@ export interface Run {
   Status: RunStatus;
   ScenarioName: string;
   Seed: number;
+  /** How many events the run has written. Its last event has this number. */
+  EventSeq: number;
   FailureReason: string;
   CreatedAt: string;
   StartedAt: string | null;
