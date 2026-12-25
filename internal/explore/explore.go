@@ -340,8 +340,8 @@ func same(trials []Trial, signature string) int {
 	return n
 }
 
-// minimize returns the fewest faults it can find that still break the run with
-// the given signature. It is delta debugging: try leaving out halves, then
+// minimize leaves out faults for as long as the run still breaks with the given
+// signature. It is delta debugging: try leaving out halves, then
 // quarters, down to single faults, starting over whenever something could be
 // left out. The result is minimal in that no single remaining fault could be
 // removed; a different and smaller set may exist.

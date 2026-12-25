@@ -51,7 +51,7 @@ func newExploreCmd(g *global, version string) *cobra.Command {
 			"task twice. What survives is tried in pairs until --max-runs is used up. Every run\n" +
 			"is a new one with its own worker processes, and the kills are real.\n\n" +
 			"Each run must complete, lose no task, repeat no effect, and leave a journal that\n" +
-			"audits. A failure is repeated, reduced to the fewest faults that still cause it, and\n" +
+			"audits. A failure is repeated, reduced until no fault in it can be left out, and\n" +
 			"written as a scenario `relab test` runs.\n\n" +
 			"An effect repeated because the worker died before anything recorded it is reported\n" +
 			"as a hazard and not a failure, if it went through TaskContext.Do: no ledger can\n" +
@@ -128,7 +128,7 @@ func newExploreCmd(g *global, version string) *cobra.Command {
 	f.StringVar(&outDir, "out", explore.DefaultOut, "directory for the scenario files of what broke")
 	f.BoolVar(&strict, "strict", false, "exit 1 on hazards too")
 	f.StringVar(&minimize, "minimize", "",
-		"instead of exploring, reduce this failing scenario to the fewest faults that still break the workflow")
+		"instead of exploring, reduce this failing scenario until no fault in it can be left out")
 	return cmd
 }
 

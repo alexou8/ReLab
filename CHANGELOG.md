@@ -2,8 +2,7 @@
 
 All notable changes to ReLab are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and ReLab aims to
-follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from its first
-tagged release onward.
+follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Until `v1.0.0`, the public surfaces below may change in a minor release, and
 each such change is listed here:
@@ -16,13 +15,26 @@ each such change is listed here:
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-25
+
+The first release: a workflow engine on PostgreSQL that records everything it
+does, faults that really happen to it, and a search for the crashes a workflow
+does not survive. It is for testing how workflows recover, on infrastructure you
+run. "Fixed" and "Changed" below are relative to the repository before the
+release, for those who used it from source.
+
 ### Added
 
 - **`relab explore <workflow>`.** Reads the crash points from one clean run,
   kills a real worker at each of them in a run of its own, then tries pairs up
-  to `--max-runs`. What breaks is repeated, reduced to the fewest faults that
-  still cause it, and written as a scenario `relab test` runs. Exits 0, 1 or 2
-  for clean, broken and incomplete. See `docs/explore.md`.
+  to `--max-runs`. What breaks is repeated, reduced until no fault in it can be
+  left out, and written as a scenario `relab test` runs. Exits 0, 1 or 2 for
+  clean, broken and incomplete. See `docs/explore.md`.
+- `relab version`, which also knows a binary made by `go install` at a version.
+- A stress test that runs crash experiments with sub-second leases while writing
+  off live workers at random, for a minute under the race detector in CI.
+- CI fails on a known vulnerability in what is built or shipped. `SECURITY.md`
+  says how an advisory that has no fix is accepted.
 
 - The landing page shows a crash-point matrix from recorded explorations. The `record demo` workflow makes both. An old run link
   leads to the run that shows the same scenario now.
@@ -123,6 +135,25 @@ each such change is listed here:
 
 ### Fixed
 
+- **A worker could finish a task it had lost.** Starting, completing and failing
+  a task did not check that the worker was still live and its lease not revoked,
+  only that nobody had taken the task yet. Every write a worker makes about an
+  attempt now carries one condition, and so does beginning an effect.
+- **A fault meant for after an effect could cause the duplicate it was testing
+  for.** A delay or an error at `after-effect` came before the ledger's record. Only a
+  crash does now, and recording an effect no longer depends on the step's timeout.
+- A worker's lease on a retry could be forgotten while the failed attempt before it
+  was still busy, and a renewal could cancel work after the task was recorded.
+- Workers whose driving process had died finished their task before closing the
+  run. They now close it first, and a handler that will not stop is killed.
+- A run that ended after its deadline could be dated from before it.
+- `relab explore` excused a repeated effect as the known hazard when the crash it
+  had asked for never fired, took two time-outs over different tasks for one
+  failure, built every pair of crash points to try a few, and wrote over notes
+  added to a scenario file.
+- A configured API token lost its place in the rate limiter once it had been idle.
+- The dashboard could report a run's last events missing while they were being
+  written.
 - A worker declared `LOST` could go on claiming tasks and renew the leases that
   had been released, after which nothing recovered its task. It now stops and
   registers again. The in-process runner sends heartbeats and renews.
@@ -150,6 +181,9 @@ each such change is listed here:
 
 ### Changed
 
+- Go 1.26 is required. Go 1.25 no longer gets security fixes.
+- The architecture, schema, requirements, skills and progress documents moved from
+  the root to `docs/`.
 - Fault draws and retry jitter no longer mix in the run id, so the same seed
   reproduces them in a new run. A seed gives different draws than it did before.
 - Workers claim runs started under a scenario only when started with it.
@@ -180,7 +214,5 @@ each such change is listed here:
 
 ## Releases
 
-No version has been tagged yet. The first entry below this line will be
-`v0.1.0`, and `v1.0.0` waits on the self-hosted boundary described in the
-README's roadmap — authentication, bounded queries, retention, and tested
-upgrade and rollback.
+`docs/reference.md` says how a version is released. `v1.0.0` waits on retention
+for the journal, and on tested upgrades and rollbacks between versions.

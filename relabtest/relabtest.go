@@ -259,8 +259,8 @@ type Point struct {
 	Effect string
 }
 
-// Failure is a broken invariant, reduced to the fewest faults that still cause
-// it.
+// Failure is a broken invariant, with faults that cause it and of which none can
+// be left out.
 type Failure struct {
 	Faults     []string
 	Violations []string

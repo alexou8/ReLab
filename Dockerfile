@@ -1,7 +1,9 @@
 # Build and run the single relab binary. The image is the same for the control
 # plane and the workers; the command decides which one it is.
 
-FROM golang:1.26-alpine AS build
+# The compiler runs natively and cross-compiles. Emulating it for the other
+# architecture takes many times as long and builds the same binary.
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
 WORKDIR /src
 
 # Dependencies are copied and downloaded first so that a source-only change
@@ -11,7 +13,8 @@ RUN go mod download
 
 COPY . .
 ARG VERSION=dev
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/relab ./cmd/relab
+ARG TARGETOS TARGETARCH
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/relab ./cmd/relab
 
 FROM alpine:3.20
 # A non-root user: the process needs nothing but an outbound database
