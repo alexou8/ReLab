@@ -18,12 +18,20 @@ each such change is listed here:
 
 ### Added
 
+- **`relab explore <workflow>`.** Reads the crash points from one clean run,
+  kills a real worker at each of them in a run of its own, then tries pairs up
+  to `--max-runs`. What breaks is repeated, reduced to the fewest faults that
+  still cause it, and written as a scenario `relab test` runs. Exits 0, 1 or 2
+  for clean, broken and incomplete. See `docs/explore.md`.
+
 - **Isolated experiments** (migration 004). A scenario's run can be claimed only
   by the workers started for it, they can claim nothing else, and its compressed
   recovery windows no longer declare unrelated workers lost. A worker must hold
   the exact scenario, by hash, that a run was created under. `relab worker --run`
   serves one run and exits when it ends.
 - `sdk.Deduplicated`, for an effect whose downstream recognised a repeat.
+- `relab test` uses a two-second lease unless the environment sets one, so a
+  crash scenario takes seconds instead of half a minute.
 
 - **Scenarios prove their faults happened.** Every fault with an explicit `at:`
   must be found in the journal on the task and attempt it names, or the scenario

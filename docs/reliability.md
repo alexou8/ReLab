@@ -204,7 +204,13 @@ so running again with the seed a report prints repeats them. It does not repeat
 the interleaving: which worker claims what, and when, is the operating system's
 decision.
 
+**Exploring is not proving.** `relab explore` crashes a worker at every boundary
+a clean run passed through, and at pairs of them. What it finds is real. What it
+does not find it has not ruled out; [`explore.md`](explore.md) lists what it
+never looks at.
+
 *Tested by:* `TestAScenarioWhoseFaultNeverFiredFails`,
+`TestExploreTellsThreeWorkflowsApart`,
 `TestShippedCrashScenariosFailWithoutTheirCrash`, `TestEveryMatchingFaultFires`,
 `TestValidateForAWorkflow`, `TestAnOrdinaryWorkerCannotTakeAnExperimentsWork`,
 `TestAnEditedScenarioIsNotSubstituted`,

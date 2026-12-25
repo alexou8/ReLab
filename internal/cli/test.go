@@ -66,7 +66,9 @@ func newTestCmd(g *global) *cobra.Command {
 				return err
 			}
 
-			timing, err := config.TimingFromEnv()
+			// The same windows explore uses, so a scenario it wrote behaves the
+			// same here. No other run or worker is affected by them.
+			timing, err := lab.Timing()
 			if err != nil {
 				return err
 			}

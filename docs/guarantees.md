@@ -126,10 +126,24 @@ and the corpus fails if any other assertion does, or if that one holds.
 | A scenario edited since the run was created is refused | `TestAnEditedScenarioIsNotSubstituted` **[pg]** | `internal/faultengine/source_test.go` | `make check` |
 | Experiments and ordinary work share a database without interfering | `TestExperimentsShareADatabaseWithoutTouchingEachOther` **[pg, proc]** | `test/process/lab_test.go` | `make crash-tests` |
 
+## Exploration
+
+| Claim | Proved by | Where | Run with |
+|---|---|---|---|
+| Exploring the three versions of one charge reports the known window as a hazard, the unprotected charge as broken, and the deduplicated one as clean | `TestExploreTellsThreeWorkflowsApart` **[pg, proc]** | `test/process/explore_test.go` | `make crash-tests` |
+| A scenario it writes fails against the workflow it came from and passes once that is fixed | `TestExploreTellsThreeWorkflowsApart` **[pg, proc]** | `test/process/explore_test.go` | `make crash-tests` |
+| Only an unrecorded effect that went through `Do` is a hazard; any other repeat is a failure | `TestTheKnownWindowIsAHazardOnlyWhenItIsTheKnownWindow` | `internal/explore/explore_test.go` | `make test-unit` |
+| A failure is reduced to the faults that cause it, and not to a different failure | `TestMinimizeFindsTheFaultsThatMatter`, `TestAFailureOnlyAPairShowsIsFoundAndIsMinimal` | `internal/explore/explore_test.go` | `make test-unit` |
+| A failure that does not repeat is reported as unstable | `TestAFailureThatDoesNotRepeatIsUnstable` | `internal/explore/explore_test.go` | `make test-unit` |
+| An exploration that was cut short says so and does not exit 0 | `TestTheReportSaysWhatWasNotDone`, `TestExploreSaysWhenItDidNotFinish` **[pg, proc]** | `internal/explore/explore_test.go`, `test/process/explore_test.go` | `make crash-tests` |
+
 ## What is not proved by a named test
 
 Stated here because a matrix that only listed its wins would be an advertisement.
 
+- **That a workflow is correct because exploring it found nothing.** The points
+  are the boundaries ReLab can see, the pairs are capped, and
+  `docs/explore.md` lists what is never looked at.
 - **The published recovery-latency bound.** The worst case in
   `docs/reliability.md` — `LOST after` plus one reaper interval — is derived from
   the defaults and observed in the scenario corpus, not asserted by a test that

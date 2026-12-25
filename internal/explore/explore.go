@@ -1,0 +1,369 @@
+package explore
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sync"
+	"time"
+
+	"github.com/alexou8/relab/internal/fault"
+)
+
+// Runner performs one run of the workflow with some faults in it. Several may
+// be asked for at once.
+type Runner interface {
+	Run(ctx context.Context, faults []fault.Fault) (*Trial, error)
+}
+
+// Options configures an exploration.
+type Options struct {
+	// MaxRuns limits how many points and pairs are tried. Repeating and
+	// reducing a failure is not counted: stopping halfway through that would
+	// leave a failure nobody can reproduce.
+	MaxRuns int
+	// Parallel is how many runs are in flight at once.
+	Parallel int
+	// Confirm is how many times a failure is repeated before it is believed.
+	Confirm int
+	// SkipPairs stops after the single points.
+	SkipPairs bool
+	// MaxAttempts returns a task's retry limit.
+	MaxAttempts func(task string) int
+	// Progress is told what is about to happen. It may be nil.
+	Progress func(message string)
+}
+
+// Finding is the outcome of one point or pair.
+type Finding struct {
+	Points  []Point `json:"points"`
+	Verdict Verdict `json:"verdict"`
+	// Trials are the runs made of it: the first, then any repeats.
+	Trials []Trial `json:"trials,omitempty"`
+	Error  string  `json:"error,omitempty"`
+}
+
+// Failure is a broken invariant reduced to what causes it.
+type Failure struct {
+	// Found is the point or pair it was first seen at.
+	Found []Point `json:"found"`
+	// Faults is the smallest set found that still breaks the run.
+	Faults     []fault.Fault `json:"-"`
+	Verdict    Verdict       `json:"verdict"`
+	Violations []Violation   `json:"violations"`
+	// Reproduced is how many of Repeats further runs broke the same way.
+	Reproduced int    `json:"reproduced"`
+	Repeats    int    `json:"repeats"`
+	RunID      string `json:"run_id"`
+	// Scenario is the file it was written to, and Command what runs it.
+	Scenario string `json:"scenario,omitempty"`
+	Command  string `json:"command,omitempty"`
+}
+
+// MarshalJSON writes the faults the way the terminal does. The scenario file has
+// them in the form that can be run.
+func (f Failure) MarshalJSON() ([]byte, error) {
+	type plain Failure
+	faults := make([]string, 0, len(f.Faults))
+	for _, one := range f.Faults {
+		faults = append(faults, one.String())
+	}
+	return json.Marshal(struct {
+		plain
+		Faults []string `json:"faults"`
+	}{plain(f), faults})
+}
+
+// Result is everything an exploration did.
+type Result struct {
+	Baseline Trial     `json:"baseline"`
+	Points   []Finding `json:"points"`
+	Pairs    []Finding `json:"pairs"`
+	// PairsPossible is how many pairs there were to try; Pairs holds the ones
+	// that were.
+	PairsPossible int       `json:"pairs_possible"`
+	Failures      []Failure `json:"failures"`
+	// Runs counts every run made, including the baseline and all repeats.
+	Runs     int           `json:"runs"`
+	Duration time.Duration `json:"-"`
+}
+
+// ErrBaseline reports that the workflow does not complete cleanly when nothing
+// is done to it, which leaves nothing to compare a crash with.
+var ErrBaseline = errors.New("the workflow breaks an invariant with no fault injected")
+
+// errorLimit is how many experiments may fail to run before the rest are
+// abandoned. One may be a hiccup; several are a database that has gone away.
+const errorLimit = 3
+
+type explorer struct {
+	runner Runner
+	opts   Options
+	// slots bounds every run made, whatever it is for.
+	slots chan struct{}
+
+	mu     sync.Mutex
+	runs   int
+	errors int
+}
+
+func newExplorer(runner Runner, opts Options) *explorer {
+	return &explorer{runner: runner, opts: opts, slots: make(chan struct{}, max(opts.Parallel, 1))}
+}
+
+// Explore tries every crash point of a workflow, then pairs of them.
+//
+// The error is ErrBaseline, or a baseline that could not be run. After that the
+// result is always returned and says for itself what is missing from it.
+func Explore(ctx context.Context, runner Runner, opts Options) (*Result, error) {
+	started := time.Now()
+	x := newExplorer(runner, opts)
+	result := &Result{Points: []Finding{}, Pairs: []Finding{}, Failures: []Failure{}}
+	defer func() { result.Runs, result.Duration = x.runs, time.Since(started) }()
+
+	x.say("baseline: one run with nothing injected")
+	baseline, err := x.run(ctx, nil)
+	if err != nil {
+		return result, fmt.Errorf("explore: baseline run: %w", err)
+	}
+	result.Baseline = *baseline
+	if len(baseline.Violations) > 0 {
+		return result, fmt.Errorf("%w: %s", ErrBaseline, baseline.Violations[0])
+	}
+
+	points := PointsOf(baseline.Attempts)
+	singles := make([][]Point, 0, len(points))
+	for _, p := range points {
+		singles = append(singles, []Point{p})
+	}
+	result.Points = x.tryAll(ctx, "point", singles, opts.MaxRuns)
+
+	var survivors []Point
+	for _, f := range result.Points {
+		if f.Verdict == Passed {
+			survivors = append(survivors, f.Points...)
+		}
+	}
+	if !opts.SkipPairs {
+		pairs := PairsOf(survivors, opts.MaxAttempts)
+		result.PairsPossible = len(pairs)
+		room := min(max(opts.MaxRuns-len(points), 0), len(pairs))
+		result.Pairs = x.tryAll(ctx, "pair", pairs, room)[:room]
+	}
+
+	var broken []*Finding
+	for _, findings := range [][]Finding{result.Points, result.Pairs} {
+		for i := range findings {
+			if findings[i].Verdict == Failed {
+				broken = append(broken, &findings[i])
+			}
+		}
+	}
+	if len(broken) > 0 {
+		x.say(fmt.Sprintf("%d broke an invariant; repeating and reducing each", len(broken)))
+	}
+	result.Failures = make([]Failure, len(broken))
+	var wg sync.WaitGroup
+	for i, f := range broken {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			result.Failures[i] = x.pursue(ctx, f)
+		}()
+	}
+	wg.Wait()
+	return result, nil
+}
+
+// tryAll runs each combination once, limit of them at most, and returns a
+// finding for every one in the order given.
+func (x *explorer) tryAll(ctx context.Context, what string, combinations [][]Point, limit int) []Finding {
+	findings := make([]Finding, len(combinations))
+	n := min(limit, len(combinations))
+	if n > 0 {
+		x.say(fmt.Sprintf("%d of %d %ss, %d at a time", n, len(combinations), what, x.opts.Parallel))
+	}
+	next := make(chan int)
+	var wg sync.WaitGroup
+	for range max(x.opts.Parallel, 1) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range next {
+				findings[i] = x.try(ctx, combinations[i])
+			}
+		}()
+	}
+	for i, points := range combinations {
+		if i >= n || ctx.Err() != nil || x.givenUp() {
+			findings[i] = Finding{Points: points, Verdict: NotRun}
+			continue
+		}
+		next <- i
+	}
+	close(next)
+	wg.Wait()
+	return findings
+}
+
+func (x *explorer) try(ctx context.Context, points []Point) Finding {
+	trial, err := x.run(ctx, faultsOf(points))
+	if err != nil {
+		return Finding{Points: points, Verdict: Errored, Error: err.Error()}
+	}
+	return Finding{Points: points, Verdict: judge(points, trial), Trials: []Trial{*trial}}
+}
+
+func (x *explorer) run(ctx context.Context, faults []fault.Fault) (*Trial, error) {
+	x.slots <- struct{}{}
+	trial, err := x.runner.Run(ctx, faults)
+	<-x.slots
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.runs++
+	if err != nil {
+		x.errors++
+	}
+	return trial, err
+}
+
+func (x *explorer) givenUp() bool {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	return x.errors >= errorLimit
+}
+
+func (x *explorer) say(message string) {
+	if x.opts.Progress != nil {
+		x.opts.Progress(message)
+	}
+}
+
+// pursue repeats a failure, and if it holds up reduces it and repeats what is
+// left. It updates the finding's verdict to what the repeats showed.
+func (x *explorer) pursue(ctx context.Context, f *Finding) Failure {
+	first := f.Trials[0]
+	repeats := x.repeat(ctx, faultsOf(f.Points))
+	f.Trials = append(f.Trials, repeats...)
+	failure := Failure{
+		Found: f.Points, Faults: faultsOf(f.Points), Verdict: Failed,
+		Violations: first.Violations, RunID: first.RunID,
+		Reproduced: same(repeats, first.signature()), Repeats: x.opts.Confirm,
+	}
+	if failure.Reproduced < failure.Repeats {
+		failure.Verdict = Unstable
+	} else if len(failure.Faults) > 1 {
+		if smaller := x.minimize(ctx, failure.Faults, first.signature()); len(smaller) < len(failure.Faults) {
+			// What is written out is what was repeated, not what it came from.
+			again := x.repeat(ctx, smaller)
+			if n := same(again, first.signature()); n == x.opts.Confirm {
+				failure.Faults, failure.Reproduced = smaller, n
+			}
+		}
+	}
+	f.Verdict = failure.Verdict
+	return failure
+}
+
+// repeat runs the same faults Confirm times. A repeat that could not be run is
+// left out, and so does not count as a reproduction.
+func (x *explorer) repeat(ctx context.Context, faults []fault.Fault) []Trial {
+	trials := make([]*Trial, x.opts.Confirm)
+	var wg sync.WaitGroup
+	for i := range trials {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if trial, err := x.run(ctx, faults); err == nil {
+				trials[i] = trial
+			}
+		}()
+	}
+	wg.Wait()
+	var out []Trial
+	for _, t := range trials {
+		if t != nil {
+			out = append(out, *t)
+		}
+	}
+	return out
+}
+
+func same(trials []Trial, signature string) int {
+	n := 0
+	for i := range trials {
+		if trials[i].signature() == signature {
+			n++
+		}
+	}
+	return n
+}
+
+// minimize returns the fewest faults it can find that still break the run with
+// the given signature. It is delta debugging: try leaving out halves, then
+// quarters, down to single faults, starting over whenever something could be
+// left out. The result is minimal in that no single remaining fault could be
+// removed; a different and smaller set may exist.
+func (x *explorer) minimize(ctx context.Context, faults []fault.Fault, signature string) []fault.Fault {
+	breaks := func(candidate []fault.Fault) bool {
+		trial, err := x.run(ctx, candidate)
+		return err == nil && trial.signature() == signature
+	}
+	for chunk := (len(faults) + 1) / 2; chunk >= 1 && len(faults) > 1; {
+		removed := false
+		for start := 0; start < len(faults) && len(faults) > 1 && ctx.Err() == nil; start += chunk {
+			candidate := append(append([]fault.Fault{}, faults[:start]...),
+				faults[min(start+chunk, len(faults)):]...)
+			if len(candidate) > 0 && breaks(candidate) {
+				faults, removed = candidate, true
+				break
+			}
+		}
+		switch {
+		case removed:
+			chunk = min(chunk, (len(faults)+1)/2)
+		case chunk == 1:
+			return faults
+		default:
+			chunk = (chunk + 1) / 2
+		}
+	}
+	return faults
+}
+
+// Minimize takes a set of faults somebody already has, confirms that it breaks
+// the workflow, and reduces it. A nil failure means it did not break anything.
+func Minimize(ctx context.Context, runner Runner, faults []fault.Fault, opts Options) (*Failure, int, error) {
+	x := newExplorer(runner, opts)
+	baseline, err := x.run(ctx, nil)
+	if err != nil {
+		return nil, x.runs, fmt.Errorf("explore: baseline run: %w", err)
+	}
+	if len(baseline.Violations) > 0 {
+		return nil, x.runs, fmt.Errorf("%w: %s", ErrBaseline, baseline.Violations[0])
+	}
+	x.say(fmt.Sprintf("running the scenario as given, with %d faults", len(faults)))
+	first, err := x.run(ctx, faults)
+	if err != nil {
+		return nil, x.runs, fmt.Errorf("explore: run the scenario: %w", err)
+	}
+	if len(first.Violations) == 0 {
+		return nil, x.runs, nil
+	}
+	signature := first.signature()
+	failure := &Failure{
+		Faults: faults, Verdict: Failed, Violations: first.Violations,
+		RunID: first.RunID, Repeats: opts.Confirm,
+	}
+	if failure.Reproduced = same(x.repeat(ctx, faults), signature); failure.Reproduced < opts.Confirm {
+		failure.Verdict = Unstable
+		return failure, x.runs, nil
+	}
+	if smaller := x.minimize(ctx, faults, signature); len(smaller) < len(faults) {
+		if n := same(x.repeat(ctx, smaller), signature); n == opts.Confirm {
+			failure.Faults, failure.Reproduced = smaller, n
+		}
+	}
+	return failure, x.runs, ctx.Err()
+}

@@ -65,6 +65,7 @@ internal/
   engine/              run and task state; the single writer
   event/               the append-only journal
   examples/            handlers for the shipped example workflows
+  explore/             crash points from a clean run, pairs, minimisation
   fault/               scenarios, injectors, trigger points
   faultengine/         wires fault to engine without a cycle
   idem/                the side-effect ledger

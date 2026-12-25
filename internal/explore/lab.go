@@ -1,0 +1,118 @@
+package explore
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/alexou8/relab/internal/effect"
+	"github.com/alexou8/relab/internal/engine"
+	"github.com/alexou8/relab/internal/event"
+	"github.com/alexou8/relab/internal/fault"
+	"github.com/alexou8/relab/internal/lab"
+	"github.com/alexou8/relab/internal/replay"
+	"github.com/alexou8/relab/internal/workflow"
+)
+
+// LabRunner is the Runner that starts real worker processes.
+type LabRunner struct {
+	Lab        *lab.Lab
+	Workflow   engine.Workflow
+	Definition *workflow.Definition
+	Seed       int64
+	// Workers is how many processes each run gets. With one, the run waits for
+	// it to be restarted after a crash; with two, the other takes over.
+	Workers int
+	// Timeout is how long a run may take before it counts as not completing.
+	Timeout time.Duration
+}
+
+// Run performs one run with the given faults.
+func (r *LabRunner) Run(ctx context.Context, faults []fault.Fault) (*Trial, error) {
+	scenario, err := scenarioFor("explore-"+r.Definition.Name, r.Seed, faults)
+	if err != nil {
+		return nil, err
+	}
+	out, err := r.Lab.Run(ctx, lab.Experiment{
+		Workflow: r.Workflow, Definition: r.Definition, Scenario: scenario,
+		Workers: r.Workers, Timeout: r.Timeout, CorrelationID: "explore",
+	})
+	var gap *event.ErrGap
+	if errors.As(err, &gap) {
+		// The journal could not even be read to be audited. That is a finding.
+		return &Trial{
+			RunID:      gap.RunID.String(),
+			Violations: []Violation{{JournalSound, gap.Error()}},
+		}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return r.trial(out), nil
+}
+
+func (r *LabRunner) trial(out *lab.Outcome) *Trial {
+	t := &Trial{RunID: out.RunID.String(), Repeats: map[EffectID]int{}}
+	add := func(invariant, format string, args ...any) {
+		t.Violations = append(t.Violations, Violation{invariant, fmt.Sprintf(format, args...)})
+	}
+	switch {
+	case out.TimedOut:
+		add(RunCompletes, "still %s after %s", out.State.Status, r.Timeout)
+	case out.State.Status != replay.StatusSucceeded:
+		add(RunCompletes, "the run ended %s: %s", out.State.Status, out.State.FailureReason)
+	}
+	if lost := out.State.LostTasks(); lost > 0 && !out.TimedOut {
+		add(NoLostTasks, "%d tasks were accepted and never completed", lost)
+	}
+
+	performed := map[EffectID][]int{}
+	var order []EffectID
+	byAttempt := map[string]map[int][]Effect{}
+	for _, e := range out.Effects {
+		if e.Status == effect.Failed {
+			continue
+		}
+		id := EffectID{e.TaskName, effect.Op(e.RunID, e.TaskName, e.EffectKey)}
+		if e.Status != effect.Deduplicated {
+			if performed[id] == nil {
+				order = append(order, id)
+			}
+			performed[id] = append(performed[id], e.Attempt)
+		}
+		if byAttempt[e.TaskName] == nil {
+			byAttempt[e.TaskName] = map[int][]Effect{}
+		}
+		seen := byAttempt[e.TaskName][e.Attempt]
+		if one := (Effect{Op: id.Op, Protected: e.Protected}); !slices.Contains(seen, one) {
+			byAttempt[e.TaskName][e.Attempt] = append(seen, one)
+		}
+	}
+	for _, id := range order {
+		if n := len(performed[id]); n > 1 {
+			t.Repeats[id] = n - 1
+			add(NoDuplicateEffects, "%s of %s happened %d times, in attempts %v", id.Op, id.Task, n, performed[id])
+		}
+	}
+	if !out.Audit.Match() {
+		add(JournalSound, "%s", out.Audit.Divergences[0])
+	}
+	for _, res := range out.Report.Results {
+		if res.Name == "required_faults" && !res.Passed {
+			t.Missed = res.Actual
+		}
+	}
+	// In definition order, so the matrix reads like the workflow file.
+	for _, step := range r.Definition.Steps {
+		if task, ok := out.State.Tasks[step.Name]; ok {
+			for n := 1; n <= task.Attempts; n++ {
+				t.Attempts = append(t.Attempts, Attempt{
+					Task: step.Name, Number: n, Effects: byAttempt[step.Name][n],
+				})
+			}
+		}
+	}
+	return t
+}

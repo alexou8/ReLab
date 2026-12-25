@@ -23,6 +23,10 @@ var version = "dev"
 
 func main() {
 	if err := cli.Execute(version); err != nil {
+		var exit cli.ExitError
+		if errors.As(err, &exit) {
+			os.Exit(exit.Code)
+		}
 		// cobra has already printed usage errors; anything else is reported
 		// here, once, on stderr. The error is not logged as well — an error is
 		// either handled or returned, never both.
