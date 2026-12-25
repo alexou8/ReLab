@@ -142,7 +142,7 @@ func (e *Engine) expireLeases(ctx context.Context, runID *uuid.UUID) (expired, r
 			if err := e.abandonDependents(ctx, tx, task.RunID, task.Name, def, now); err != nil {
 				return err
 			}
-			if err := e.settleRun(ctx, tx, task.RunID, now); err != nil {
+			if err := e.settleRun(ctx, tx, task.RunID); err != nil {
 				return err
 			}
 			dead++
@@ -350,52 +350,6 @@ func (e *Engine) announceWorkerLost(ctx context.Context, tx store.Conn, workerID
 		}
 	}
 	return nil
-}
-
-// RenewLease extends the deadline on the tasks a worker is holding, and returns
-// the ids it actually renewed.
-//
-// It renews only tasks the worker still owns, so a worker whose task was handed
-// on does not steal it back, and nothing at all for one that has been declared
-// lost: its leases were released for others to take, and renewing one would
-// leave the task with a worker nobody is watching. The renewed ids are returned
-// rather than a count because the caller needs to know *which* tasks it lost:
-// continuing to execute work that has already been given to someone else burns
-// capacity on a result that will be discarded.
-func (e *Engine) RenewLease(ctx context.Context, workerID uuid.UUID, taskIDs []uuid.UUID) ([]uuid.UUID, error) {
-	if len(taskIDs) == 0 {
-		return nil, nil
-	}
-	now := e.now()
-	var renewed []uuid.UUID
-	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
-		if err := holdWorker(ctx, tx, workerID); err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx, `
-			UPDATE tasks
-			SET lease_expires_at = $1, updated_at = $2
-			WHERE id = ANY($3) AND worker_id = $4 AND status IN ('LEASED', 'RUNNING')
-			RETURNING id`,
-			now.Add(e.timing.LeaseDuration), now, taskIDs, workerID)
-		if err != nil {
-			return store.Classify(err)
-		}
-		defer rows.Close()
-		renewed = make([]uuid.UUID, 0, len(taskIDs))
-		for rows.Next() {
-			var id uuid.UUID
-			if err := rows.Scan(&id); err != nil {
-				return store.Classify(err)
-			}
-			renewed = append(renewed, id)
-		}
-		return store.Classify(rows.Err())
-	})
-	if err != nil {
-		return nil, fmt.Errorf("engine: renew leases for worker %s: %w", workerID, err)
-	}
-	return renewed, nil
 }
 
 // runIsTerminal reports whether a run has already finished, so the reaper does

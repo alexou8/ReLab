@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -29,17 +28,6 @@ type LocalRunner struct {
 	// pollInterval is how long to wait when there is nothing runnable but the
 	// run is not finished — which happens while a retry's backoff elapses.
 	pollInterval time.Duration
-
-	// executing is the task being executed, nil between tasks. The loop that
-	// keeps its lease reads it from another goroutine.
-	mu        sync.Mutex
-	executing *localTask
-}
-
-// localTask is a task in flight and the means to stop it.
-type localTask struct {
-	id   uuid.UUID
-	stop context.CancelCauseFunc
 }
 
 // DriveWithFaults creates an in-process runner with a fault source attached and
@@ -89,8 +77,7 @@ func newLocalRunner(ctx context.Context, e *Engine, reg *sdk.Registry, log *slog
 		log:          log,
 		pollInterval: 50 * time.Millisecond,
 	}
-	r.executor = NewExecutor(e, reg, workerID, log).
-		WithRecorded(func(uuid.UUID) { r.setExecuting(nil) })
+	r.executor = NewExecutor(e, reg, workerID, log)
 	return r, nil
 }
 
@@ -151,7 +138,11 @@ func (r *LocalRunner) drive(ctx context.Context, runID uuid.UUID) (Run, error) {
 
 		// A due retry has to be promoted before it can be claimed. In a
 		// deployed system the reaper does this; here the runner does it itself
-		// so that `relab run` needs nothing else running.
+		// so that `relab run` needs nothing else running. The same goes for a
+		// lease that ran out under it, on a machine that was suspended.
+		if _, _, _, err := r.engine.expireLeases(ctx, &runID); err != nil {
+			return Run{}, err
+		}
 		if _, err := r.engine.promoteDueRetries(ctx, &runID, 100); err != nil {
 			return Run{}, err
 		}
@@ -182,7 +173,7 @@ func (r *LocalRunner) drive(ctx context.Context, runID uuid.UUID) (Run, error) {
 		}
 
 		for _, task := range claimed {
-			if err := r.execute(ctx, task); err != nil {
+			if err := r.executor.Execute(ctx, task); err != nil {
 				// Losing a lease in a single-process run means the reaper
 				// intervened, which is legitimate. Anything else is fatal to
 				// this call.
@@ -195,33 +186,6 @@ func (r *LocalRunner) drive(ctx context.Context, runID uuid.UUID) (Run, error) {
 			}
 		}
 	}
-}
-
-// execute runs one task, reporting ErrLeaseLost if it was stopped because
-// keepAlive found its lease gone.
-func (r *LocalRunner) execute(ctx context.Context, task ClaimedTask) error {
-	taskCtx, stop := context.WithCancelCause(ctx)
-	defer stop(nil)
-	r.setExecuting(&localTask{id: task.Task.ID, stop: stop})
-	defer r.setExecuting(nil)
-
-	err := r.executor.Execute(taskCtx, task)
-	if cause := context.Cause(taskCtx); err != nil && errors.Is(cause, ErrLeaseLost) {
-		return cause
-	}
-	return err
-}
-
-func (r *LocalRunner) setExecuting(task *localTask) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.executing = task
-}
-
-func (r *LocalRunner) current() *localTask {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.executing
 }
 
 // keepAlive heartbeats and renews the lease of the task in flight until ctx
@@ -239,21 +203,9 @@ func (r *LocalRunner) keepAlive(ctx context.Context, stop context.CancelCauseFun
 		case <-ctx.Done():
 			return
 		case <-beat.C:
-			active := 0
-			if r.current() != nil {
-				active = 1
-			}
-			err = r.engine.Heartbeat(ctx, r.workerID, active)
+			err = r.engine.Heartbeat(ctx, r.workerID, r.executor.Active())
 		case <-renew.C:
-			task := r.current()
-			if task == nil {
-				continue
-			}
-			var renewed []uuid.UUID
-			renewed, err = r.engine.RenewLease(ctx, r.workerID, []uuid.UUID{task.id})
-			if err == nil && len(renewed) == 0 {
-				task.stop(ErrLeaseLost)
-			}
+			err = r.executor.Renew(ctx)
 		}
 		switch {
 		case errors.Is(err, ErrWorkerLost):

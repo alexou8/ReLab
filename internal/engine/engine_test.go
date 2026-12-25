@@ -44,6 +44,8 @@ type fixture struct {
 	wf   engine.Workflow
 	ctx  context.Context
 	runs *engine.LocalRunner
+	// last is the run a test is looking at, where a hook cannot be told.
+	last uuid.UUID
 }
 
 func newFixture(t *testing.T, yaml string, handlers map[string]sdk.Handler) *fixture {

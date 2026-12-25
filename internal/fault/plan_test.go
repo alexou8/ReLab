@@ -137,10 +137,10 @@ assert: {}
 `)
 	rec := &recorder{}
 	inj := fault.NewInjector(sc, uuid.New(), 0, derive, rec.record)
-	if err := inj.AfterEffect(context.Background(), "authorise", "pay", 1, nil); err != nil {
+	if err := inj.AfterEffect(context.Background(), "authorise", "pay", 1); err != nil {
 		t.Fatalf("fired on another effect: %v", err)
 	}
-	if err := inj.AfterEffect(context.Background(), "capture", "pay", 1, nil); !fault.IsInjected(err) {
+	if err := inj.AfterEffect(context.Background(), "capture", "pay", 1); !fault.IsInjected(err) {
 		t.Fatalf("did not fire on its effect: %v", err)
 	}
 	if len(rec.firings) != 1 || rec.firings[0].Effect != "capture" {

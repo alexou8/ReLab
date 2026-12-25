@@ -93,8 +93,14 @@ func NewLog(db *store.DB) *Log { return &Log{db: db} }
 // execution's id. It commits on its own, before the effect runs, so that a
 // process killed inside the effect leaves a row behind.
 func (l *Log) Begin(ctx context.Context, e Execution) (uuid.UUID, error) {
+	return Begin(ctx, l.db.Conn(), e)
+}
+
+// Begin is Log.Begin as part of a transaction, for a caller that has a condition
+// to check with it. It counts for nothing until that commits.
+func Begin(ctx context.Context, conn store.Conn, e Execution) (uuid.UUID, error) {
 	id := uuid.New()
-	if _, err := l.db.Conn().Exec(ctx, `
+	if _, err := conn.Exec(ctx, `
 		INSERT INTO effect_executions
 			(id, run_id, task_name, effect_key, attempt, worker_id, protected, status)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, 'STARTED')`,

@@ -16,6 +16,7 @@ import (
 	"github.com/alexou8/relab/internal/engine"
 	"github.com/alexou8/relab/internal/fault"
 	"github.com/alexou8/relab/internal/faultengine"
+	"github.com/alexou8/relab/internal/proc"
 	"github.com/alexou8/relab/internal/worker"
 	"github.com/alexou8/relab/sdk"
 )
@@ -40,7 +41,11 @@ const boundPollInterval = 50 * time.Millisecond
 const envLeash = "RELAB_LAB_LEASH"
 
 // errAbandoned is why a worker leaves when its leash is let go of.
-var errAbandoned = errors.New("the process driving the experiment ended before the run did")
+var errAbandoned = fmt.Errorf("the process driving the experiment ended before the run did: %w", worker.ErrRevoked)
+
+// revokeTimeout bounds closing an abandoned run. Its handlers are cancelled when
+// that is done, or after this long if the database does not answer.
+const revokeTimeout = 3 * time.Second
 
 // ServeWorker executes one run's tasks until that run ends. It is what a
 // worker process started by a lab does.
@@ -48,6 +53,11 @@ var errAbandoned = errors.New("the process driving the experiment ended before t
 // The scenario is checked against the run before anything is claimed. Finding
 // out later would mean finding out through a task that failed for no reason of
 // its own.
+//
+// The process it runs in is taken to exist for nothing else. If the lab is gone
+// and a handler ignores its cancelled context, the process is killed: that is
+// the only way to stop a handler, and the next thing it does may be an effect
+// nobody will ever look at.
 func ServeWorker(ctx context.Context, eng *engine.Engine, reg *sdk.Registry,
 	spec WorkerSpec, log *slog.Logger) error {
 	if os.Getenv(envLeash) != "" {
@@ -61,6 +71,10 @@ func ServeWorker(ctx context.Context, eng *engine.Engine, reg *sdk.Registry,
 		signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 		go func() {
 			_, _ = io.Copy(io.Discard, os.Stdin)
+			// The run is closed first, which revokes every lease in it. Once the
+			// handlers are told to stop, nothing they return can be recorded and
+			// no effect of theirs can begin.
+			closeAbandoned(context.WithoutCancel(ctx), eng, spec.RunID, log)
 			cancel(errAbandoned)
 		}()
 	}
@@ -86,15 +100,20 @@ func ServeWorker(ctx context.Context, eng *engine.Engine, reg *sdk.Registry,
 			"was given one with hash %q", run.ID, run.ScenarioName, run.ScenarioHash, hash)
 	}
 	err = worker.Serve(ctx, eng, reg, opts)
-	if errors.Is(context.Cause(ctx), errAbandoned) {
-		// Only workers bound to the run can execute it, and nobody is left to
-		// start one or to cancel it.
-		closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
-		defer cancel()
-		if err := eng.CancelRun(closing, spec.RunID, errAbandoned.Error()); err != nil &&
-			!errors.Is(err, engine.ErrRunFinished) {
-			return err
-		}
+	if errors.Is(err, worker.ErrStillExecuting) {
+		log.WarnContext(ctx, "killing the worker process", "error", err)
+		return proc.KillSelf()
 	}
 	return err
+}
+
+// closeAbandoned cancels a run whose lab has gone. Only workers bound to the run
+// can execute it, and nobody is left to start one or to cancel it.
+func closeAbandoned(ctx context.Context, eng *engine.Engine, runID uuid.UUID, log *slog.Logger) {
+	ctx, cancel := context.WithTimeout(ctx, revokeTimeout)
+	defer cancel()
+	if err := eng.CancelRun(ctx, runID, "the process driving the experiment ended before the run did"); err != nil &&
+		!errors.Is(err, engine.ErrRunFinished) {
+		log.WarnContext(ctx, "could not close an abandoned run", "run_id", runID, "error", err)
+	}
 }

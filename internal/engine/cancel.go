@@ -28,7 +28,6 @@ var ErrRunFinished = fmt.Errorf("run has already reached a terminal state")
 // have one in-flight handler running for up to its remaining timeout. Its
 // result is discarded.
 func (e *Engine) CancelRun(ctx context.Context, runID uuid.UUID, reason string) error {
-	now := e.now()
 	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
 		// Lock the run first so two concurrent cancellations, or a cancellation
 		// racing a task completion, serialise rather than interleaving.
@@ -43,6 +42,9 @@ func (e *Engine) CancelRun(ctx context.Context, runID uuid.UUID, reason string) 
 		if err := status.Transition(RunCancelled); err != nil {
 			return err
 		}
+		// Taken with the run locked, so it says when the run ended and not when
+		// the wait for it began.
+		now := e.now()
 
 		// Unstarted tasks end here and now.
 		if _, err := tx.Exec(ctx, `

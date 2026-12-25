@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -57,6 +58,9 @@ type Ledger struct {
 // New returns a Ledger.
 func New(db *store.DB) *Ledger { return &Ledger{db: db} }
 
+// recordTimeout bounds recording an effect that has been performed.
+const recordTimeout = 10 * time.Second
+
 // ErrNotRecorded reports that a key has no recorded effect.
 var ErrNotRecorded = errors.New("idem: no effect recorded under this key")
 
@@ -91,6 +95,11 @@ func (l *Ledger) Do(ctx context.Context, key Key, runID uuid.UUID, taskName stri
 		return nil, false, fmt.Errorf("idem: effect %q returned a result that is not JSON: %w", key, err)
 	}
 
+	// The effect has happened. Whether the caller has any time left, or still
+	// wants the result, no longer matters: leaving it unrecorded is what would
+	// have it repeated.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
+	defer cancel()
 	stored, inserted, err := l.record(ctx, key, runID, taskName, raw)
 	if err != nil {
 		return nil, false, err

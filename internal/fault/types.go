@@ -85,10 +85,11 @@ const (
 	BeforeClaim    Point = "before-claim"
 	AfterTaskLease Point = "after-task-lease"
 	AfterTaskStart Point = "after-task-start"
-	// AfterEffect is the instant an effect has been performed and nothing has
-	// recorded it: inside TaskContext.Do before the ledger is written, or just
-	// after a DoUnprotected body returns. It is the window at-least-once
-	// delivery cannot close.
+	// AfterEffect is just after an effect has been performed. A worker-crash
+	// strikes before anything has recorded it: inside TaskContext.Do before the
+	// ledger is written, or when a DoUnprotected body has returned. That is the
+	// window at-least-once delivery cannot close. The other faults strike once a
+	// protected effect is recorded, or they would open the window themselves.
 	AfterEffect     Point = "after-effect"
 	BeforeTaskAck   Point = "before-task-ack"
 	AfterTaskFinish Point = "after-task-finish"

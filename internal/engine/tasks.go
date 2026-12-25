@@ -217,16 +217,12 @@ func dependencyOutputs(ctx context.Context, conn store.Conn, runID uuid.UUID, de
 func (e *Engine) StartTask(ctx context.Context, workerID uuid.UUID, task Task, handler string) error {
 	now := e.now()
 	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
-		tag, err := tx.Exec(ctx, `
+		if err := updateHeld(ctx, tx, `
 			UPDATE tasks
-			SET status = 'RUNNING', started_at = coalesce(started_at, $1), updated_at = $1
-			WHERE id = $2 AND status = 'LEASED' AND worker_id = $3 AND attempt = $4`,
-			now, task.ID, workerID, task.Attempt)
-		if err != nil {
+			SET status = 'RUNNING', started_at = coalesce(started_at, $4), updated_at = $4
+			WHERE status = 'LEASED' AND `+heldCondition,
+			heldArgs(leaseOf(task), workerID, now)); err != nil {
 			return fmt.Errorf("start task: %w", err)
-		}
-		if tag.RowsAffected() == 0 {
-			return ErrLeaseLost
 		}
 
 		if _, err := tx.Exec(ctx,

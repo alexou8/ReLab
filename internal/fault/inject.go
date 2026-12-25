@@ -48,6 +48,9 @@ type site struct {
 	attempt int
 	// effect is set only at AfterEffect.
 	effect string
+	// unrecorded says that the effect's record is still to be written, which
+	// selects the faults that end the process and leaves the rest for later.
+	unrecorded bool
 	// settle, when set, is called before a fault takes effect here.
 	settle func()
 }
@@ -106,14 +109,25 @@ func (i *Injector) Point(ctx context.Context, point Point, taskName string, atte
 	return i.evaluate(ctx, site{point: point, task: taskName, attempt: attempt})
 }
 
-// AfterEffect evaluates the point between an effect and its record. settle,
-// which may be nil, is called before any fault takes effect: whatever the caller
-// still has to write about the effect may never be written after one.
-func (i *Injector) AfterEffect(ctx context.Context, effect, taskName string, attempt int,
+// BeforeRecord evaluates the after-effect faults that end the process. It is
+// called with the effect performed and its record not written, and is the only
+// thing that may stand between the two: a crash there is what the scenario asked
+// for, and a delay or an error there would be a duplicate it did not.
+//
+// settle, which may be nil, is called before the process ends. What the caller
+// still has to write about the effect would never be written after.
+func (i *Injector) BeforeRecord(ctx context.Context, effect, taskName string, attempt int,
 	settle func()) error {
 	return i.evaluate(ctx, site{
-		point: AfterEffect, task: taskName, attempt: attempt, effect: effect, settle: settle,
+		point: AfterEffect, task: taskName, attempt: attempt, effect: effect,
+		unrecorded: true, settle: settle,
 	})
+}
+
+// AfterEffect evaluates every other after-effect fault. If the effect is a
+// protected one, its record has been written.
+func (i *Injector) AfterEffect(ctx context.Context, effect, taskName string, attempt int) error {
+	return i.evaluate(ctx, site{point: AfterEffect, task: taskName, attempt: attempt, effect: effect})
 }
 
 func (i *Injector) evaluate(ctx context.Context, at site) error {
@@ -138,6 +152,9 @@ func (i *Injector) evaluate(ctx context.Context, at site) error {
 // matches reports whether a fault's target selects this place.
 func (f Fault) matches(at site) bool {
 	if f.At != "" && f.At != at.point {
+		return false
+	}
+	if at.point == AfterEffect && (f.Type == WorkerCrash) != at.unrecorded {
 		return false
 	}
 	return f.Type.Supports(at.point) && f.Target.selects(at.task, at.attempt, at.effect)
