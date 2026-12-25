@@ -1,7 +1,9 @@
 package explore
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -226,6 +228,9 @@ func (r *Report) failures(b *strings.Builder) {
 		for _, v := range f.Violations {
 			fmt.Fprintf(b, "    %s\n", v)
 		}
+		if f.Missed != "" {
+			fmt.Fprintf(b, "    not all of these took part: %s\n", f.Missed)
+		}
 		switch {
 		case f.Repeats == 0:
 			b.WriteString("    it could not be repeated, so this is one run's word\n")
@@ -281,11 +286,15 @@ type Target struct {
 	Command func(path string) string
 }
 
+// maxName keeps file names well inside what file systems and terminals take.
+const maxName = 100
+
 var unsafeName = regexp.MustCompile(`[^a-z0-9-]+`)
 
 // Write puts a failure into a scenario file and records where. The file is an
 // ordinary scenario: it fails while the bug is there and passes once it is
-// fixed, so it can be kept as a regression test.
+// fixed, so it can be kept as a regression test. A file that has been edited
+// since it was written is left alone, and that is an error.
 func (t Target) Write(workflow string, f *Failure) error {
 	parts := []string{workflow}
 	for _, one := range f.Faults {
@@ -297,13 +306,20 @@ func (t Target) Write(workflow string, f *Failure) error {
 			parts = append(parts, fmt.Sprintf("attempt-%d", one.Target.Attempt))
 		}
 	}
-	name := strings.Trim(unsafeName.ReplaceAllString(strings.ToLower(strings.Join(parts, "-")), "-"), "-")
+	name := unsafeName.ReplaceAllString(strings.ToLower(strings.Join(parts, "-")), "-")
+	name = strings.Trim(name[:min(len(name), maxName)], "-")
 
 	scenario, err := scenarioFor(name, t.Seed, f.Faults)
 	if err != nil {
 		return err
 	}
 	scenario.Workflow = t.Workflow
+	if scenario, err = fault.Build(*scenario); err != nil {
+		return err
+	}
+	// What was cut off or replaced above may be all that tells two failures
+	// apart, so the name ends in a digest of the scenario itself.
+	scenario.Name = name + "-" + scenario.Hash[:8]
 	if scenario, err = fault.Build(*scenario); err != nil {
 		return err
 	}
@@ -314,7 +330,15 @@ func (t Target) Write(workflow string, f *Failure) error {
 	if err := os.MkdirAll(t.Dir, 0o750); err != nil {
 		return fmt.Errorf("explore: make a directory for failures: %w", err)
 	}
-	path := filepath.Join(t.Dir, name+".yaml")
+	path := filepath.Join(t.Dir, scenario.Name+".yaml")
+	switch existing, err := fault.LoadScenario(path); {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return fmt.Errorf("explore: %s is in the way of a failure's scenario: %w", path, err)
+	case existing.Hash != scenario.Hash:
+		return fmt.Errorf("explore: %s has been edited since it was written, "+
+			"so this failure was not written over it", path)
+	}
 	var command string
 	if t.Command != nil {
 		command = t.Command(path)

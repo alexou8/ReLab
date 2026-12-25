@@ -70,6 +70,9 @@ type Failure struct {
 	Reproduced int    `json:"reproduced"`
 	Repeats    int    `json:"repeats"`
 	RunID      string `json:"run_id"`
+	// Missed describes the faults that never fired and are listed all the same,
+	// because leaving them out was not seen to break the run in the same way.
+	Missed string `json:"missed,omitempty"`
 	// Scenario is the file it was written to, and Command what runs it.
 	Scenario string `json:"scenario,omitempty"`
 	Command  string `json:"command,omitempty"`
@@ -106,6 +109,10 @@ type Result struct {
 // ErrBaseline reports that the workflow does not complete cleanly when nothing
 // is done to it, which leaves nothing to compare a crash with.
 var ErrBaseline = errors.New("the workflow breaks an invariant with no fault injected")
+
+// ErrMissed reports that a scenario broke nothing and that not all of its faults
+// fired, which leaves open what would have happened if they had.
+var ErrMissed = errors.New("nothing broke, but not every fault fired")
 
 // errorLimit is how many experiments may fail to run before the rest are
 // abandoned. One may be a hiccup; several are a database that has gone away.
@@ -262,26 +269,45 @@ func (x *explorer) pursue(ctx context.Context, f *Finding) Failure {
 	f.Trials = append(f.Trials, repeats...)
 	failure := Failure{
 		Found: f.Points, Faults: faultsOf(f.Points), Verdict: Failed,
-		Violations: first.Violations, RunID: first.RunID,
+		Violations: first.Violations, RunID: first.RunID, Missed: first.Missed,
 		Reproduced: same(repeats, first.signature()), Repeats: len(repeats),
 	}
 	if failure.Reproduced < failure.Repeats {
 		failure.Verdict = Unstable
 	} else if len(failure.Faults) > 1 && failure.Repeats == x.opts.Confirm {
-		if smaller := x.minimize(ctx, failure.Faults, first.signature()); len(smaller) < len(failure.Faults) {
-			// What is written out is what was repeated, not what it came from.
-			again := x.repeat(ctx, smaller)
-			if n := same(again, first.signature()); n == x.opts.Confirm {
-				failure.Faults, failure.Reproduced = smaller, n
-			}
-		}
+		x.reduce(ctx, &failure, first.signature())
 	}
 	f.Verdict = failure.Verdict
 	return failure
 }
 
+// reduce leaves out of a failure the faults it can be had without, if what is
+// left then breaks the run the same way every time it is repeated. Everything
+// the failure says afterwards comes from a run of those faults, not from the one
+// it was found in.
+func (x *explorer) reduce(ctx context.Context, f *Failure, signature string) {
+	smaller, trial := x.minimize(ctx, f.Faults, signature)
+	if trial == nil || trial.Missed != "" {
+		// Either there is nothing to leave out, or what is left still has a fault
+		// in it that did not take part.
+		return
+	}
+	again := x.repeat(ctx, smaller)
+	for _, t := range again {
+		if t.Missed != "" {
+			return
+		}
+	}
+	if same(again, signature) != x.opts.Confirm {
+		return
+	}
+	f.Faults, f.Reproduced, f.Repeats = smaller, len(again), len(again)
+	f.Violations, f.RunID, f.Missed = trial.Violations, trial.RunID, ""
+}
+
 // repeat runs the same faults Confirm times. A repeat that could not be run is
-// left out: it says nothing about the workflow either way.
+// left out, and so is one that broke nothing without all of its faults having
+// fired: neither says anything about the workflow.
 func (x *explorer) repeat(ctx context.Context, faults []fault.Fault) []Trial {
 	trials := make([]*Trial, x.opts.Confirm)
 	var wg sync.WaitGroup
@@ -289,7 +315,8 @@ func (x *explorer) repeat(ctx context.Context, faults []fault.Fault) []Trial {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if trial, err := x.run(ctx, faults); err == nil {
+			if trial, err := x.run(ctx, faults); err == nil &&
+				(trial.Missed == "" || len(trial.Violations) > 0) {
 				trials[i] = trial
 			}
 		}()
@@ -319,10 +346,20 @@ func same(trials []Trial, signature string) int {
 // quarters, down to single faults, starting over whenever something could be
 // left out. The result is minimal in that no single remaining fault could be
 // removed; a different and smaller set may exist.
-func (x *explorer) minimize(ctx context.Context, faults []fault.Fault, signature string) []fault.Fault {
+//
+// It also returns the run that showed the result to be enough, or nil if nothing
+// could be left out. A fault that did not fire in it may have to be left out
+// yet, so that is no reason to reject a step on the way.
+func (x *explorer) minimize(ctx context.Context, faults []fault.Fault,
+	signature string) ([]fault.Fault, *Trial) {
+	var shown *Trial
 	breaks := func(candidate []fault.Fault) bool {
 		trial, err := x.run(ctx, candidate)
-		return err == nil && trial.signature() == signature
+		if err != nil || trial.signature() != signature {
+			return false
+		}
+		shown = trial
+		return true
 	}
 	for chunk := (len(faults) + 1) / 2; chunk >= 1 && len(faults) > 1; {
 		removed := false
@@ -338,16 +375,17 @@ func (x *explorer) minimize(ctx context.Context, faults []fault.Fault, signature
 		case removed:
 			chunk = min(chunk, (len(faults)+1)/2)
 		case chunk == 1:
-			return faults
+			return faults, shown
 		default:
 			chunk = (chunk + 1) / 2
 		}
 	}
-	return faults
+	return faults, shown
 }
 
 // Minimize takes a set of faults somebody already has, confirms that it breaks
-// the workflow, and reduces it. A nil failure means it did not break anything.
+// the workflow, and reduces it. A nil failure means it did not break anything,
+// and ErrMissed that it did not and that this proves nothing.
 func Minimize(ctx context.Context, runner Runner, faults []fault.Fault, opts Options) (*Failure, int, error) {
 	x := newExplorer(runner, opts)
 	baseline, err := x.run(ctx, nil)
@@ -363,12 +401,15 @@ func Minimize(ctx context.Context, runner Runner, faults []fault.Fault, opts Opt
 		return nil, x.runs, fmt.Errorf("explore: run the scenario: %w", err)
 	}
 	if len(first.Violations) == 0 {
+		if first.Missed != "" {
+			return nil, x.runs, fmt.Errorf("%w: %s", ErrMissed, first.Missed)
+		}
 		return nil, x.runs, nil
 	}
 	signature := first.signature()
 	failure := &Failure{
 		Faults: faults, Verdict: Failed, Violations: first.Violations,
-		RunID: first.RunID,
+		RunID: first.RunID, Missed: first.Missed,
 	}
 	repeats := x.repeat(ctx, faults)
 	failure.Repeats, failure.Reproduced = len(repeats), same(repeats, signature)
@@ -379,10 +420,6 @@ func Minimize(ctx context.Context, runner Runner, faults []fault.Fault, opts Opt
 	if failure.Repeats < opts.Confirm {
 		return failure, x.runs, ctx.Err()
 	}
-	if smaller := x.minimize(ctx, faults, signature); len(smaller) < len(faults) {
-		if n := same(x.repeat(ctx, smaller), signature); n == opts.Confirm {
-			failure.Faults, failure.Reproduced = smaller, n
-		}
-	}
+	x.reduce(ctx, failure, signature)
 	return failure, x.runs, ctx.Err()
 }

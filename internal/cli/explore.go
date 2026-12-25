@@ -210,6 +210,9 @@ func runMinimize(cmd *cobra.Command, g *global, runner explore.Runner, path stri
 		for _, one := range failure.Faults {
 			cmd.Printf("  %s\n", one)
 		}
+		if failure.Missed != "" {
+			cmd.Printf("  not all of these took part: %s\n", failure.Missed)
+		}
 		if failure.Scenario != "" {
 			cmd.Printf("  written to %s\n  %s\n", failure.Scenario, failure.Command)
 		}

@@ -44,7 +44,7 @@ func (r *LabRunner) Run(ctx context.Context, faults []fault.Fault) (*Trial, erro
 		// The journal could not even be read to be audited. That is a finding.
 		return &Trial{
 			RunID:      gap.RunID.String(),
-			Violations: []Violation{{JournalSound, gap.Error()}},
+			Violations: []Violation{{Invariant: JournalSound, Subject: "gap", Detail: gap.Error()}},
 		}, nil
 	}
 	if err != nil {
@@ -55,24 +55,27 @@ func (r *LabRunner) Run(ctx context.Context, faults []fault.Fault) (*Trial, erro
 
 func (r *LabRunner) trial(out *lab.Outcome) *Trial {
 	t := &Trial{RunID: out.RunID.String(), Repeats: map[EffectID]int{}}
-	add := func(invariant, format string, args ...any) {
-		t.Violations = append(t.Violations, Violation{invariant, fmt.Sprintf(format, args...)})
+	add := func(invariant, subject, format string, args ...any) {
+		t.Violations = append(t.Violations, Violation{
+			Invariant: invariant, Subject: subject, Detail: fmt.Sprintf(format, args...),
+		})
 	}
 	switch {
 	case out.TimedOut:
-		add(RunCompletes, "not finished after %s; it was %s when its workers had stopped", r.Timeout, out.State.Status)
+		add(RunCompletes, "time limit", "not finished after %s; it was %s when its workers had stopped", r.Timeout, out.State.Status)
 	case out.State.Status != replay.StatusSucceeded:
-		reason := out.State.FailureReason
+		reason, subject := out.State.FailureReason, out.State.Status
 		for _, step := range r.Definition.Steps {
 			// What the handler said is where looking for the cause begins.
 			if task := out.State.Tasks[step.Name]; task != nil && task.Error != "" {
 				reason += fmt.Sprintf("; %s said: %s", step.Name, task.Error)
+				subject += " " + step.Name
 			}
 		}
-		add(RunCompletes, "the run ended %s: %s", out.State.Status, reason)
+		add(RunCompletes, subject, "the run ended %s: %s", out.State.Status, reason)
 	}
 	if lost := out.State.LostTasks(); lost > 0 && !out.TimedOut {
-		add(NoLostTasks, "%d tasks were accepted and never completed", lost)
+		add(NoLostTasks, "", "%d tasks were accepted and never completed", lost)
 	}
 
 	performed := map[EffectID][]int{}
@@ -100,11 +103,12 @@ func (r *LabRunner) trial(out *lab.Outcome) *Trial {
 	for _, id := range order {
 		if n := len(performed[id]); n > 1 {
 			t.Repeats[id] = n - 1
-			add(NoDuplicateEffects, "%s of %s happened %d times, in attempts %v", id.Op, id.Task, n, performed[id])
+			add(NoDuplicateEffects, id.Task+"/"+id.Op, "%s of %s happened %d times, in attempts %v", id.Op, id.Task, n, performed[id])
 		}
 	}
 	if !out.Audit.Match() {
-		add(JournalSound, "%s", out.Audit.Divergences[0])
+		first := out.Audit.Divergences[0]
+		add(JournalSound, string(first.Category)+" "+first.Subject, "%s", first)
 	}
 	for _, res := range out.Report.Results {
 		if res.Name == "required_faults" && !res.Passed {

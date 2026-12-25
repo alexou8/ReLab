@@ -43,6 +43,9 @@ const (
 type Violation struct {
 	Invariant string `json:"invariant"`
 	Detail    string `json:"detail"`
+	// Subject is what it was broken for, such as the effect that was repeated.
+	// Unlike Detail it reads the same in every run that breaks the same way.
+	Subject string `json:"-"`
 }
 
 // Trial is one run and what it broke.
@@ -61,12 +64,12 @@ type Trial struct {
 // EffectID names an effect within a workflow.
 type EffectID struct{ Task, Op string }
 
-// signature identifies a failure by which invariants it broke, so that a repeat
-// can be recognised as the same failure and not merely another one.
+// signature identifies a failure by which invariants it broke and for what, so
+// that a repeat can be recognised as the same failure and not merely another one.
 func (t *Trial) signature() string {
 	names := make([]string, 0, len(t.Violations))
 	for _, v := range t.Violations {
-		names = append(names, v.Invariant)
+		names = append(names, fmt.Sprintf("%s(%s)", v.Invariant, v.Subject))
 	}
 	slices.Sort(names)
 	return strings.Join(slices.Compact(names), ",")
@@ -94,8 +97,10 @@ func judge(points []Point, t *Trial) Verdict {
 // An effect outside the ledger is never excused. Its repeat has a remedy, and
 // the remedy is Do.
 func explainedByCrash(points []Point, t *Trial) bool {
-	if t.signature() != NoDuplicateEffects {
-		return false
+	for _, v := range t.Violations {
+		if v.Invariant != NoDuplicateEffects {
+			return false
+		}
 	}
 	excused := map[EffectID]int{}
 	for _, p := range points {

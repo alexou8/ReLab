@@ -46,7 +46,12 @@ func (f *fake) Run(_ context.Context, faults []fault.Fault) (*explore.Trial, err
 	case broken == "missed":
 		t.Missed = "fault 1 never fired"
 	case broken != "":
-		t.Violations = []explore.Violation{{Invariant: broken, Detail: "it broke"}}
+		// "invariant/subject" breaks an invariant for one thing in particular.
+		invariant, subject, _ := strings.Cut(broken, "/")
+		t.Violations = []explore.Violation{{
+			Invariant: invariant, Subject: subject, Detail: fmt.Sprintf("it broke in run %d", call),
+		}}
+		broken = invariant
 		if broken == explore.NoDuplicateEffects {
 			t.Repeats = map[explore.EffectID]int{{Task: "charge", Op: "pay"}: 1}
 		}
@@ -270,6 +275,129 @@ func TestMinimizeFindsTheFaultsThatMatter(t *testing.T) {
 	}
 	if none, _, err := explore.Minimize(context.Background(), f, noisy[3:4], options()); err != nil || none != nil {
 		t.Errorf("a scenario that breaks nothing gave %+v, %v", none, err)
+	}
+}
+
+func crashAt(task string) fault.Fault {
+	return fault.Fault{Type: fault.WorkerCrash, At: fault.AfterTaskStart,
+		Target: fault.Target{Task: task, Attempt: 1}}
+}
+
+// TestMinimizeKeepsTheFailureItWasGiven has two faults that each repeat an
+// effect of their own. Dropping one leaves a duplicate, of the same kind and not
+// the same: the report used to go on describing the one that was gone.
+func TestMinimizeKeepsTheFailureItWasGiven(t *testing.T) {
+	f := &fake{attempts: threeSteps(true), breaks: func(faults []fault.Fault, _ int) string {
+		if hits(faults, "a", 1, fault.AfterTaskStart) {
+			return explore.NoDuplicateEffects + "/a"
+		}
+		if hits(faults, "b", 1, fault.AfterTaskStart) {
+			return explore.NoDuplicateEffects + "/b"
+		}
+		return ""
+	}}
+	failure, _, err := explore.Minimize(context.Background(), f,
+		[]fault.Fault{crashAt("a"), crashAt("b"), crashAt("c")}, options())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(failure.Faults) != 1 || failure.Faults[0].Target.Task != "a" {
+		t.Fatalf("reduced to %v, want the crash that repeats a's effect", failure.Faults)
+	}
+	// The first run made had three faults. What is shown has to come from one
+	// that had the faults shown with it.
+	if v := failure.Violations[0]; v.Detail != "it broke in run "+failure.RunID || failure.RunID == "2" {
+		t.Errorf("run %s is cited for %q", failure.RunID, v.Detail)
+	}
+}
+
+// TestAFaultThatNeverFiredProvesNothing: a scenario aimed at an attempt that
+// never happened breaks nothing, and that says nothing about the workflow.
+func TestAFaultThatNeverFiredProvesNothing(t *testing.T) {
+	never := &fake{attempts: threeSteps(true), breaks: func(faults []fault.Fault, _ int) string {
+		if len(faults) > 0 {
+			return "missed"
+		}
+		return ""
+	}}
+	if failure, _, err := explore.Minimize(context.Background(), never,
+		[]fault.Fault{crashAt("a")}, options()); !errors.Is(err, explore.ErrMissed) {
+		t.Errorf("minimizing gave %+v, %v, want ErrMissed", failure, err)
+	}
+
+	// A repeat in which the fault did not fire is not one that held.
+	seen := 0
+	f := &fake{attempts: threeSteps(true), breaks: func(faults []fault.Fault, _ int) string {
+		if !hits(faults, "import", 1, fault.AfterTaskStart) {
+			return ""
+		}
+		if seen++; seen == 2 {
+			return "missed"
+		}
+		return explore.RunCompletes
+	}}
+	opts := options()
+	opts.Parallel, opts.SkipPairs = 1, true
+	result, err := explore.Explore(context.Background(), f, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := result.Failures[0]; got.Verdict != explore.Failed || got.Repeats != 1 || got.Reproduced != 1 {
+		t.Errorf("reported %s, %d of %d repeats, want a failure repeated in the one that counts",
+			got.Verdict, got.Reproduced, got.Repeats)
+	}
+}
+
+// TestFailuresDoNotOverwriteEachOther: the names are made of the faults, and two
+// different faults can look the same once they are fit for a file name.
+func TestFailuresDoNotOverwriteEachOther(t *testing.T) {
+	target := explore.Target{Dir: t.TempDir(), Workflow: "w.yaml", Seed: 7}
+	failing := func(effect string) *explore.Failure {
+		return &explore.Failure{Verdict: explore.Failed, Faults: []fault.Fault{
+			explore.Point{Task: "charge", Attempt: 1, Kind: explore.BeforeRecord, Effect: effect}.Fault(),
+		}}
+	}
+	one, other, again := failing("Pay It"), failing("pay-it"), failing("Pay It")
+	long := failing(strings.Repeat("pay ", 100))
+	for _, f := range []*explore.Failure{one, other, again, long} {
+		if err := target.Write("w", f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if one.Scenario == other.Scenario {
+		t.Errorf("two failures were written to %s", one.Scenario)
+	}
+	if one.Scenario != again.Scenario {
+		t.Errorf("one failure has two names, %s and %s", one.Scenario, again.Scenario)
+	}
+	if n := len(filepath.Base(long.Scenario)); n > 120 {
+		t.Errorf("a file name of %d characters", n)
+	}
+	sc, err := fault.LoadScenario(one.Scenario)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := sc.Faults[0].Target.Effect; got != "Pay It" {
+		t.Errorf("%s is about %q", one.Scenario, got)
+	}
+
+	// Kept as a regression test, it may have been given stricter assertions.
+	raw, err := os.ReadFile(one.Scenario)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(string(raw), "lost_tasks: 0", "lost_tasks: 0\n  max_retries_per_task: 1", 1)
+	if edited == string(raw) {
+		t.Fatalf("nothing to edit in\n%s", raw)
+	}
+	if err := os.WriteFile(one.Scenario, []byte(edited), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.Write("w", failing("Pay It")); err == nil {
+		t.Error("an edited scenario was overwritten without a word")
+	}
+	if now, _ := os.ReadFile(one.Scenario); string(now) != edited {
+		t.Error("the edit is gone")
 	}
 }
 
