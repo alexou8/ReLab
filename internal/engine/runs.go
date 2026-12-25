@@ -45,6 +45,8 @@ func (e *Engine) CreateRun(ctx context.Context, wf Workflow, def *workflow.Defin
 		WorkflowVer:   wf.Version,
 		Status:        RunQueued,
 		ScenarioName:  opts.ScenarioName,
+		ScenarioHash:  opts.ScenarioHash,
+		Exclusive:     opts.Exclusive,
 		Seed:          seed,
 		CorrelationID: opts.CorrelationID,
 		CreatedAt:     now,
@@ -56,10 +58,11 @@ func (e *Engine) CreateRun(ctx context.Context, wf Workflow, def *workflow.Defin
 		// state machine describes rather than a run that sprang into existence
 		// already queued.
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO runs (id, workflow_id, status, scenario_name, seed, correlation_id, created_at)
-			VALUES ($1, $2, 'CREATED', $3, $4, $5, $6)`,
-			run.ID, run.WorkflowID, nullString(run.ScenarioName), run.Seed,
-			nullString(run.CorrelationID), now); err != nil {
+			INSERT INTO runs (id, workflow_id, status, scenario_name, scenario_hash, exclusive,
+			                  seed, correlation_id, created_at)
+			VALUES ($1, $2, 'CREATED', $3, $4, $5, $6, $7, $8)`,
+			run.ID, run.WorkflowID, nullString(run.ScenarioName), nullString(run.ScenarioHash),
+			run.Exclusive, run.Seed, nullString(run.CorrelationID), now); err != nil {
 			return fmt.Errorf("insert run: %w", err)
 		}
 
@@ -124,13 +127,14 @@ func (e *Engine) CreateRun(ctx context.Context, wf Workflow, def *workflow.Defin
 
 const runColumns = `
 	r.id, r.workflow_id, w.name, w.version, r.status, coalesce(r.scenario_name, ''),
+	coalesce(r.scenario_hash, ''), r.exclusive,
 	r.seed, r.event_seq, coalesce(r.correlation_id, ''), coalesce(r.failure_reason, ''),
 	r.created_at, r.started_at, r.completed_at`
 
 func scanRun(row interface{ Scan(...any) error }) (Run, error) {
 	var run Run
 	err := row.Scan(&run.ID, &run.WorkflowID, &run.WorkflowName, &run.WorkflowVer,
-		&run.Status, &run.ScenarioName, &run.Seed, &run.EventSeq, &run.CorrelationID,
+		&run.Status, &run.ScenarioName, &run.ScenarioHash, &run.Exclusive, &run.Seed, &run.EventSeq, &run.CorrelationID,
 		&run.FailureReason, &run.CreatedAt, &run.StartedAt, &run.CompletedAt)
 	return run, err
 }

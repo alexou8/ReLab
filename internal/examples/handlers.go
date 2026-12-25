@@ -44,6 +44,7 @@ func Register(reg *sdk.Registry, payments *sink.Provider) error {
 		"effect_then_die": cashier.effectThenDie,
 		"charge_once":     cashier.chargeOnce,
 		"charge_direct":   cashier.chargeDirect,
+		"charge_keyed":    cashier.chargeKeyed,
 	}
 	for name, h := range handlers {
 		if err := reg.Handle(name, h); err != nil {
@@ -132,6 +133,34 @@ func (c cashier) chargeOnce(ctx context.Context, tc *sdk.TaskContext) (any, erro
 // the duplicate it causes is measured rather than silent.
 func (c cashier) chargeDirect(ctx context.Context, tc *sdk.TaskContext) (any, error) {
 	result, err := tc.DoUnprotected(ctx, chargeOp, c.charge(tc))
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"effect": result, "attempt": tc.Attempt}, nil
+}
+
+// chargeKeyed charges through Do and also hands the provider the effect's own
+// idempotency key. Do covers every repeat it has a record of; the key covers the
+// one it cannot, where the worker died between the charge and the record. The
+// two together are what a handler needs to charge once whatever happens.
+func (c cashier) chargeKeyed(ctx context.Context, tc *sdk.TaskContext) (any, error) {
+	result, err := tc.Do(ctx, chargeOp, func(ctx context.Context) (any, error) {
+		if c.payments == nil {
+			return nil, sdk.Permanent(fmt.Errorf("this registry was built without a payment sink"))
+		}
+		key := sdk.IdempotencyKey(tc.RunID, tc.TaskName, chargeOp)
+		repeated, err := c.payments.ChargeOnce(ctx, key, sink.Charge{
+			RunID: tc.RunID, TaskName: tc.TaskName, EffectKey: key, Attempt: tc.Attempt,
+		})
+		if err != nil {
+			return nil, err
+		}
+		receipt := map[string]any{"charged": true, "key": key}
+		if repeated {
+			return sdk.Deduplicated(receipt), nil
+		}
+		return receipt, nil
+	})
 	if err != nil {
 		return nil, err
 	}

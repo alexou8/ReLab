@@ -41,6 +41,10 @@ const (
 	Performed Status = "PERFORMED"
 	// Failed means the effect returned an error.
 	Failed Status = "FAILED"
+	// Deduplicated means the body ran and the downstream answered that it had
+	// already accepted this effect, so it did not happen again. It rests on the
+	// handler's word, given with sdk.Deduplicated.
+	Deduplicated Status = "DEDUPLICATED"
 )
 
 // Execution is one time an effect's body was entered.
@@ -68,7 +72,8 @@ func Op(runID uuid.UUID, taskName, key string) string {
 
 // Summary is what a run's executions add up to.
 type Summary struct {
-	// Executions counts those that happened or may have: everything but FAILED.
+	// Executions counts those that happened or may have: everything but FAILED
+	// and DEDUPLICATED.
 	Executions int
 	// Unresolved is how many of them have no recorded outcome.
 	Unresolved int
@@ -117,7 +122,7 @@ func (l *Log) Summarize(ctx context.Context, runID uuid.UUID) (Summary, error) {
 		FROM (
 			SELECT count(*) AS n, count(*) FILTER (WHERE status = 'STARTED') AS unresolved
 			FROM effect_executions
-			WHERE run_id = $1 AND status <> 'FAILED'
+			WHERE run_id = $1 AND status NOT IN ('FAILED', 'DEDUPLICATED')
 			GROUP BY effect_key
 		) per_effect`, runID).Scan(&s.Executions, &s.Unresolved, &s.Duplicates)
 	if err != nil {

@@ -66,6 +66,9 @@ func newRunCmd(g *global) *cobra.Command {
 							"workers to kill", scenario.Name, scenarioPath)
 				}
 				opts.ScenarioName, opts.ScenarioHash = scenario.Name, scenario.Hash
+				// Driven here, the run belongs to this process alone. Detached,
+				// it is for a pool of workers started with the same scenario.
+				opts.Exclusive = !detach
 				if err := scenario.ValidateFor(def); err != nil {
 					return err
 				}
@@ -118,7 +121,8 @@ func newRunCmd(g *global) *cobra.Command {
 	cmd.Flags().StringVar(&scenarioPath, "scenario", "", "fault scenario file whose faults are injected into this run")
 	cmd.Flags().Int64Var(&seed, "seed", 0, "seed for the run's deterministic RNG (0 chooses one and records it)")
 	cmd.Flags().StringVar(&correlation, "correlation-id", "", "identifier tying this run to something outside ReLab")
-	cmd.Flags().BoolVar(&detach, "detach", false, "create the run without executing it, for a worker pool to claim")
+	cmd.Flags().BoolVar(&detach, "detach", false, "create the run without executing it, for a worker pool to claim (with --scenario, "+
+		"only workers started with the same scenario claim it)")
 	// `run inspect <id>` rather than a top-level `inspect`: cobra matches a
 	// subcommand name before falling through to the parent's positional
 	// argument, so `relab run examples/data-pipeline.yaml` still works.

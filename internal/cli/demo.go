@@ -17,6 +17,7 @@ import (
 	"github.com/alexou8/relab/internal/engine"
 	"github.com/alexou8/relab/internal/event"
 	"github.com/alexou8/relab/internal/fault"
+	"github.com/alexou8/relab/internal/lab"
 	"github.com/alexou8/relab/internal/proc"
 	"github.com/alexou8/relab/internal/sink"
 )
@@ -183,13 +184,11 @@ func newDemoCmd(g *global) *cobra.Command {
 }
 
 // runDemoCase runs one half of the experiment and reads back what happened. The
-// halves run one after the other because they share a database, and a worker
-// from one would claim the other's tasks.
+// halves run one after the other so that each can be narrated as it ends.
 func runDemoCase(cmd *cobra.Command, g *global, eng *engine.Engine, dir string,
 	c demoCase, timeout time.Duration) (demoOutcome, error) {
 	ctx := cmd.Context()
-	scenarioPath := filepath.Join(dir, c.scenario)
-	scenario, err := fault.LoadScenario(scenarioPath)
+	scenario, err := fault.LoadScenario(filepath.Join(dir, c.scenario))
 	if err != nil {
 		return demoOutcome{}, err
 	}
@@ -201,13 +200,19 @@ func runDemoCase(cmd *cobra.Command, g *global, eng *engine.Engine, dir string,
 	if err != nil {
 		return demoOutcome{}, err
 	}
-	runID, err := runScenarioWithPool(ctx, eng, wf, def, scenario, scenarioPath, 0, 2, timeout)
+	runner, err := g.newLab(eng)
 	if err != nil {
 		return demoOutcome{}, err
 	}
-	report, err := evaluateRun(ctx, eng, scenario, runID)
+	outcome, err := runner.Run(ctx, lab.Experiment{
+		Workflow: wf, Definition: def, Scenario: scenario, Workers: 2, Timeout: timeout,
+	})
 	if err != nil {
 		return demoOutcome{}, err
+	}
+	runID := outcome.RunID
+	if outcome.TimedOut {
+		return demoOutcome{}, fmt.Errorf("run %s did not finish within %s", runID, timeout)
 	}
 	events, err := eng.Events(ctx, runID)
 	if err != nil {
@@ -220,7 +225,7 @@ func runDemoCase(cmd *cobra.Command, g *global, eng *engine.Engine, dir string,
 	if !g.json {
 		narrate(cmd, events, charges)
 	}
-	return demoOutcome{RunID: runID, Events: len(events), Charges: len(charges), Report: report}, nil
+	return demoOutcome{RunID: runID, Events: len(events), Charges: len(charges), Report: outcome.Report}, nil
 }
 
 // maxDemoCharges bounds the read of the stand-in's records. The charge step has

@@ -33,6 +33,12 @@ type Options struct {
 	// Faults, when set, injects the scenario a run was started under. A plain
 	// `relab worker` leaves it nil and injects nothing.
 	Faults engine.FaultSource
+	// RunID binds the worker to one run: it claims from no other, and stops by
+	// itself once that run has ended.
+	RunID *uuid.UUID
+	// ScenarioName and ScenarioHash identify the scenario Faults injects. They
+	// are what lets an unbound worker claim the runs started under it.
+	ScenarioName, ScenarioHash string
 }
 
 // Worker executes tasks claimed from the queue.
@@ -85,6 +91,7 @@ func New(ctx context.Context, eng *engine.Engine, reg *sdk.Registry, opts Option
 		Hostname: opts.Hostname,
 		Version:  opts.Version,
 		Capacity: opts.Concurrency,
+		RunID:    opts.RunID,
 	})
 	if err != nil {
 		return nil, err
@@ -119,12 +126,16 @@ func (w *Worker) Run(ctx context.Context) error {
 	w.log.InfoContext(ctx, "worker started",
 		"concurrency", w.opts.Concurrency, "version", w.opts.Version)
 
+	loops, stopLoops := context.WithCancel(ctx)
+	defer stopLoops()
 	var wg sync.WaitGroup
 	wg.Add(2)
-	go func() { defer wg.Done(); w.heartbeatLoop(ctx) }()
-	go func() { defer wg.Done(); w.renewLoop(ctx) }()
+	go func() { defer wg.Done(); w.heartbeatLoop(loops) }()
+	go func() { defer wg.Done(); w.renewLoop(loops) }()
 
 	err := w.claimLoop(ctx)
+	// The loop also ends when a bound worker's run does, with nothing cancelled.
+	stopLoops()
 	wg.Wait()
 
 	// The shutdown context is already cancelled by the time this runs — that is
@@ -168,7 +179,8 @@ func (w *Worker) claimLoop(ctx context.Context) error {
 			continue
 		}
 
-		claimed, err := w.engine.ClaimTasks(ctx, w.id, free)
+		claimed, err := w.engine.ClaimTasksWithScenario(ctx, w.id,
+			w.opts.ScenarioName, w.opts.ScenarioHash, free)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil
@@ -183,6 +195,9 @@ func (w *Worker) claimLoop(ctx context.Context) error {
 		}
 
 		if len(claimed) == 0 {
+			if w.runEnded(ctx) {
+				return nil
+			}
 			w.backOff(ctx)
 			continue
 		}
@@ -197,6 +212,16 @@ func (w *Worker) claimLoop(ctx context.Context) error {
 			}(task)
 		}
 	}
+}
+
+// runEnded reports whether the run this worker is bound to is over. An error is
+// treated as "not yet": the next poll asks again.
+func (w *Worker) runEnded(ctx context.Context) bool {
+	if w.opts.RunID == nil {
+		return false
+	}
+	run, err := w.engine.RunByID(ctx, *w.opts.RunID)
+	return err == nil && run.Status.Terminal()
 }
 
 func (w *Worker) execute(ctx context.Context, task engine.ClaimedTask) {

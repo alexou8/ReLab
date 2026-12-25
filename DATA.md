@@ -48,6 +48,8 @@ One execution of a workflow.
 | `workflow_id` | uuid | no | FK → `workflows(id)` ON DELETE RESTRICT |
 | `status` | text | no | `CREATED\|QUEUED\|RUNNING\|SUCCEEDED\|FAILED\|CANCELLED` |
 | `scenario_name` | text | yes | |
+| `scenario_hash` | text | yes | SHA-256 of the scenario's canonical form. A worker must hold this exact version to claim the run. Added in migration 004, backfilled from `RUN_CREATED` |
+| `exclusive` | boolean | no | Only workers bound to the run (`workers.run_id`) may claim from it. Set for every experiment. Added in migration 004 |
 | `seed` | bigint | no | Always set, so a run with no scenario is still reproducible |
 | `event_seq` | bigint | no | default 0, `>= 0`. The journal's counter |
 | `correlation_id` | text | yes | |
@@ -194,6 +196,10 @@ row did not come from ReLab.
 | `active_tasks` | integer | no | `>= 0` |
 | `last_heartbeat` | timestamptz | no | |
 | `registered_at` | timestamptz | no | |
+| `run_id` | uuid | yes | FK → `runs(id)` ON DELETE CASCADE. The one run this worker may claim from; NULL is an ordinary worker. Added in migration 004 |
+
+**Index:** `(run_id) WHERE run_id IS NOT NULL`, serving the sweep of one
+experiment's own workers (`engine.ReapRun`).
 
 **Index:** `(last_heartbeat) WHERE status NOT IN ('LOST', 'STOPPED')`. Both are
 terminal and never re-examined, so they are excluded.
@@ -245,7 +251,7 @@ One row per *execution* of an effect that ran through `TaskContext.Do` or
 | `attempt` | integer | no | `> 0` |
 | `worker_id` | uuid | no | Not a foreign key, for the same reason as `events.worker_id` |
 | `protected` | boolean | no | Whether the execution went through the ledger |
-| `status` | text | no | `STARTED\|PERFORMED\|FAILED` |
+| `status` | text | no | `STARTED\|PERFORMED\|FAILED\|DEDUPLICATED` (the last added in migration 004) |
 | `started_at` | timestamptz | no | |
 | `finished_at` | timestamptz | yes | |
 
@@ -261,14 +267,18 @@ duplicate is worse than reporting a possible one. `FAILED` rows do not count,
 because an effect that reported failure is retried on the understanding that it
 did not happen.
 
-`duplicate_effects` is the number of non-`FAILED` executions beyond the first
-under each key. Nothing in the recovery path reads this table.
+`DEDUPLICATED` rows do not count either: the body ran, and the handler reported
+with `sdk.Deduplicated` that the downstream recognised the repeat. ReLab takes
+that on trust.
+
+`duplicate_effects` is the number of counted executions beyond the first under
+each key. Nothing in the recovery path reads this table.
 
 ### `payment_sink_charges`
 
 What the payment stand-in (`internal/sink`) was asked to charge. It plays a
-system ReLab does not control: it does not deduplicate, it does not read ReLab's
-tables, and the ledger and the execution log do not read it. No real payment is
+system ReLab does not control: it does not deduplicate unless it is sent an
+idempotency key, it does not read ReLab's tables, and the ledger and the execution log do not read it. No real payment is
 involved. Added in migration 003.
 
 | Column | Type | Null |
@@ -279,8 +289,12 @@ involved. Added in migration 003.
 | `effect_key` | text | no |
 | `attempt` | integer | no (`> 0`) |
 | `charged_at` | timestamptz | no |
+| `idempotency_key` | text | yes (added in migration 004) |
 
 `run_id` references `runs(id)` ON DELETE CASCADE.
+
+**Unique:** `(idempotency_key) WHERE idempotency_key IS NOT NULL`, which is how
+the stand-in answers a repeat without charging again.
 
 **Index:** `(run_id, charged_at)`, serving the listing of one run's charges in
 the order they arrived.

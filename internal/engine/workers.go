@@ -38,6 +38,8 @@ type Worker struct {
 	ActiveTasks   int
 	LastHeartbeat time.Time
 	RegisteredAt  time.Time
+	// RunID is the one run this worker executes, or nil for an ordinary worker.
+	RunID *uuid.UUID
 }
 
 // WorkerRegistration is what a process announces about itself.
@@ -45,6 +47,9 @@ type WorkerRegistration struct {
 	Hostname string
 	Version  string
 	Capacity int
+	// RunID binds the worker to one run. It can then claim from no other, and
+	// is the only kind of worker that can claim from an exclusive run.
+	RunID *uuid.UUID
 }
 
 // RegisterWorker records a worker and returns its id.
@@ -55,9 +60,9 @@ func (e *Engine) RegisterWorker(ctx context.Context, reg WorkerRegistration) (uu
 	id := uuid.New()
 	now := e.now()
 	_, err := e.db.Conn().Exec(ctx, `
-		INSERT INTO workers (id, hostname, version, status, capacity, active_tasks, last_heartbeat, registered_at)
-		VALUES ($1, $2, $3, 'HEALTHY', $4, 0, $5, $5)`,
-		id, reg.Hostname, reg.Version, reg.Capacity, now)
+		INSERT INTO workers (id, hostname, version, status, capacity, active_tasks, last_heartbeat, registered_at, run_id)
+		VALUES ($1, $2, $3, 'HEALTHY', $4, 0, $5, $5, $6)`,
+		id, reg.Hostname, reg.Version, reg.Capacity, now, reg.RunID)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("engine: register worker on %s: %w", reg.Hostname, store.Classify(err))
 	}
@@ -92,7 +97,7 @@ var ErrWorkerLost = fmt.Errorf("worker has been declared lost and its leases rel
 // ListWorkers returns the registered workers, most recently seen first.
 func (e *Engine) ListWorkers(ctx context.Context) ([]Worker, error) {
 	rows, err := e.db.Conn().Query(ctx, `
-		SELECT id, hostname, version, status, capacity, active_tasks, last_heartbeat, registered_at
+		SELECT id, hostname, version, status, capacity, active_tasks, last_heartbeat, registered_at, run_id
 		FROM workers ORDER BY last_heartbeat DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("engine: list workers: %w", store.Classify(err))
@@ -103,7 +108,7 @@ func (e *Engine) ListWorkers(ctx context.Context) ([]Worker, error) {
 	for rows.Next() {
 		var w Worker
 		if err := rows.Scan(&w.ID, &w.Hostname, &w.Version, &w.Status, &w.Capacity,
-			&w.ActiveTasks, &w.LastHeartbeat, &w.RegisteredAt); err != nil {
+			&w.ActiveTasks, &w.LastHeartbeat, &w.RegisteredAt, &w.RunID); err != nil {
 			return nil, fmt.Errorf("engine: scan worker: %w", store.Classify(err))
 		}
 		workers = append(workers, w)
@@ -153,6 +158,21 @@ func (e *Engine) RetireWorker(ctx context.Context, workerID uuid.UUID) error {
 	})
 	if err != nil {
 		return fmt.Errorf("engine: retire worker %s: %w", workerID, store.Classify(err))
+	}
+	return nil
+}
+
+// CloseRunWorkers marks the workers bound to a run LOST if they never said they
+// were leaving.
+//
+// It is for whoever started them, once every process has ended. A worker killed
+// late in an experiment is otherwise left HEALTHY for good: the run it was for
+// is over, so nothing is sweeping on its behalf any more.
+func (e *Engine) CloseRunWorkers(ctx context.Context, runID uuid.UUID) error {
+	if _, err := e.db.Conn().Exec(ctx, `
+		UPDATE workers SET status = 'LOST'
+		WHERE run_id = $1 AND status IN ('HEALTHY', 'SUSPECT')`, runID); err != nil {
+		return fmt.Errorf("engine: close the workers of run %s: %w", runID, store.Classify(err))
 	}
 	return nil
 }

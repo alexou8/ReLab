@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/alexou8/relab/internal/telemetry"
 )
 
@@ -19,6 +21,8 @@ type Coordinator struct {
 	engine   *Engine
 	interval time.Duration
 	log      *slog.Logger
+	// runID, when set, confines the sweep to one run and its own workers.
+	runID *uuid.UUID
 }
 
 // NewCoordinator returns a coordinator sweeping at the engine's configured
@@ -28,6 +32,13 @@ func NewCoordinator(e *Engine, log *slog.Logger) *Coordinator {
 		log = slog.Default()
 	}
 	return &Coordinator{engine: e, interval: e.timing.ReaperInterval, log: log}
+}
+
+// ForRun returns a coordinator that recovers one run and touches nothing else.
+func (c *Coordinator) ForRun(runID uuid.UUID) *Coordinator {
+	clone := *c
+	clone.runID = &runID
+	return &clone
 }
 
 // Run sweeps until ctx ends.
@@ -42,7 +53,7 @@ func (c *Coordinator) Run(ctx context.Context) error {
 			c.log.InfoContext(context.WithoutCancel(ctx), "coordinator stopped")
 			return nil
 		case <-ticker.C:
-			result, err := c.engine.Reap(ctx)
+			result, err := c.engine.reap(ctx, c.runID)
 			if err != nil {
 				if ctx.Err() != nil {
 					return nil

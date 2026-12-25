@@ -9,6 +9,7 @@ import (
 	"github.com/alexou8/relab/internal/engine"
 	"github.com/alexou8/relab/internal/fault"
 	"github.com/alexou8/relab/internal/idem"
+	"github.com/alexou8/relab/internal/lab"
 	"github.com/alexou8/relab/internal/testsupport"
 	"github.com/alexou8/relab/internal/workflow"
 	"github.com/alexou8/relab/sdk"
@@ -107,6 +108,24 @@ func TestDuplicateEffectsAreMeasured(t *testing.T) {
 			},
 			duplicates: 0, executions: 1,
 		},
+		{
+			name: "a repeat the downstream recognised did not happen again",
+			handler: func(w world) sdk.Handler {
+				return func(ctx context.Context, tc *sdk.TaskContext) (any, error) {
+					_, err := tc.DoUnprotected(ctx, "a", func(ctx context.Context) (any, error) {
+						if w["a"] > 0 {
+							return sdk.Deduplicated("receipt"), nil
+						}
+						return perform(w, "a")(ctx)
+					})
+					if err == nil && tc.Attempt == 1 {
+						err = errAttempt
+					}
+					return nil, err
+				}
+			},
+			duplicates: 0, executions: 1,
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ctx := context.Background()
@@ -134,10 +153,11 @@ func TestDuplicateEffectsAreMeasured(t *testing.T) {
 				t.Fatalf("drive run: %v", err)
 			}
 
-			report, err := evaluateRun(ctx, eng, &fault.Scenario{Name: "effects", Seed: 1}, run.ID)
+			outcome, err := (&lab.Lab{Engine: eng}).Evaluate(ctx, &fault.Scenario{Name: "effects", Seed: 1}, run.ID)
 			if err != nil {
 				t.Fatalf("evaluate run: %v", err)
 			}
+			report := outcome.Report
 			happened, repeated := 0, 0
 			for _, n := range performed {
 				happened += n

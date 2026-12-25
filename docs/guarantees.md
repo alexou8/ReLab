@@ -116,6 +116,16 @@ final state, lost tasks, duplicate effects and recovery time.
 assertion that must with `expect_failures`; `relab test` still exits non-zero,
 and the corpus fails if any other assertion does, or if that one holds.
 
+## Experiment isolation
+
+| Claim | Proved by | Where | Run with |
+|---|---|---|---|
+| An ordinary worker cannot claim an experiment's tasks, nor a scenario run's without that exact scenario | `TestAnOrdinaryWorkerCannotTakeAnExperimentsWork` **[pg]** | `internal/engine/isolation_test.go` | `make check` |
+| A worker bound to one run claims from no other | `TestABoundWorkerTakesNothingElse` **[pg]** | `internal/engine/isolation_test.go` | `make check` |
+| An experiment's recovery sweep touches only its own run and workers | `TestReapingOneRunLeavesTheRestAlone` **[pg]** | `internal/engine/isolation_test.go` | `make check` |
+| A scenario edited since the run was created is refused | `TestAnEditedScenarioIsNotSubstituted` **[pg]** | `internal/faultengine/source_test.go` | `make check` |
+| Experiments and ordinary work share a database without interfering | `TestExperimentsShareADatabaseWithoutTouchingEachOther` **[pg, proc]** | `test/process/lab_test.go` | `make crash-tests` |
+
 ## What is not proved by a named test
 
 Stated here because a matrix that only listed its wins would be an advertisement.

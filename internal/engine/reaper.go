@@ -41,21 +41,34 @@ func (r ReapResult) Empty() bool {
 // the worker row changes; doing it the other way round leaves a window in which
 // the worker is LOST and its tasks are still marked as held by it.
 func (e *Engine) Reap(ctx context.Context) (ReapResult, error) {
+	return e.reap(ctx, nil)
+}
+
+// ReapRun is Reap for one run and the workers bound to it.
+//
+// An experiment compresses the recovery windows so that it finishes in seconds.
+// Applied to the whole database, a two-second idea of "silent" declares every
+// ordinary worker lost and hands its tasks to somebody else.
+func (e *Engine) ReapRun(ctx context.Context, runID uuid.UUID) (ReapResult, error) {
+	return e.reap(ctx, &runID)
+}
+
+func (e *Engine) reap(ctx context.Context, runID *uuid.UUID) (ReapResult, error) {
 	var result ReapResult
 
-	expired, requeued, dead, err := e.expireLeases(ctx)
+	expired, requeued, dead, err := e.expireLeases(ctx, runID)
 	if err != nil {
 		return result, err
 	}
 	result.LeasesExpired, result.TasksRequeued, result.TasksDead = expired, requeued, dead
 
-	suspect, lost, err := e.sweepWorkers(ctx)
+	suspect, lost, err := e.sweepWorkers(ctx, runID)
 	if err != nil {
 		return result, err
 	}
 	result.WorkersSuspect, result.WorkersLost = suspect, lost
 
-	promoted, err := e.PromoteDueRetries(ctx, 200)
+	promoted, err := e.promoteDueRetries(ctx, runID, 200)
 	if err != nil {
 		return result, err
 	}
@@ -68,17 +81,18 @@ func (e *Engine) Reap(ctx context.Context) (ReapResult, error) {
 // A task is requeued if it has attempts left and dead-lettered if it does not.
 // The attempt was already consumed at claim time, so a worker that dies while
 // holding a task does not get to retry it indefinitely.
-func (e *Engine) expireLeases(ctx context.Context) (expired, requeued, dead int, err error) {
+func (e *Engine) expireLeases(ctx context.Context, runID *uuid.UUID) (expired, requeued, dead int, err error) {
 	now := e.now()
 	err = e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
 		const selectExpired = `
 			SELECT ` + taskColumns + `
 			FROM tasks
 			WHERE status IN ('LEASED', 'RUNNING') AND lease_expires_at <= $1
+			  AND ($2::uuid IS NULL OR run_id = $2)
 			ORDER BY lease_expires_at
 			LIMIT 200
 			FOR UPDATE SKIP LOCKED`
-		rows, queryErr := tx.Query(ctx, selectExpired, now)
+		rows, queryErr := tx.Query(ctx, selectExpired, now, runID)
 		if queryErr != nil {
 			return fmt.Errorf("select expired leases: %w", queryErr)
 		}
@@ -217,7 +231,7 @@ func (e *Engine) deadLetterExpired(ctx context.Context, tx store.Conn, task Task
 // scheduling hiccup, and reclaiming work from a worker that is merely busy
 // turns a hiccup into duplicate execution. SUSPECT is visible in `relab
 // workers` without costing the worker anything.
-func (e *Engine) sweepWorkers(ctx context.Context) (suspect, lost int, err error) {
+func (e *Engine) sweepWorkers(ctx context.Context, runID *uuid.UUID) (suspect, lost int, err error) {
 	now := e.now()
 	beat := e.timing.HeartbeatInterval
 	suspectAfter := now.Add(-beat * time.Duration(e.timing.SuspectAfterBeats))
@@ -226,7 +240,8 @@ func (e *Engine) sweepWorkers(ctx context.Context) (suspect, lost int, err error
 	err = e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
 		tag, err := tx.Exec(ctx, `
 			UPDATE workers SET status = 'SUSPECT'
-			WHERE status = 'HEALTHY' AND last_heartbeat <= $1`, suspectAfter)
+			WHERE status = 'HEALTHY' AND last_heartbeat <= $1
+			  AND ($2::uuid IS NULL OR run_id = $2)`, suspectAfter, runID)
 		if err != nil {
 			return fmt.Errorf("mark workers suspect: %w", err)
 		}
@@ -235,7 +250,8 @@ func (e *Engine) sweepWorkers(ctx context.Context) (suspect, lost int, err error
 		rows, err := tx.Query(ctx, `
 			UPDATE workers SET status = 'LOST'
 			WHERE status IN ('HEALTHY', 'SUSPECT') AND last_heartbeat <= $1
-			RETURNING id`, lostAfter)
+			  AND ($2::uuid IS NULL OR run_id = $2)
+			RETURNING id`, lostAfter, runID)
 		if err != nil {
 			return fmt.Errorf("mark workers lost: %w", err)
 		}

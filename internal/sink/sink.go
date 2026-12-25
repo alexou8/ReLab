@@ -7,7 +7,7 @@
 //
 // It is instrumented independently of ReLab. It does not read the idempotency
 // ledger or the execution log, neither of them reads it, and it does not
-// deduplicate — a real provider with idempotency keys would, and that would
+// deduplicate unless it is given an idempotency key: doing so for everyone would
 // hide exactly the difference this exists to show. Its count is therefore a
 // second opinion on the duplicate_effects assertion rather than its input.
 package sink
@@ -50,6 +50,21 @@ func (p *Provider) Charge(ctx context.Context, c Charge) error {
 		return fmt.Errorf("sink: accept charge %q: %w", c.EffectKey, store.Classify(err))
 	}
 	return nil
+}
+
+// ChargeOnce accepts a charge under an idempotency key, the way a provider that
+// supports them does: the first request with a key charges, and a repeat is
+// answered without charging. repeated reports which of the two happened.
+func (p *Provider) ChargeOnce(ctx context.Context, key string, c Charge) (repeated bool, err error) {
+	tag, err := p.db.Conn().Exec(ctx, `
+		INSERT INTO payment_sink_charges (id, run_id, task_name, effect_key, attempt, idempotency_key)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING`,
+		uuid.New(), c.RunID, c.TaskName, c.EffectKey, c.Attempt, key)
+	if err != nil {
+		return false, fmt.Errorf("sink: accept charge %q: %w", c.EffectKey, store.Classify(err))
+	}
+	return tag.RowsAffected() == 0, nil
 }
 
 // ForRun returns the charges a run made, oldest first, up to limit.

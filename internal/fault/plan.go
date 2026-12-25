@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/alexou8/relab/internal/workflow"
 )
 
@@ -123,4 +125,24 @@ func (f Fault) String() string {
 		b.WriteString(" of " + f.Target.Effect)
 	}
 	return b.String()
+}
+
+// Build validates a scenario assembled in code and gives it the hash the same
+// scenario read from a file would have.
+func Build(s Scenario) (*Scenario, error) {
+	raw, err := s.YAML()
+	if err != nil {
+		return nil, err
+	}
+	return ParseScenario(raw)
+}
+
+// YAML renders the scenario in canonical form. Parsing the result gives back a
+// scenario with the same hash.
+func (s *Scenario) YAML() ([]byte, error) {
+	raw, err := yaml.Marshal(s)
+	if err != nil {
+		return nil, fmt.Errorf("fault: render scenario %q: %w", s.Name, err)
+	}
+	return raw, nil
 }

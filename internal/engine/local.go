@@ -39,7 +39,8 @@ type LocalRunner struct {
 // scenarios are run against a worker pool instead.
 func (e *Engine) DriveWithFaults(ctx context.Context, runID uuid.UUID, reg *sdk.Registry,
 	faults FaultSource) error {
-	runner, err := NewLocalRunner(ctx, e, reg, nil)
+	// Bound to the run, which is what lets it claim from an exclusive one.
+	runner, err := newLocalRunner(ctx, e, reg, nil, &runID)
 	if err != nil {
 		return err
 	}
@@ -53,6 +54,11 @@ func (e *Engine) DriveWithFaults(ctx context.Context, runID uuid.UUID, reg *sdk.
 
 // NewLocalRunner registers an in-process worker and returns a runner.
 func NewLocalRunner(ctx context.Context, e *Engine, reg *sdk.Registry, log *slog.Logger) (*LocalRunner, error) {
+	return newLocalRunner(ctx, e, reg, log, nil)
+}
+
+func newLocalRunner(ctx context.Context, e *Engine, reg *sdk.Registry, log *slog.Logger,
+	runID *uuid.UUID) (*LocalRunner, error) {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -60,6 +66,7 @@ func NewLocalRunner(ctx context.Context, e *Engine, reg *sdk.Registry, log *slog
 		Hostname: "in-process",
 		Version:  "local",
 		Capacity: 1,
+		RunID:    runID,
 	})
 	if err != nil {
 		return nil, err
@@ -113,7 +120,7 @@ func (r *LocalRunner) Run(ctx context.Context, runID uuid.UUID) (Run, error) {
 		// A due retry has to be promoted before it can be claimed. In a
 		// deployed system the reaper does this; here the runner does it itself
 		// so that `relab run` needs nothing else running.
-		if _, err := r.engine.PromoteDueRetries(ctx, 100); err != nil {
+		if _, err := r.engine.promoteDueRetries(ctx, &runID, 100); err != nil {
 			return Run{}, err
 		}
 

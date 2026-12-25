@@ -19,12 +19,17 @@ type Workflow struct {
 
 // Run is one execution of a workflow.
 type Run struct {
-	ID            uuid.UUID
-	WorkflowID    uuid.UUID
-	WorkflowName  string
-	WorkflowVer   int
-	Status        RunStatus
-	ScenarioName  string
+	ID           uuid.UUID
+	WorkflowID   uuid.UUID
+	WorkflowName string
+	WorkflowVer  int
+	Status       RunStatus
+	ScenarioName string
+	// ScenarioHash identifies the exact scenario the run was created under. A
+	// worker holding a different file by the same name may not execute it.
+	ScenarioHash string
+	// Exclusive runs are executed only by workers bound to them.
+	Exclusive     bool
 	Seed          int64
 	EventSeq      int64
 	CorrelationID string
@@ -63,6 +68,10 @@ type CreateRunOptions struct {
 	// run executed under. A run with no scenario still has a seed.
 	ScenarioName string
 	ScenarioHash string
+	// Exclusive keeps the run from every worker not registered for it. An
+	// experiment sets it: its result is worthless if a worker that knows
+	// nothing of its faults picks up one of its tasks.
+	Exclusive bool
 	// Seed drives the run's deterministic RNG. Zero means "choose one", which
 	// is then recorded, so every run is reproducible after the fact.
 	Seed int64

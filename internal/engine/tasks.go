@@ -37,14 +37,36 @@ var ErrConcurrentAttempt = errors.New("this attempt is already being executed by
 // time. A worker that claims a task and then dies before entering the handler
 // has still consumed an attempt, and the alternative — incrementing on start —
 // lets a worker that reliably crashes between claim and start retry forever.
+//
+// Which tasks are runnable depends on who is asking, and the database decides:
+//
+//   - A worker registered for one run gets that run's tasks and no others.
+//   - Any other worker never gets a task of an exclusive run, nor one of a run
+//     started under a scenario it was not started with. It would execute the
+//     task without the scenario's faults, and the run would record a recovery
+//     that was never needed.
 func (e *Engine) ClaimTasks(ctx context.Context, workerID uuid.UUID, limit int) ([]ClaimedTask, error) {
-	return e.claim(ctx, workerID, nil, limit)
+	return e.claim(ctx, workerID, claimScope{}, limit)
 }
 
-// claim is the shared implementation. runID, when non-nil, restricts the claim
-// to one run; the filter is a parameter of the same query rather than a second
-// query, so both paths take the same locks in the same order.
-func (e *Engine) claim(ctx context.Context, workerID uuid.UUID, runID *uuid.UUID, limit int) ([]ClaimedTask, error) {
+// ClaimTasksWithScenario is ClaimTasks for a worker that holds a scenario: runs
+// started under exactly that scenario are open to it as well.
+func (e *Engine) ClaimTasksWithScenario(ctx context.Context, workerID uuid.UUID,
+	name, hash string, limit int) ([]ClaimedTask, error) {
+	return e.claim(ctx, workerID, claimScope{scenario: name, scenarioHash: hash}, limit)
+}
+
+// claimScope narrows or widens a claim beyond what the worker's own
+// registration allows.
+type claimScope struct {
+	runID                  *uuid.UUID
+	scenario, scenarioHash string
+}
+
+// claim is the shared implementation. The scope is a set of parameters of one
+// query rather than a query each, so every path takes the same locks in the
+// same order.
+func (e *Engine) claim(ctx context.Context, workerID uuid.UUID, scope claimScope, limit int) ([]ClaimedTask, error) {
 	if limit <= 0 {
 		return nil, nil
 	}
@@ -55,14 +77,20 @@ func (e *Engine) claim(ctx context.Context, workerID uuid.UUID, runID *uuid.UUID
 	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
 		const claimSQL = `
 			WITH runnable AS (
-				SELECT id
-				FROM tasks
-				WHERE status = 'READY'
-				  AND scheduled_at <= $1
-				  AND ($5::uuid IS NULL OR run_id = $5)
-				ORDER BY scheduled_at
+				SELECT t.id
+				FROM tasks t
+				JOIN runs r ON r.id = t.run_id
+				JOIN workers w ON w.id = $3
+				WHERE t.status = 'READY'
+				  AND t.scheduled_at <= $1
+				  AND ($5::uuid IS NULL OR t.run_id = $5)
+				  AND (w.run_id = t.run_id
+				       OR (w.run_id IS NULL AND NOT r.exclusive
+				           AND ($5 IS NOT NULL OR r.scenario_name IS NULL
+				                OR (r.scenario_name = $6 AND r.scenario_hash = $7))))
+				ORDER BY t.scheduled_at
 				LIMIT $2
-				FOR UPDATE SKIP LOCKED
+				FOR UPDATE OF t SKIP LOCKED
 			)
 			UPDATE tasks t
 			SET status = 'LEASED',
@@ -73,7 +101,8 @@ func (e *Engine) claim(ctx context.Context, workerID uuid.UUID, runID *uuid.UUID
 			FROM runnable
 			WHERE t.id = runnable.id
 			RETURNING ` + taskColumnsQualified
-		rows, err := tx.Query(ctx, claimSQL, now, limit, workerID, leaseUntil, runID)
+		rows, err := tx.Query(ctx, claimSQL, now, limit, workerID, leaseUntil,
+			scope.runID, scope.scenario, scope.scenarioHash)
 		if err != nil {
 			return fmt.Errorf("claim: %w", err)
 		}
@@ -107,7 +136,7 @@ func (e *Engine) claim(ctx context.Context, workerID uuid.UUID, runID *uuid.UUID
 // it so that driving one workflow locally does not consume work a deployed
 // worker pool is meant to handle.
 func (e *Engine) ClaimTasksForRun(ctx context.Context, workerID, runID uuid.UUID, limit int) ([]ClaimedTask, error) {
-	return e.claim(ctx, workerID, &runID, limit)
+	return e.claim(ctx, workerID, claimScope{runID: &runID}, limit)
 }
 
 // hydrate loads what a worker needs to execute a claimed task: which handler to

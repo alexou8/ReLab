@@ -140,6 +140,29 @@ func (tc *TaskContext) DoUnprotected(ctx context.Context, op string, fn func(con
 	return observer.Observe(ctx, IdempotencyKey(tc.RunID, tc.TaskName, op), fn)
 }
 
+// Deduplicated wraps an effect's result to say that the downstream recognised
+// the call as a repeat and did not perform it again.
+//
+// Return it from the body given to Do or DoUnprotected when, and only when, the
+// downstream said so: a payment provider answering with the original charge for
+// an idempotency key it has seen, or an insert that found its row already there.
+// The result is recorded unwrapped. The execution is not counted as a duplicate
+// effect, which makes this a claim ReLab takes on trust and cannot check.
+func Deduplicated(result any) any { return deduplicated{result} }
+
+type deduplicated struct{ result any }
+
+// MarshalJSON encodes the result alone, so a test double for EffectLedger that
+// knows nothing of the marker stores what the handler meant.
+func (d deduplicated) MarshalJSON() ([]byte, error) { return json.Marshal(d.result) }
+
+// IsDeduplicated unwraps a result marked with Deduplicated. The worker uses it;
+// a handler has no need to.
+func IsDeduplicated(value any) (result any, ok bool) {
+	d, ok := value.(deduplicated)
+	return d.result, ok
+}
+
 // IdempotencyKey derives the ledger key for one logical operation.
 //
 // The parts are joined with ':' and step names are validated to exclude ':',

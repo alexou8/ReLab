@@ -386,8 +386,25 @@ const (
 // that setting a shorter lease and a shorter renewal interval together is
 // accepted while setting only the lease is rejected — the constraint is between
 // the two values, not on either alone.
-func TimingFromEnv() (Timing, error) {
-	timing := DefaultTiming()
+func TimingFromEnv() (Timing, error) { return TimingFromEnvOver(DefaultTiming()) }
+
+// Env renders the timing as environment assignments, so that a process started
+// by this one recovers on the same clock. A coordinator and a worker that
+// disagree about the lease make every healthy worker look late.
+func (t Timing) Env() []string {
+	return []string{
+		EnvLeaseDuration + "=" + t.LeaseDuration.String(),
+		EnvLeaseRenewInterval + "=" + t.LeaseRenewInterval.String(),
+		EnvHeartbeatInterval + "=" + t.HeartbeatInterval.String(),
+		EnvReaperInterval + "=" + t.ReaperInterval.String(),
+		EnvTaskTimeout + "=" + t.TaskTimeout.String(),
+		EnvSuspectAfterBeats + "=" + strconv.Itoa(t.SuspectAfterBeats),
+		EnvLostAfterBeats + "=" + strconv.Itoa(t.LostAfterBeats),
+	}
+}
+
+// TimingFromEnvOver is TimingFromEnv with defaults other than production's.
+func TimingFromEnvOver(timing Timing) (Timing, error) {
 	durations := []struct {
 		key    string
 		target *time.Duration

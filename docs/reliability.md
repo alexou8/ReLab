@@ -47,7 +47,11 @@ skips the effect, returns the recorded result, and emits `SIDE_EFFECT_SKIPPED`.
 **The window this does not close.** The effect is external and the record is in
 PostgreSQL. No transaction spans both, so a crash between performing the effect
 and recording it produces a duplicate. The window is one `INSERT` wide. It is
-real, and no amount of care closes it.
+real, and no amount of care inside ReLab closes it. The downstream can: send it
+the effect's key, and a repeat it recognises does nothing. Tell ReLab so by
+returning `sdk.Deduplicated(result)`, and that execution is not counted as a
+duplicate. ReLab takes the handler's word for it. `crash-before-record.yaml` and
+`crash-before-record-keyed.yaml` are the same crash with and without the key.
 
 **Effects performed outside `Do` are not protected at all.** A handler that
 calls an HTTP API directly gets no idempotency from ReLab.
@@ -187,6 +191,13 @@ not read, and a fault type that would change nothing at its trigger point.
 `before-claim` is named in the code and refused: before a claim there is no task
 for the fault to belong to.
 
+**An experiment is isolated.** `relab test`, `relab demo` and `relab explore`
+create a run only their own workers can claim, start workers that can claim
+nothing else, and recover only that run, so they can share a database with each
+other and with ordinary work. A worker is refused a run whose scenario it does
+not hold in the version whose hash the run recorded. With `relab run --scenario
+--detach` the run is instead open to any worker started with the same scenario.
+
 **The same seed makes the same draws.** Probability draws and retry jitter are
 derived from the run's seed and the place each is made, never from the run id,
 so running again with the seed a report prints repeats them. It does not repeat
@@ -195,7 +206,9 @@ decision.
 
 *Tested by:* `TestAScenarioWhoseFaultNeverFiredFails`,
 `TestShippedCrashScenariosFailWithoutTheirCrash`, `TestEveryMatchingFaultFires`,
-`TestValidateForAWorkflow`, `TestDrawsDoNotDependOnTheRun`,
+`TestValidateForAWorkflow`, `TestAnOrdinaryWorkerCannotTakeAnExperimentsWork`,
+`TestAnEditedScenarioIsNotSubstituted`,
+`TestExperimentsShareADatabaseWithoutTouchingEachOther`, `TestDrawsDoNotDependOnTheRun`,
 `TestTheSameSeedGivesTheSameRetryDelays`.
 
 ---

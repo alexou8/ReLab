@@ -37,7 +37,7 @@ type Source struct {
 	absent map[uuid.UUID]bool
 }
 
-// ScenarioLookup resolves a scenario by the name recorded on a run.
+// ScenarioLookup resolves a scenario by the name and hash recorded on a run.
 //
 // Scenarios are files, and a worker does not necessarily have the file the run
 // was started with. The lookup is supplied by whoever starts the worker: the
@@ -77,14 +77,14 @@ func (s *Source) For(ctx context.Context, runID uuid.UUID) (engine.TriggerPoints
 		s.remember(runID, nil)
 		return nil, nil
 	}
-	scenario, ok := s.scenarios(run.ScenarioName, "")
+	scenario, ok := s.scenarios(run.ScenarioName, run.ScenarioHash)
 	if !ok {
 		// The run recorded a scenario this worker does not have. Running it
-		// without faults would silently produce a passing result for a test
-		// that never ran, so it is an error.
+		// without faults, or with those of a file that has been edited since,
+		// would produce a result for a test that never ran, so it is an error.
 		return nil, fmt.Errorf(
-			"faultengine: run %s was started under scenario %q, which this worker does not have",
-			runID, run.ScenarioName)
+			"faultengine: run %s was started under scenario %q (%.12s), which this worker does "+
+				"not have, or has in a different version", runID, run.ScenarioName, run.ScenarioHash)
 	}
 
 	injector := fault.NewInjector(scenario, runID, run.Seed, engine.DerivedRand, s.recorder(runID))
@@ -160,10 +160,7 @@ func (a adapter) ShouldDuplicate(taskName string, attempt int) bool {
 // `relab test` uses.
 func StaticLookup(scenario *fault.Scenario) ScenarioLookup {
 	return func(name, hash string) (*fault.Scenario, bool) {
-		if scenario == nil || scenario.Name != name {
-			return nil, false
-		}
-		if hash != "" && scenario.Hash != hash {
+		if scenario == nil || scenario.Name != name || scenario.Hash != hash {
 			return nil, false
 		}
 		return scenario, true

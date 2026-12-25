@@ -18,6 +18,10 @@ import (
 // "the retry never happened because the coordinator was redeployed" is exactly
 // the class of bug ReLab exists to make visible.
 func (e *Engine) PromoteDueRetries(ctx context.Context, limit int) (int, error) {
+	return e.promoteDueRetries(ctx, nil, limit)
+}
+
+func (e *Engine) promoteDueRetries(ctx context.Context, runID *uuid.UUID, limit int) (int, error) {
 	if limit <= 0 {
 		limit = 100
 	}
@@ -28,6 +32,7 @@ func (e *Engine) PromoteDueRetries(ctx context.Context, limit int) (int, error) 
 			WITH due AS (
 				SELECT id FROM tasks
 				WHERE status = 'RETRYING' AND scheduled_at <= $1
+				  AND ($3::uuid IS NULL OR run_id = $3)
 				ORDER BY scheduled_at
 				LIMIT $2
 				FOR UPDATE SKIP LOCKED
@@ -37,7 +42,7 @@ func (e *Engine) PromoteDueRetries(ctx context.Context, limit int) (int, error) 
 			FROM due
 			WHERE t.id = due.id
 			RETURNING t.run_id, t.task_name, t.attempt`
-		rows, err := tx.Query(ctx, promote, now, limit)
+		rows, err := tx.Query(ctx, promote, now, limit, runID)
 		if err != nil {
 			return fmt.Errorf("promote retries: %w", err)
 		}

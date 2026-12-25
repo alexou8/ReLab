@@ -68,6 +68,7 @@ internal/
   fault/               scenarios, injectors, trigger points
   faultengine/         wires fault to engine without a cycle
   idem/                the side-effect ledger
+  lab/                 one isolated experiment: run, workers, sweep, verdict
   replay/              the pure reducer, the journal audit and divergence reporting
   retry/               backoff arithmetic
   store/               the pool, transactions, typed errors, migrations

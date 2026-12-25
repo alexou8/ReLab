@@ -65,6 +65,7 @@ internal/
   faultengine/         wires fault to engine without a cycle
   idem/                the side-effect ledger
   proc/                kill, isolate and stop processes, per platform
+  lab/                 one isolated experiment: run, workers, sweep, verdict
   replay/              the pure reducer, the journal audit and divergence reporting
   retry/               backoff arithmetic
   sink/                the payment stand-in the example workflows charge

@@ -382,6 +382,12 @@ components:
         ScenarioName:
           type: string
           description: Empty when the run was not disrupted on purpose.
+        ScenarioHash:
+          type: string
+          description: SHA-256 of the scenario the run was created under. A worker holding another version of it may not execute the run.
+        Exclusive:
+          type: boolean
+          description: Whether only workers bound to this run may execute it.
         Seed:
           type: integer
           format: int64
@@ -455,7 +461,7 @@ components:
           description: Whether the execution went through the idempotency ledger.
         Status:
           type: string
-          enum: [STARTED, PERFORMED, FAILED]
+          enum: [STARTED, PERFORMED, FAILED, DEDUPLICATED]
         StartedAt: { type: string, format: date-time }
         FinishedAt: { type: [string, "null"], format: date-time }
     Charge:
@@ -494,6 +500,10 @@ components:
         ActiveTasks: { type: integer }
         LastHeartbeat: { type: string, format: date-time }
         RegisteredAt: { type: string, format: date-time }
+        RunID:
+          type: [string, "null"]
+          format: uuid
+          description: The one run this worker executes, or null for an ordinary worker.
     Stats:
       type: object
       properties:

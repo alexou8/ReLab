@@ -1,21 +1,18 @@
 package cli
 
 import (
-	"context"
 	"fmt"
+	"os"
+	"os/exec"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 
-	"github.com/alexou8/relab/internal/assert"
 	"github.com/alexou8/relab/internal/config"
-	"github.com/alexou8/relab/internal/effect"
 	"github.com/alexou8/relab/internal/engine"
 	"github.com/alexou8/relab/internal/fault"
-	"github.com/alexou8/relab/internal/faultengine"
-	"github.com/alexou8/relab/internal/replay"
-	"github.com/alexou8/relab/internal/workflow"
+	"github.com/alexou8/relab/internal/lab"
 )
 
 func newTestCmd(g *global) *cobra.Command {
@@ -82,33 +79,32 @@ func newTestCmd(g *global) *cobra.Command {
 				return err
 			}
 
-			if err := scenario.ValidateFor(def); err != nil {
+			runner, err := g.newLab(eng)
+			if err != nil {
 				return err
 			}
-
 			// A scenario that kills the worker process cannot be injected in the
 			// process that is also driving and asserting on the run: killing
 			// the test is not a test. Those scenarios are run against spawned
 			// workers, and the choice is made from the scenario rather than
 			// left to the caller to remember.
-			pooled := workers > 0 || scenario.NeedsSeparateWorkers()
-			if pooled && workers <= 0 {
+			if workers <= 0 && scenario.NeedsSeparateWorkers() {
 				workers = 2
 			}
 
 			failures := 0
 			for i := 0; i < repeat; i++ {
-				var report *assert.Report
-				var err error
-				if pooled {
-					report, err = runScenarioPooled(ctx, eng, wf, def, scenario, scenarioPath,
-						seed, workers, timeout)
-				} else {
-					report, err = runScenario(ctx, eng, wf, def, scenario, seed, timeout)
-				}
+				outcome, err := runner.Run(ctx, lab.Experiment{
+					Workflow: wf, Definition: def, Scenario: scenario, Seed: seed,
+					Workers: workers, Timeout: timeout,
+				})
 				if err != nil {
 					return err
 				}
+				if outcome.TimedOut {
+					return fmt.Errorf("run %s did not finish within %s", outcome.RunID, timeout)
+				}
+				report := outcome.Report
 				if g.json {
 					if err := writeJSON(cmd, report); err != nil {
 						return err
@@ -150,69 +146,29 @@ func newTestCmd(g *global) *cobra.Command {
 	return cmd
 }
 
-// runScenario executes one run under a scenario and evaluates the assertions.
-func runScenario(ctx context.Context, eng *engine.Engine, wf engine.Workflow,
-	def *workflow.Definition, scenario *fault.Scenario, seedOverride int64,
-	timeout time.Duration) (*assert.Report, error) {
-	runSeed := scenario.Seed
-	if seedOverride != 0 {
-		runSeed = seedOverride
+// newLab returns a lab that starts its workers from this same binary.
+func (g *global) newLab(eng *engine.Engine) (*lab.Lab, error) {
+	self, err := os.Executable()
+	if err != nil {
+		return nil, fmt.Errorf("locate the relab binary to spawn workers: %w", err)
 	}
-
-	run, err := eng.CreateRun(ctx, wf, def, engine.CreateRunOptions{
-		ScenarioName: scenario.Name,
-		ScenarioHash: scenario.Hash,
-		Seed:         runSeed,
-	})
+	dsn, err := config.DSN(g.dsn)
 	if err != nil {
 		return nil, err
 	}
-
-	runCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	// The runner drives the run in this process with the fault source attached,
-	// so `relab test` needs nothing else running. A worker-crash fault would
-	// kill this process, so scenarios using it are run against a worker pool
-	// instead; the scenario's own documentation says which is which.
-	source := faultengine.NewSource(eng, faultengine.StaticLookup(scenario))
-	if err := eng.DriveWithFaults(runCtx, run.ID, defaultRegistry(eng.DB()), source); err != nil {
-		return nil, err
-	}
-
-	return evaluateRun(ctx, eng, scenario, run.ID)
-}
-
-// evaluateRun replays a finished run and checks the scenario's assertions.
-func evaluateRun(ctx context.Context, eng *engine.Engine, scenario *fault.Scenario,
-	runID uuid.UUID) (*assert.Report, error) {
-	events, err := eng.Events(ctx, runID)
-	if err != nil {
-		return nil, err
-	}
-	state, audit, err := replay.AuditRun(ctx, eng.DB(), runID)
-	if err != nil {
-		return nil, err
-	}
-	// Measured, not derived: one row per execution, written around the effect
-	// itself. Working it out from attempts and suppressions cannot tell an
-	// attempt that failed before its effect from one that repeated it.
-	effects, err := effect.NewLog(eng.DB()).Summarize(ctx, runID)
-	if err != nil {
-		return nil, err
-	}
-	return assert.EvaluateAudited(scenario, state, events, effects, audit), nil
-}
-
-// runScenarioPooled executes one run against spawned workers and evaluates the
-// assertions against the journal they produced.
-func runScenarioPooled(ctx context.Context, eng *engine.Engine, wf engine.Workflow,
-	def *workflow.Definition, scenario *fault.Scenario, scenarioPath string,
-	seedOverride int64, workers int, timeout time.Duration) (*assert.Report, error) {
-	runID, err := runScenarioWithPool(ctx, eng, wf, def, scenario, scenarioPath,
-		seedOverride, workers, timeout)
-	if err != nil {
-		return nil, err
-	}
-	return evaluateRun(ctx, eng, scenario, runID)
+	// The connection string goes through the environment, never the command
+	// line, where every user of the machine could read it. It is set even when
+	// this process was given it with --dsn, which its workers cannot see.
+	env := append(os.Environ(), config.EnvDSN+"="+dsn)
+	env = append(env, eng.Timing().Env()...)
+	return &lab.Lab{
+		Engine: eng, Registry: defaultRegistry(eng.DB()),
+		WorkerOutput: os.Stderr, Logger: newLogger(),
+		Worker: func(runID uuid.UUID, scenarioPath string) *exec.Cmd {
+			cmd := exec.Command(self, "worker", "--concurrency", "1", //nolint:noctx // the lab stops it
+				"--run", runID.String(), "--scenario", scenarioPath)
+			cmd.Env = env
+			return cmd
+		},
+	}, nil
 }

@@ -18,6 +18,13 @@ each such change is listed here:
 
 ### Added
 
+- **Isolated experiments** (migration 004). A scenario's run can be claimed only
+  by the workers started for it, they can claim nothing else, and its compressed
+  recovery windows no longer declare unrelated workers lost. A worker must hold
+  the exact scenario, by hash, that a run was created under. `relab worker --run`
+  serves one run and exits when it ends.
+- `sdk.Deduplicated`, for an effect whose downstream recognised a repeat.
+
 - **Scenarios prove their faults happened.** Every fault with an explicit `at:`
   must be found in the journal on the task and attempt it names, or the scenario
   fails; `optional: true` opts out. Task names, attempts, parameters and
@@ -89,6 +96,10 @@ each such change is listed here:
   from a control plane that could not be reached at all.
 
 ### Changed
+
+- Fault draws and retry jitter no longer mix in the run id, so the same seed
+  reproduces them in a new run. A seed gives different draws than it did before.
+- Workers claim runs started under a scenario only when started with it.
 
 - The dashboard sends `RELAB_API_TOKEN` as a bearer token when reading a live
   control plane. It is read on the server during rendering and never reaches the

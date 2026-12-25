@@ -374,6 +374,8 @@ func (l *ledger) measured(key string, protected bool,
 		status := effect.Performed
 		if err != nil {
 			status = effect.Failed
+		} else if inner, repeated := sdk.IsDeduplicated(value); repeated {
+			value, status = inner, effect.Deduplicated
 		}
 		// The effect may have used up the task's deadline; its outcome is still
 		// worth recording.

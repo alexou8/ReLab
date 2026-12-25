@@ -175,3 +175,28 @@ steps:
 		}
 	}
 }
+
+// TestRenderingAScenarioKeepsItsHash: spawned workers read a rendered copy, and
+// refuse a scenario whose hash is not the one the run recorded.
+func TestRenderingAScenarioKeepsItsHash(t *testing.T) {
+	sc := parse(t, `
+# a comment, and fields out of order
+seed: 7
+name: rendered
+faults:
+  - at: after-effect
+    type: latency
+    params: {duration: "250ms"}
+    target: {effect: charge, task: pay, attempt: 2}
+    optional: true
+assert: {duplicate_effects: 0, run_status: SUCCEEDED}
+expect_failures: [duplicate_effects]
+`)
+	raw, err := sc.YAML()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again := parse(t, string(raw)); again.Hash != sc.Hash {
+		t.Fatalf("rendering changed the hash; the copy was:\n%s", raw)
+	}
+}

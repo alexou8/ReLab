@@ -1,0 +1,217 @@
+package process
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/alexou8/relab/internal/config"
+	"github.com/alexou8/relab/internal/engine"
+	"github.com/alexou8/relab/internal/fault"
+	"github.com/alexou8/relab/internal/lab"
+	"github.com/alexou8/relab/internal/testsupport"
+	"github.com/alexou8/relab/internal/workflow"
+	"github.com/alexou8/relab/sdk"
+)
+
+// bench is a lab whose workers are real relab processes.
+type bench struct {
+	*lab.Lab
+	dsn    string
+	binary string
+	wf     engine.Workflow
+	def    *workflow.Definition
+}
+
+func newBench(t *testing.T, definition string) *bench {
+	t.Helper()
+	db := testsupport.DB(t)
+	timing, err := lab.Timing()
+	if err != nil {
+		t.Fatal(err)
+	}
+	eng, err := engine.New(db, engine.Options{Timing: timing})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := sdk.NewRegistry()
+	registerExamples(t, reg)
+	def, err := workflow.Parse([]byte(definition), reg.Set())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wf, err := eng.RegisterWorkflow(context.Background(), def)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := &bench{
+		dsn: testsupport.DatabaseDSN(t, db), binary: testsupport.BuildRelab(t), wf: wf, def: def,
+	}
+	b.Lab = &lab.Lab{Engine: eng, Registry: reg, Worker: func(run uuid.UUID, scenario string) *exec.Cmd {
+		return b.command("worker", "--concurrency", "1", "--run", run.String(), "--scenario", scenario)
+	}}
+	return b
+}
+
+func (b *bench) command(args ...string) *exec.Cmd {
+	cmd := exec.Command(b.binary, args...) //nolint:noctx // stopped by its owner
+	cmd.Env = append(append(os.Environ(), config.EnvDSN+"="+b.dsn, "RELAB_LOG_LEVEL=warn"),
+		b.Engine.Timing().Env()...)
+	return cmd
+}
+
+func crash(t *testing.T, task string) *fault.Scenario {
+	t.Helper()
+	zero := 0
+	sc, err := fault.Build(fault.Scenario{
+		Name: "crash-" + task, Seed: 1,
+		Faults: []fault.Fault{{
+			Type: fault.WorkerCrash, At: fault.AfterTaskStart,
+			Target: fault.Target{Task: task, Attempt: 1},
+		}},
+		Assert: fault.Assertions{RunStatus: "SUCCEEDED", LostTasks: &zero},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sc
+}
+
+const twoSteps = `
+name: two-steps
+version: 1
+steps:
+  - {name: import, handler: import_csv}
+  - {name: summary, handler: summarize, depends_on: [import]}
+`
+
+// TestExperimentsShareADatabaseWithoutTouchingEachOther runs two crash
+// experiments at once, in a database an ordinary worker and an ordinary run are
+// also using. Before runs were isolated the ordinary worker would execute their
+// tasks without the faults, and their compressed recovery windows would declare
+// it lost.
+func TestExperimentsShareADatabaseWithoutTouchingEachOther(t *testing.T) {
+	b := newBench(t, twoSteps)
+	ctx := context.Background()
+
+	slow := b.command("worker", "--concurrency", "4")
+	// Heartbeats at production speed: far slower than an experiment's idea of
+	// silence.
+	slow.Env = append(slow.Env, "RELAB_LEASE_DURATION=30s", "RELAB_LEASE_RENEW_INTERVAL=10s",
+		"RELAB_HEARTBEAT_INTERVAL=5s")
+	if err := slow.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = slow.Process.Kill(); _ = slow.Wait() })
+	ordinary, err := b.Engine.CreateRun(ctx, b.wf, b.def, engine.CreateRunOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	outcomes := make([]*lab.Outcome, 2)
+	var wg sync.WaitGroup
+	for i, task := range []string{"import", "summary"} {
+		scenario := crash(t, task)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			out, err := b.Run(ctx, lab.Experiment{
+				Workflow: b.wf, Definition: b.def, Scenario: scenario, Workers: 2, Timeout: time.Minute,
+			})
+			if err != nil {
+				t.Errorf("experiment on %s: %v", task, err)
+				return
+			}
+			outcomes[i] = out
+		}()
+	}
+	wg.Wait()
+	if t.Failed() {
+		return
+	}
+
+	workers, err := b.Engine.ListWorkers(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	boundTo := map[uuid.UUID]uuid.UUID{}
+	for _, w := range workers {
+		if w.RunID == nil {
+			if w.Status != engine.WorkerHealthy {
+				t.Errorf("the ordinary worker is %s; an experiment's sweep reached outside it", w.Status)
+			}
+			continue
+		}
+		boundTo[w.ID] = *w.RunID
+		if w.Status == engine.WorkerHealthy {
+			t.Errorf("worker %s is still HEALTHY after its experiment ended", w.ID)
+		}
+	}
+	for _, out := range outcomes {
+		if !out.Report.Passed {
+			t.Errorf("an experiment failed: %+v", out.Report.Failures())
+		}
+		events, err := b.Engine.Events(ctx, out.RunID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range events {
+			if e.WorkerID != nil && boundTo[*e.WorkerID] != out.RunID {
+				t.Errorf("seq %d %s of run %s came from a worker that is not its own", e.Seq, e.Type, out.RunID)
+			}
+		}
+	}
+	run, err := b.Engine.RunByID(ctx, ordinary.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.Status != engine.RunSucceeded {
+		t.Errorf("the ordinary run is %s; the ordinary worker should have finished it", run.Status)
+	}
+}
+
+// TestWorkersThatCannotRunAreReported: they used to be restarted for as long as
+// the timeout allowed, and the failure then reported was the timeout.
+func TestWorkersThatCannotRunAreReported(t *testing.T) {
+	b := newBench(t, twoSteps)
+	b.Worker = func(uuid.UUID, string) *exec.Cmd { return b.command("worker", "--no-such-flag") }
+	started := time.Now()
+	_, err := b.Run(context.Background(), lab.Experiment{
+		Workflow: b.wf, Definition: b.def, Scenario: crash(t, "import"), Workers: 1, Timeout: 2 * time.Minute,
+	})
+	if err == nil || !strings.Contains(err.Error(), "no-such-flag") {
+		t.Fatalf("the error does not quote what the workers said: %v", err)
+	}
+	if took := time.Since(started); took > time.Minute {
+		t.Errorf("it took %s to give up", took)
+	}
+}
+
+// TestAnExperimentThatRunsOutOfTimeIsClosed: whatever it leaves claimable is
+// work nobody wants done.
+func TestAnExperimentThatRunsOutOfTimeIsClosed(t *testing.T) {
+	b := newBench(t, slowPipeline)
+	out, err := b.Run(context.Background(), lab.Experiment{
+		Workflow: b.wf, Definition: b.def, Workers: 1, Timeout: 700 * time.Millisecond,
+		Scenario: crash(t, "crunch"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !out.TimedOut || out.Report.Passed {
+		t.Fatalf("timed out=%v passed=%v, want a timeout that did not pass", out.TimedOut, out.Report.Passed)
+	}
+	run, err := b.Engine.RunByID(context.Background(), out.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.Status != engine.RunCancelled {
+		t.Errorf("the run was left %s", run.Status)
+	}
+}
