@@ -1,0 +1,105 @@
+import { expect, test } from "@playwright/test";
+import type { RunEvent } from "../src/lib/api";
+import { buildExperiment } from "../src/lib/experiment";
+import { type JournalPage, missingSeqs, readJournal } from "../src/lib/journal";
+import { direct, guarded } from "./fixture";
+
+const events = (...seqs: number[]): RunEvent[] =>
+  seqs.map((Seq) => ({
+    Seq,
+    Type: "TASK_STARTED",
+    TaskName: "a",
+    WorkerID: null,
+    Payload: {},
+    OccurredAt: "2026-01-01T00:00:00Z",
+  }));
+
+/** Serves pages in order and records the cursor each was asked for. */
+function pages(...replies: JournalPage[]) {
+  const cursors: number[] = [];
+  return {
+    cursors,
+    fetch: async (after: number) => {
+      cursors.push(after);
+      const reply = replies[cursors.length - 1];
+      if (!reply) throw new Error("asked for more pages than exist");
+      return reply;
+    },
+  };
+}
+
+test.describe("reading a whole journal", () => {
+  test("follows has_more to the end", async () => {
+    const api = pages(
+      { events: events(1, 2), has_more: true },
+      { events: events(3), has_more: false },
+    );
+    const all = await readJournal("/events", api.fetch);
+    expect(all.map((e) => e.Seq)).toEqual([1, 2, 3]);
+    expect(api.cursors).toEqual([0, 2]);
+  });
+
+  test("an empty run is empty, not an error", async () => {
+    expect(await readJournal("/events", pages({ events: [], has_more: false }).fetch)).toEqual([]);
+  });
+
+  // Each of these used to return what had arrived so far, or could have. The
+  // page would then have computed a recovery verdict from part of a run.
+  const refused: [string, JournalPage[], RegExp][] = [
+    [
+      "an empty page that says there is more",
+      [{ events: events(1), has_more: true }, { events: [], has_more: true }],
+      /empty page/,
+    ],
+    ["a reply with no has_more", [{ events: events(1) }], /did not say whether/],
+    ["a has_more that is not a boolean", [{ events: events(1), has_more: "no" }], /did not say whether/],
+    [
+      "a cursor that does not advance",
+      [{ events: events(1, 2), has_more: true }, { events: events(1, 2), has_more: true }],
+      /does not advance/,
+    ],
+    ["events out of order", [{ events: events(2, 1), has_more: false }], /does not advance/],
+    ["a reply with no events", [{ has_more: false }], /no list of events/],
+  ];
+  for (const [name, replies, message] of refused) {
+    test(`refuses ${name}`, async () => {
+      await expect(readJournal("/events", pages(...replies).fetch)).rejects.toThrow(message);
+    });
+  }
+
+  test("refuses a journal too long to hold", async () => {
+    const api = pages({ events: events(1, 2, 3), has_more: true });
+    await expect(readJournal("/events", api.fetch, 2)).rejects.toThrow(/more than 2 events/);
+  });
+
+  test("finds sequence numbers that are missing", () => {
+    expect(missingSeqs(events(1, 2, 3))).toEqual([]);
+    expect(missingSeqs(events(1, 4, 5))).toEqual([2, 3]);
+    expect(missingSeqs(events(2))).toEqual([1]);
+  });
+});
+
+test.describe("the two-outcome experiment", () => {
+  test("is assembled from recorded facts", () => {
+    const built = buildExperiment(guarded(), direct());
+    expect(built?.lanes.map((l) => l.charges)).toEqual([1, 2]);
+    expect(built?.lanes.map((l) => l.duplicates)).toEqual([0, 1]);
+    const retry = built?.steps.find((s) => s.title === "The retry reaches the charge");
+    expect(retry?.marks.map((m) => [m.ref, m.what])).toEqual([
+      ["#10", "SIDE_EFFECT_SKIPPED"],
+      ["sink", "charge 2"],
+    ]);
+  });
+
+  test("is not shown when either run is missing a piece of it", () => {
+    for (const type of ["FAULT_INJECTED", "TASK_REQUEUED", "SIDE_EFFECT_SKIPPED", "RUN_SUCCEEDED"]) {
+      const partial = guarded();
+      partial.events = partial.events.filter((e) => e.Type !== type);
+      expect(buildExperiment(partial, direct()), type).toBeNull();
+    }
+    const uncharged = direct();
+    uncharged.effects.charges.length = 1;
+    expect(buildExperiment(guarded(), uncharged)).toBeNull();
+    expect(buildExperiment(guarded(), guarded())).toBeNull();
+  });
+});

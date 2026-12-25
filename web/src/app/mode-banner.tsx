@@ -29,14 +29,15 @@ export function StatusLine() {
     );
   }
 
-  const { recorded_at, relab_version } = snapshot();
+  const { recorded_at, relab_version, kill_method, runs } = snapshot();
   return (
     <div className="statusline mode-demo" role="status">
       <span className="mode-label">RECORDING</span>
       <span>
-        five real runs exported from real PostgreSQL by{" "}
+        {runs.length} real runs exported from real PostgreSQL by{" "}
         <code>scripts/record-demo.sh</code>, crashes delivered by{" "}
-        <code>SIGKILL</code>
+        {/* The first recordings predate the field, and were made on Linux. */}
+        <code>{kill_method ?? "SIGKILL"}</code>
       </span>
       <span className="sep" aria-hidden="true">
         |

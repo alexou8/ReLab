@@ -1485,3 +1485,290 @@ td.wrap {
 .gnote {
   color: var(--warn);
 }
+
+/* ---------------------------------------------------------------------------
+   The experiment: two recorded runs on one set of steps.
+
+   Two columns at every width, including a phone. The comparison is the content,
+   and stacking one run under the other would turn it into two stories.
+   ------------------------------------------------------------------------- */
+
+#experiment {
+  scroll-margin-top: var(--s4);
+}
+
+.exp {
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.exp-lanes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.exp-cell {
+  padding: var(--s2) var(--s4);
+  min-width: 0;
+}
+
+.exp-cell + .exp-cell {
+  border-left: 1px solid var(--border);
+}
+
+.exp-row {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) 2.6fr;
+}
+
+.exp-head > .exp-title,
+.exp-head .exp-cell {
+  padding-top: var(--s4);
+  padding-bottom: var(--s3);
+}
+
+.exp-head h3 {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: var(--t-lg);
+  font-weight: 600;
+}
+
+.exp-how {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: var(--t-md);
+  color: var(--muted);
+}
+
+.exp-head .exp-cell {
+  display: flex;
+  flex-direction: column;
+}
+
+.exp-number {
+  margin: auto 0 0;
+  padding-top: var(--s3);
+  font-family: var(--mono);
+  font-size: clamp(48px, 9vw, 80px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.exp-number-bad {
+  color: var(--bad);
+}
+
+.exp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s4);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--raised);
+}
+
+.exp-button {
+  min-height: 44px;
+  padding: 0 var(--s4);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: var(--t-md);
+  cursor: pointer;
+}
+
+.exp-button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.exp-button:disabled {
+  color: var(--muted);
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Wide enough for its longest label, so the row does not shift when it changes. */
+.exp-play {
+  min-width: 21ch;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.exp-play:hover:not(:disabled) {
+  background: var(--text);
+  border-color: var(--text);
+}
+
+.exp-where {
+  margin: 0 0 0 var(--s2);
+  font-family: var(--sans);
+  font-size: var(--t-md);
+}
+
+.exp-where-n {
+  font-family: var(--mono);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.exp-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.exp-step {
+  border-bottom: 1px solid var(--rule);
+}
+
+.exp-step:last-child {
+  border-bottom: 0;
+}
+
+.exp-title {
+  margin: 0;
+  padding: var(--s2) var(--s4);
+  font-family: var(--sans);
+  font-size: var(--t-md);
+  border-right: 1px solid var(--border);
+}
+
+/* The current step is marked by a rule and by weight, not by colour alone. */
+.exp-now {
+  background: var(--raised);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.exp-now .exp-title {
+  font-weight: 600;
+}
+
+/* Kept in the layout so the page does not grow while it plays, and out of the
+   accessibility tree so nobody is read the ending early. */
+.exp-later .exp-title > *,
+.exp-later .exp-cell > * {
+  visibility: hidden;
+}
+
+.exp-steps .exp-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s3);
+}
+
+.exp-what {
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.exp-ref {
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.exp-note {
+  font-family: var(--sans);
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+
+.exp-break .exp-what::before {
+  content: "x ";
+}
+
+.exp-break .exp-what,
+.exp-bad .exp-what {
+  color: var(--bad);
+}
+
+.exp-ok .exp-what {
+  color: var(--ok);
+}
+
+.exp-verdict {
+  background: var(--raised);
+}
+
+.exp-pass,
+.exp-fail {
+  font-family: var(--mono);
+  font-size: var(--t-lg);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.exp-pass {
+  color: var(--ok);
+}
+
+.exp-fail {
+  color: var(--bad);
+}
+
+.exp-open {
+  font-family: var(--mono);
+  margin-left: auto;
+  font-size: var(--t-sm);
+}
+
+@media (max-width: 760px) {
+  .exp-row {
+    display: block;
+  }
+
+  .exp-title {
+    border-right: 0;
+    padding: var(--s2) var(--s3) 0;
+  }
+
+  .exp-cell {
+    padding: var(--s1) var(--s3) var(--s2);
+  }
+
+  .exp-head .exp-cell {
+    padding-top: var(--s2);
+  }
+
+  .exp-steps .exp-cell {
+    display: block;
+  }
+
+  .exp-steps .exp-cell > span:not(.sr-only),
+  .exp-open {
+    display: block;
+    margin: 0;
+  }
+
+  .exp-steps .exp-what {
+    font-size: var(--t-xs);
+    letter-spacing: 0;
+  }
+
+  .exp-controls {
+    padding: var(--s2) var(--s3);
+  }
+
+  .exp-play {
+    flex: 1 1 auto;
+  }
+
+  .exp-where {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}
