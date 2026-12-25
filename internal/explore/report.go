@@ -356,10 +356,11 @@ func (t Target) Write(workflow string, f *Failure) error {
 	if command != "" {
 		fmt.Fprintf(&b, "#   %s\n", command)
 	}
-	if err := createScenario(path, append([]byte(b.String()), raw...), scenario.Hash); err != nil {
+	content := b.String() + string(raw)
+	if err := createScenario(path, []byte(content), scenario.Hash); err != nil {
 		return err
 	}
-	f.Scenario, f.Command = path, command
+	f.Scenario, f.Command, f.ScenarioYAML = path, command, content
 	return nil
 }
 

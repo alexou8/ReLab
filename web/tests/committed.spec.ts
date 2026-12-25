@@ -60,6 +60,21 @@ test("a crash-point matrix appears only if one was recorded", async ({ page }) =
   await expect(page.locator(".cpm tbody")).toHaveCount(recorded.length);
 });
 
+test("every cell the recording can open does, with its evidence", async ({ page }) => {
+  await page.goto("/");
+  const cells = await page.locator(".cpm a").evaluateAll((all) => all.map((a) => a.getAttribute("href")!));
+  for (const cell of cells) {
+    await page.goto(cell);
+    const panel = page.locator(".inv");
+    await expect(panel, cell).toBeVisible();
+    await expect(panel.locator(".inv-bad"), `${cell} shows no repeated charge`).not.toHaveCount(0);
+    // Two journals: the one that broke, and one that did not.
+    await expect(panel.locator(".inv-journal"), cell).toHaveCount(2);
+    const failed = (await panel.locator(".inv-sides tbody tr").first().textContent())!.includes("FAIL");
+    await expect(panel.locator(".inv-yaml"), cell).toHaveCount(failed ? 1 : 0);
+  }
+});
+
 test("the run linked to from the old README still opens on its recovery", async ({ page }) => {
   const response = await page.goto("/runs/96ea5bfd-1536-42c2-ac1b-72b7101efeb7?events=recovery");
   expect(response?.status()).toBe(200);

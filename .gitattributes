@@ -11,6 +11,6 @@
 skills-lock.json linguist-generated
 
 # Recorded output, not source.
-web/src/demo/snapshot.json linguist-generated
+web/src/demo/*.json linguist-generated
 
 web/public/fonts/** -text

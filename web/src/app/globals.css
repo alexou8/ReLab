@@ -1239,8 +1239,31 @@ td.wrap {
     align-items: stretch;
   }
 
+  /* One row on a phone, and tall enough to hit. The brackets are what can be
+     spared: the words and the current-page mark stay. */
   nav.tabs {
-    margin-left: -var(--s2);
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 0;
+    font-size: var(--t-sm);
+  }
+
+  nav.tabs a {
+    padding: 12px 0;
+  }
+
+  nav.tabs a::before,
+  nav.tabs a::after {
+    content: none;
+  }
+
+  nav.tabs a[aria-current="page"] {
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+
+  /* The tagline is the first thing on the page as well. */
+  header.masthead p {
+    display: none;
   }
 
   .counts {
@@ -1495,6 +1518,10 @@ td.wrap {
 
 #experiment {
   scroll-margin-top: var(--s4);
+}
+
+#experiment .hero-actions {
+  margin: var(--s4) 0;
 }
 
 .exp {
@@ -1925,5 +1952,263 @@ td.wrap {
 
   .cpm-words > div {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A cell that can be opened looks like the link it is, and is as tall as one
+   has to be to be hit with a thumb. */
+.cpm-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: inherit;
+}
+
+.cpm-open .cpm-cell {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.cpm-open:hover .cpm-cell,
+.cpm-open[aria-current] .cpm-cell {
+  text-decoration-thickness: 3px;
+}
+
+.cpm td:has(.cpm-open[aria-current]) {
+  background: var(--raised);
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+/* ---------------------------------------------------------------------------
+   An opened cell: the failure, the same fault elsewhere, both journals and the
+   scenario.
+   ------------------------------------------------------------------------- */
+
+.inv {
+  margin: var(--s4) 0 var(--s5);
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  background: var(--surface);
+}
+
+.inv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+}
+
+#failure {
+  scroll-margin-top: var(--s5);
+}
+
+.inv h3 {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.inv h4 {
+  margin: var(--s5) 0 var(--s2);
+  font-family: var(--sans);
+  font-size: var(--t-lg);
+  font-weight: 600;
+}
+
+.inv-close {
+  font-size: var(--t-sm);
+}
+
+.inv-lead {
+  max-width: 74ch;
+  margin: var(--s2) 0 0;
+  font-size: var(--t-md);
+  overflow-wrap: anywhere;
+}
+
+.inv-lead .mono {
+  font-family: var(--mono);
+}
+
+.inv-sides {
+  table-layout: fixed;
+  border: 1px solid var(--border);
+}
+
+.inv-sides th,
+.inv-sides td {
+  vertical-align: baseline;
+  white-space: normal;
+}
+
+.inv-sides thead th:first-child {
+  width: 46%;
+}
+
+.inv-sides tbody th {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.inv-n {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.inv-n-bad {
+  color: var(--bad);
+}
+
+.inv-journals {
+  border: 1px solid var(--border);
+}
+
+.inv-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.inv-journal {
+  min-width: 0;
+  padding: var(--s3) var(--s3) var(--s2);
+}
+
+.inv-journal + .inv-journal {
+  border-left: 1px solid var(--border);
+}
+
+.inv-journal h5 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin: 0 0 var(--s2);
+  font-family: var(--mono);
+  font-size: var(--t-md);
+  font-weight: 600;
+}
+
+.inv-journal ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.inv-journal li {
+  display: grid;
+  grid-template-columns: 4.5ch minmax(0, 1fr) auto;
+  gap: var(--s2);
+  padding: 3px 0;
+  border-top: 1px solid var(--rule);
+  font-family: var(--mono);
+  font-size: var(--t-sm);
+}
+
+.inv-ref,
+.inv-at,
+.inv-task {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.inv-what {
+  overflow-wrap: anywhere;
+}
+
+/* The other tasks of the run. They are part of the record and not the subject. */
+.inv-aside .inv-what {
+  color: var(--muted);
+}
+
+.inv-break .inv-what,
+.inv-bad .inv-what,
+.inv-ok .inv-what {
+  font-weight: 700;
+}
+
+.inv-break .inv-what,
+.inv-bad .inv-what {
+  color: var(--bad);
+}
+
+.inv-ok .inv-what {
+  color: var(--ok);
+}
+
+.inv-break .inv-what::before,
+.inv-bad .inv-what::before {
+  content: "x ";
+}
+
+.inv-ok .inv-what::before {
+  content: "+ ";
+}
+
+.inv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  margin: var(--s3) 0;
+  font-family: var(--sans);
+  font-size: var(--t-md);
+}
+
+.inv-download {
+  display: inline-flex;
+  align-items: center;
+}
+
+.inv-download:hover,
+.inv-download:focus-visible {
+  text-decoration: none;
+}
+
+.inv-yaml {
+  margin: 0;
+  padding: var(--s3);
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: var(--t-sm);
+}
+
+@media (max-width: 760px) {
+  .cpm-open {
+    min-height: 44px;
+  }
+
+  .inv {
+    padding: var(--s3);
+  }
+
+  .inv-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inv-journal + .inv-journal {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .inv-sides th,
+  .inv-sides td {
+    padding: var(--s2) 6px;
+    font-size: var(--t-xs);
+  }
+
+  .inv-sides thead th {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .inv-sides .inv-n {
+    font-size: 19px;
   }
 }

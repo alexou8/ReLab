@@ -72,7 +72,8 @@ Broken:
 | 1 | something broke, or the workflow does not complete even undisturbed |
 | 2 | nothing broke, but not every point was learned from |
 
-`--json` prints the same result for a program. `--strict` exits 1 on hazards.
+`--json` prints the same result for a program, with each failure's scenario file
+in `scenario_yaml`. `--strict` exits 1 on hazards.
 
 ### The hazard
 

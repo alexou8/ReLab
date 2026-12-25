@@ -79,10 +79,12 @@ func newExportCmd(g *global, version string) *cobra.Command {
 		Long: "Exports runs, their tasks, their complete event journals, the worker table and\n" +
 			"the aggregate counters as one JSON document, in exactly the shapes the read API\n" +
 			"serves.\n\n" +
-			"With no run ids it exports the most recent runs. The output is a recording: it is\n" +
-			"what the database held at the moment of export, and nothing reduces or summarises\n" +
-			"it on the way out, so a snapshot replays through the same reducer the live journal\n" +
-			"does.",
+			"With no run ids it exports the most recent runs and every worker. With run ids it\n" +
+			"exports those runs and the workers that appear in their journals. The counters are\n" +
+			"the whole database's either way.\n\n" +
+			"The output is a recording: it is what the database held at the moment of export, and\n" +
+			"nothing reduces or summarises it on the way out, so a snapshot replays through the\n" +
+			"same reducer the live journal does.",
 		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
@@ -141,6 +143,9 @@ func newExportCmd(g *global, version string) *cobra.Command {
 			if snapshot.Workers, err = eng.ListWorkers(ctx); err != nil {
 				return err
 			}
+			if len(args) > 0 {
+				snapshot.Workers = workersOf(snapshot.Runs, snapshot.Workers)
+			}
 			if snapshot.Stats, err = eng.Stats(ctx); err != nil {
 				return err
 			}
@@ -151,6 +156,25 @@ func newExportCmd(g *global, version string) *cobra.Command {
 	cmd.Flags().StringVar(&note, "note", "",
 		"one line recorded in the snapshot saying what it is a recording of")
 	return cmd
+}
+
+// workersOf keeps the workers that appear in the journals of some runs.
+func workersOf(runs []SnapshotRun, all []engine.Worker) []engine.Worker {
+	seen := map[uuid.UUID]bool{}
+	for _, run := range runs {
+		for _, e := range run.Events {
+			if e.WorkerID != nil {
+				seen[*e.WorkerID] = true
+			}
+		}
+	}
+	kept := make([]engine.Worker, 0, len(seen))
+	for _, w := range all {
+		if seen[w.ID] {
+			kept = append(kept, w)
+		}
+	}
+	return kept
 }
 
 // maxExportedEffects bounds what one run contributes to a snapshot.

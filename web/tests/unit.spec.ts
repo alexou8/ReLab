@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
-import type { RunEvent } from "../src/lib/api";
+import type { RunEvent, RunStatus } from "../src/lib/api";
+import { evidenceOf } from "../src/lib/events";
 import { buildExperiment } from "../src/lib/experiment";
 import { type JournalPage, missingSeqs, readJournal, runThenJournal } from "../src/lib/journal";
 import { describe as inWords, readExplorations } from "../src/lib/exploration";
+import { invitationFor } from "../src/lib/invitation";
 import { direct, exploration, fixtureExplorations, guarded } from "./fixture";
 
 const events = (...seqs: number[]): RunEvent[] =>
@@ -159,5 +161,27 @@ test.describe("the crash-point matrix", () => {
       "charge was not tried at “effect, no record”.",
       "0 of 9 pairs tried, so nothing is known about them.",
     ]);
+  });
+});
+
+test.describe("the first link on the page", () => {
+  const over = (Status: RunStatus, without: string[]) => {
+    const { run, events: all } = guarded();
+    const kept = all.filter((e) => !without.includes(e.Type));
+    return invitationFor({
+      failure: null,
+      headline: { run: { ...run, Status }, evidence: evidenceOf(kept) },
+    })?.label;
+  };
+
+  test("says failure or recovery only when the journal shows one", () => {
+    expect(over("SUCCEEDED", [])).toBe("Open a recorded recovery");
+    // A scenario was given, and nothing in the journal says it did anything.
+    expect(over("SUCCEEDED", ["FAULT_INJECTED", "TASK_LEASE_EXPIRED"])).toBe("Inspect the latest run");
+    expect(over("RUNNING", [])).toBe("Inspect the latest run");
+    expect(over("FAILED", [])).toBe("Open a recorded failure");
+    expect(invitationFor({ failure: null, headline: null })).toBeNull();
+    const unread = { run: guarded().run, evidence: null };
+    expect(invitationFor({ failure: null, headline: unread })?.label).toBe("Inspect the latest run");
   });
 });

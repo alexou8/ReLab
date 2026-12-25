@@ -1,21 +1,7 @@
-import { describe, KINDS, type Exploration, type Verdict } from "@/lib/exploration";
-
-/** What sets each of the recorded example workflows apart. */
-const HOW: Record<string, string> = {
-  "effectful-unprotected": "charge called directly",
-  effectful: "charge through TaskContext.Do",
-  "effectful-keyed": "through Do, and the provider checks a key",
-};
-
-const TONE: Record<Verdict, [tone: string, glyph: string]> = {
-  pass: ["ok", "+"],
-  hazard: ["warn", "!"],
-  unstable: ["bad", "x"],
-  fail: ["bad", "x"],
-  error: ["idle", "·"],
-  "not-reached": ["idle", "·"],
-  "not-run": ["idle", "·"],
-};
+import Link from "next/link";
+import { caseHref, describe, KINDS, type Case, type Exploration, type Verdict } from "@/lib/exploration";
+import { HOW, openable } from "@/lib/investigation";
+import { VerdictWord } from "./verdict-word";
 
 /**
  * Task by crash point, one block of rows for each explored workflow.
@@ -24,7 +10,17 @@ const TONE: Record<Verdict, [tone: string, glyph: string]> = {
  * and a cell is a word before it is a colour. The same result in sentences
  * follows it, for anyone the table does not serve.
  */
-export function CrashMatrix({ explorations }: { explorations: Exploration[] }) {
+export function CrashMatrix({
+  explorations,
+  opened,
+  children,
+}: {
+  explorations: Exploration[];
+  /** The cell shown in the panel below, if there is one. */
+  opened: string | null;
+  /** The panel for that cell. It goes right under the table it belongs to. */
+  children?: React.ReactNode;
+}) {
   const first = explorations[0]!;
   const hazards = explorations.some((e) => e.rows.some((r) => r.cells.includes("hazard")));
   return (
@@ -60,7 +56,12 @@ export function CrashMatrix({ explorations }: { explorations: Exploration[] }) {
                 </th>
                 {row.cells.map((verdict, i) => (
                   <td key={KINDS[i]!.id}>
-                    <Cell verdict={verdict} />
+                    <Cell
+                      verdict={verdict}
+                      behind={row.cases[i]!}
+                      name={`${row.task}, ${KINDS[i]!.label}, in ${e.workflow}`}
+                      opened={opened}
+                    />
                   </td>
                 ))}
               </tr>
@@ -68,6 +69,7 @@ export function CrashMatrix({ explorations }: { explorations: Exploration[] }) {
           </tbody>
         ))}
       </table>
+      {children}
 
       <dl className="cpm-words">
         {explorations.map((e) => (
@@ -109,7 +111,17 @@ export function CrashMatrix({ explorations }: { explorations: Exploration[] }) {
   );
 }
 
-function Cell({ verdict }: { verdict: Verdict | null }) {
+function Cell({
+  verdict,
+  behind,
+  name,
+  opened,
+}: {
+  verdict: Verdict | null;
+  behind: Case | null;
+  name: string;
+  opened: string | null;
+}) {
   if (!verdict) {
     return (
       <span className="cpm-none">
@@ -118,13 +130,16 @@ function Cell({ verdict }: { verdict: Verdict | null }) {
       </span>
     );
   }
-  const [tone, glyph] = TONE[verdict];
+  if (!openable(behind)) return <VerdictWord verdict={verdict} />;
+  // A link and not a button: it has an address, and works before any script.
   return (
-    <span className={`cpm-cell cpm-${tone}`}>
-      <span className="cpm-glyph" aria-hidden="true">
-        {glyph}{" "}
-      </span>
-      {verdict === "fail" ? "FAIL" : verdict}
-    </span>
+    <Link
+      className="cpm-open"
+      href={caseHref(behind.id)}
+      aria-current={behind.id === opened ? "true" : undefined}
+    >
+      <VerdictWord verdict={verdict} />
+      <span className="sr-only">: open {name}</span>
+    </Link>
   );
 }

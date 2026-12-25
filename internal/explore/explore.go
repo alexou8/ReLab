@@ -76,6 +76,9 @@ type Failure struct {
 	// Scenario is the file it was written to, and Command what runs it.
 	Scenario string `json:"scenario,omitempty"`
 	Command  string `json:"command,omitempty"`
+	// ScenarioYAML is what was written there, for a reader of the report who
+	// does not have the machine it was made on.
+	ScenarioYAML string `json:"scenario_yaml,omitempty"`
 }
 
 // MarshalJSON writes the faults the way the terminal does. The scenario file has

@@ -19,7 +19,7 @@
  * is an error state and says so.
  */
 
-import { snapshot } from "./demo";
+import { recordedRun, snapshot } from "./demo";
 import { ApiError } from "./errors";
 import { readJournal, type JournalPage } from "./journal";
 
@@ -337,7 +337,7 @@ export async function fetchWorkers(): Promise<Worker[]> {
  * API raises so the pages need no second code path for a bad run id.
  */
 function demoRun(id: string) {
-  const found = snapshot().runs.find((r) => r.run.ID === id);
+  const found = recordedRun(id);
   if (!found) {
     throw new ApiError("no run with that id in the recording", `/runs/${id}`, true);
   }

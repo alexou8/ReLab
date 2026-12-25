@@ -16,6 +16,7 @@ on:
       - "sdk/**"
       - go.mod
       - scripts/record-demo.sh
+      - scripts/explored-runs.mjs
       - .github/workflows/record-demo.yml
 
 permissions:
@@ -68,4 +69,5 @@ jobs:
           path: |
             web/src/demo/snapshot.json
             web/src/demo/explorations.json
+            web/src/demo/explored-runs.json
           if-no-files-found: error

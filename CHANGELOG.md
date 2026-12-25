@@ -36,8 +36,14 @@ release, for those who used it from source.
 - CI fails on a known vulnerability in what is built or shipped. `SECURITY.md`
   says how an advisory that has no fix is accepted.
 
-- The landing page shows a crash-point matrix from recorded explorations. The `record demo` workflow makes both. An old run link
-  leads to the run that shows the same scenario now.
+- The dashboard opens with one crash that ended two ways, and has a crash-point
+  matrix from recorded explorations. A cell that did not pass opens the journal
+  its run recorded, the same fault in the other workflows, and the scenario to
+  copy or download, at an address that outlives the recording. The `record demo`
+  workflow makes all of it. An old run link leads to the run that shows the same
+  scenario now.
+- `relab explore --json` has each failure's scenario in `scenario_yaml`, and
+  `relab export <run-id>...` only the workers those runs had.
 
 - **`relabtest`, a public package** for exploring and testing your own handlers
   from `go test` in your own module. Workers are the test binary started again,

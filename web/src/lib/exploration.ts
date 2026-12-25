@@ -27,6 +27,31 @@ export interface Row {
   attempt: number;
   /** One per entry of KINDS. Null where the task has no such point. */
   cells: (Verdict | null)[];
+  /** What is behind each cell, in the same places. */
+  cases: (Case | null)[];
+}
+
+/** What one cell of the matrix stands for. */
+export interface Case {
+  /** Stable from one recording to the next, so that it can be linked to. */
+  id: string;
+  kind: Kind;
+  verdict: Verdict;
+  /** The recorded run that shows it. Null where the file names none. */
+  runId: string | null;
+  violations: string[];
+  failure: Failure | null;
+}
+
+/** What `relab explore` wrote down about a failure, reduced and repeated. */
+export interface Failure {
+  faults: string[];
+  reproduced: number;
+  repeats: number;
+  /** The scenario file. The name is where its command expects to find it. */
+  path: string;
+  yaml: string;
+  command: string;
 }
 
 export interface Exploration {
@@ -68,6 +93,7 @@ function readOne(raw: unknown): Exploration | null {
   if (!Array.isArray(points) || points.length === 0 || !Array.isArray(pairs)) return null;
   if (!Array.isArray(notCovered) || !notCovered.every((line) => typeof line === "string")) return null;
 
+  const failures = Array.isArray(doc.failures) ? doc.failures : [];
   const rows: Row[] = [];
   for (const finding of points) {
     const verdict = verdictOf(finding);
@@ -77,11 +103,26 @@ function readOne(raw: unknown): Exploration | null {
     if (column < 0) return null;
     let row = rows.find((r) => r.task === point.task && r.attempt === point.attempt);
     if (!row) {
-      row = { task: point.task, attempt: point.attempt, cells: KINDS.map(() => null) };
+      row = {
+        task: point.task,
+        attempt: point.attempt,
+        cells: KINDS.map(() => null),
+        cases: KINDS.map(() => null),
+      };
       rows.push(row);
     }
     const already = row.cells[column];
-    if (!already || VERDICTS.indexOf(verdict) > VERDICTS.indexOf(already)) row.cells[column] = verdict;
+    if (!already || VERDICTS.indexOf(verdict) > VERDICTS.indexOf(already)) {
+      row.cells[column] = verdict;
+      const kind = KINDS[column]!.id;
+      row.cases[column] = readCase(
+        [workflow, point.task, point.attempt, kind].join("/"),
+        kind,
+        verdict,
+        finding,
+        failures,
+      );
+    }
   }
 
   const counts: Partial<Record<Verdict, number>> = {};
@@ -102,6 +143,56 @@ function readOne(raw: unknown): Exploration | null {
     version: relab_version,
     killMethod: kill_method,
   };
+}
+
+function readCase(id: string, kind: Kind, verdict: Verdict, finding: unknown, failures: unknown[]): Case {
+  const { points, trials } = record(finding) as { points: unknown[]; trials?: unknown };
+  const trial = record(Array.isArray(trials) ? trials[0] : null);
+  // The failure this point was the first to show. It names the run to look at.
+  const failure = record(failures.find((f) => samePoints(record(f)?.found, points)));
+  const violations = failure?.violations ?? trial?.violations;
+  const runId = failure?.run_id ?? trial?.run_id;
+  return {
+    id,
+    kind,
+    verdict,
+    runId: typeof runId === "string" && runId !== "" ? runId : null,
+    violations: (Array.isArray(violations) ? violations : [])
+      .map((v) => record(v)?.detail)
+      .filter((d): d is string => typeof d === "string"),
+    failure: failure ? readFailure(failure) : null,
+  };
+}
+
+function readFailure(f: Record<string, unknown>): Failure | null {
+  const { faults, reproduced, repeats, scenario: path, scenario_yaml: yaml, command } = f;
+  if (
+    !Array.isArray(faults) ||
+    !faults.every((one) => typeof one === "string") ||
+    typeof reproduced !== "number" ||
+    typeof repeats !== "number" ||
+    typeof path !== "string" ||
+    typeof yaml !== "string" ||
+    typeof command !== "string"
+  ) {
+    return null;
+  }
+  return { faults, reproduced, repeats, path, yaml, command };
+}
+
+function samePoints(a: unknown, b: unknown[]): boolean {
+  const key = (points: unknown[]) =>
+    JSON.stringify(points.map(record).map((p) => [p?.task, p?.attempt, p?.kind, p?.effect ?? ""]));
+  return Array.isArray(a) && key(a) === key(b);
+}
+
+/** Whether a verdict is one there is something to investigate behind. */
+export const broke = (verdict: Verdict) =>
+  verdict === "fail" || verdict === "unstable" || verdict === "hazard";
+
+/** The address of an opened cell. It outlives the recording: it names no run. */
+export function caseHref(id: string): string {
+  return `/?cell=${id.split("/").map(encodeURIComponent).join("/")}#failure`;
 }
 
 /** The matrix in words, one sentence for each thing that is not a pass. */

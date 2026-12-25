@@ -443,6 +443,10 @@ func TestFailuresDoNotOverwriteEachOther(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	written, err := os.ReadFile(one.Scenario)
+	if err != nil || one.ScenarioYAML != string(written) {
+		t.Errorf("the report has %q for a file that holds %q (%v)", one.ScenarioYAML, written, err)
+	}
 	if one.Scenario == other.Scenario {
 		t.Errorf("two failures were written to %s", one.Scenario)
 	}

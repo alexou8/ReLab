@@ -5,7 +5,7 @@
 [![ci](https://github.com/alexou8/relab/actions/workflows/ci.yml/badge.svg)](https://github.com/alexou8/relab/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![go](https://img.shields.io/badge/go-1.26-blue)](go.mod)
-**[Live demo](https://relabca.vercel.app)** (a recording of real runs, no sign-up)
+**[Live demo](https://relabca.vercel.app)** (a recording of real runs, no sign-up): [open one of the failures below](https://relabca.vercel.app/?cell=effectful-unprotected/charge/1/before-ack#failure), with its journal, its scenario and the version that survives it
 
 ```console
 $ relab explore examples/effectful-unprotected.yaml

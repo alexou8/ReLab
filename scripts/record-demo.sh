@@ -16,7 +16,7 @@
 #
 #   RELAB_ALLOW_LOCAL=1 OUT=/tmp/snapshot.json RELAB_DSN=... ./scripts/record-demo.sh
 #   RELAB_SNAPSHOT_FILE=/tmp/snapshot.json RELAB_EXPLORATIONS_FILE=/tmp/explorations.json \
-#     npm --prefix web run dev
+#     RELAB_EXPLORED_RUNS_FILE=/tmp/explored-runs.json npm --prefix web run dev
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,6 +25,8 @@ COMMITTED=web/src/demo/snapshot.json
 OUT=${OUT:-$COMMITTED}
 # What `relab explore` found, recorded beside the snapshot by the same build.
 EXPLORATIONS=$(dirname "$OUT")/explorations.json
+# The runs behind what it found, in the same shape as the snapshot.
+EXPLORED=$(dirname "$OUT")/explored-runs.json
 
 # A recording names the commit that made it. From a modified checkout that name
 # is wrong, and nobody could reproduce the build from it.
@@ -110,3 +112,13 @@ echo "]" >> "$EXPLORATIONS.tmp"
 rm -f "$EXPLORATIONS.one"
 mv "$EXPLORATIONS.tmp" "$EXPLORATIONS"
 echo "wrote $EXPLORATIONS"
+
+# Word splitting is wanted: one argument for each id.
+ids=$(node scripts/explored-runs.mjs "$EXPLORATIONS")
+[ -n "$ids" ] || { echo "the explorations name no run to keep" >&2; exit 1; }
+# shellcheck disable=SC2086
+"$relab" export $ids \
+  --note "The runs behind the crash-point matrix: each one that broke, and the other workflows under the same fault." \
+  > "$EXPLORED.tmp"
+mv "$EXPLORED.tmp" "$EXPLORED"
+echo "wrote $EXPLORED"

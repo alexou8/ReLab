@@ -14,6 +14,8 @@ import type { Snapshot } from "../src/lib/demo";
 
 export const FIXTURE_FILE = path.join(__dirname, "..", "test-results", "fixture-snapshot.json");
 
+export const EXPLORED_RUNS_FILE = path.join(__dirname, "..", "test-results", "fixture-explored-runs.json");
+
 export const EXPLORATIONS_FILE = path.join(__dirname, "..", "test-results", "fixture-explorations.json");
 
 export const GUARDED_ID = "00000000-0000-4000-8000-000000000001";
@@ -145,6 +147,38 @@ export function fixtureSnapshot(): Snapshot {
   };
 }
 
+/** The runs behind the cells at "done, no ack", and one at "effect, no record". */
+export const EXPLORED = {
+  unprotected: "00000000-0000-4000-8000-0000000000e1",
+  guarded: "00000000-0000-4000-8000-0000000000e2",
+  keyed: "00000000-0000-4000-8000-0000000000e3",
+  hazard: "00000000-0000-4000-8000-0000000000e4",
+};
+export const SCENARIO_NAME = "effectful-unprotected-synthetic.yaml";
+export const SCENARIO_YAML = "# SYNTHETIC scenario, for tests only.\nname: synthetic\nfaults: []\n";
+
+export function fixtureExploredRuns() {
+  const as = (id: string, name: string, from: ReturnType<typeof direct>) => ({
+    ...from,
+    run: { ...from.run, ID: id, WorkflowName: name, ScenarioName: `explore-${name}` },
+  });
+  return {
+    runs: [
+      as(EXPLORED.unprotected, "effectful-unprotected", direct()),
+      as(EXPLORED.guarded, "effectful", guarded()),
+      as(EXPLORED.keyed, "effectful-keyed", guarded()),
+      as(EXPLORED.hazard, "effectful", direct()),
+    ],
+  };
+}
+
+/** Names the run behind one cell of a synthetic exploration. */
+function recordedAt(doc: ReturnType<typeof exploration>, kind: string, runId: string, detail?: string) {
+  const finding = doc.points.find((f) => f.points[0]!.task === "charge" && f.points[0]!.kind === kind)!;
+  const violations = detail ? [{ invariant: "no_duplicate_effects", detail }] : [];
+  return Object.assign(finding, { trials: [{ run_id: runId, violations }] });
+}
+
 /** A synthetic `relab explore --json`: one task per row, one verdict per kind. */
 export function exploration(workflow: string, charge: string[]) {
   const kinds = ["after-claim", "after-start", "before-record", "before-ack", "duplicate"];
@@ -170,8 +204,30 @@ export function exploration(workflow: string, charge: string[]) {
   };
 }
 
-export const fixtureExplorations = () => [
-  exploration("effectful-unprotected", ["pass", "pass", "fail", "fail", "fail"]),
-  exploration("effectful", ["pass", "pass", "hazard", "pass", "pass"]),
-  exploration("effectful-keyed", ["pass", "pass", "pass", "pass", "pass"]),
-];
+export function fixtureExplorations() {
+  const unprotected = exploration("effectful-unprotected", ["pass", "pass", "fail", "fail", "fail"]);
+  const ledger = exploration("effectful", ["pass", "pass", "hazard", "pass", "pass"]);
+  const keyed = exploration("effectful-keyed", ["pass", "pass", "pass", "pass", "pass"]);
+  const twice = "external-charge of charge happened 2 times (synthetic)";
+  const failing = recordedAt(unprotected, "before-ack", EXPLORED.unprotected, twice);
+  recordedAt(ledger, "before-ack", EXPLORED.guarded);
+  recordedAt(keyed, "before-ack", EXPLORED.keyed);
+  recordedAt(ledger, "before-record", EXPLORED.hazard, twice);
+  Object.assign(unprotected, {
+    failures: [
+      {
+        found: failing.points,
+        verdict: "fail",
+        violations: failing.trials[0]!.violations,
+        reproduced: 2,
+        repeats: 2,
+        run_id: EXPLORED.unprotected,
+        scenario: `relab-failures/${SCENARIO_NAME}`,
+        scenario_yaml: SCENARIO_YAML,
+        command: `relab test effectful-unprotected.yaml --scenario relab-failures/${SCENARIO_NAME}`,
+        faults: ["worker-crash on charge attempt 1 at before-task-ack"],
+      },
+    ],
+  });
+  return [unprotected, ledger, keyed];
+}

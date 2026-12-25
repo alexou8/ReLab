@@ -14,6 +14,7 @@
 
 import { readFileSync } from "node:fs";
 import explorations from "@/demo/explorations.json";
+import exploredRuns from "@/demo/explored-runs.json";
 import data from "@/demo/snapshot.json";
 import type { Run, RunEffects, RunEvent, Stats, Task, Worker } from "./api";
 
@@ -72,6 +73,25 @@ const explored: unknown = process.env.RELAB_EXPLORATIONS_FILE
 
 export function recordedExplorations(): unknown {
   return explored;
+}
+
+/**
+ * The runs behind the cells of the matrix that can be opened. They are kept out
+ * of the run list, which would otherwise be mostly deliberate failures, and
+ * found by id like any other run. RELAB_EXPLORED_RUNS_FILE is the same override
+ * again.
+ */
+const investigated = (
+  process.env.RELAB_EXPLORED_RUNS_FILE
+    ? JSON.parse(readFileSync(process.env.RELAB_EXPLORED_RUNS_FILE, "utf8"))
+    : process.env.RELAB_SNAPSHOT_FILE || process.env.RELAB_EXPLORATIONS_FILE
+      ? { runs: [] }
+      : exploredRuns
+) as unknown as Pick<Snapshot, "runs">;
+
+/** The recorded run with this id, whichever part of the recording it is in. */
+export function recordedRun(id: string): Snapshot["runs"][number] | null {
+  return [...loaded.runs, ...investigated.runs].find((r) => r.run.ID === id) ?? null;
 }
 
 /**
