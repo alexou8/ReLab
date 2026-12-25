@@ -7,7 +7,7 @@ name: record demo
 on:
   workflow_dispatch:
   push:
-    branches: [portfolio/showcase]
+    branches: [portfolio/showcase, portfolio/core]
     paths:
       - scripts/record-demo.sh
       - .github/workflows/record-demo.yml
@@ -20,7 +20,7 @@ env:
 
 jobs:
   record:
-    name: record the demo snapshot
+    name: record the demo and the explorations
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -59,5 +59,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: demo-snapshot
-          path: web/src/demo/snapshot.json
+          path: |
+            web/src/demo/snapshot.json
+            web/src/demo/explorations.json
           if-no-files-found: error

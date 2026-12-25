@@ -14,6 +14,8 @@ import type { Snapshot } from "../src/lib/demo";
 
 export const FIXTURE_FILE = path.join(__dirname, "..", "test-results", "fixture-snapshot.json");
 
+export const EXPLORATIONS_FILE = path.join(__dirname, "..", "test-results", "fixture-explorations.json");
+
 export const GUARDED_ID = "00000000-0000-4000-8000-000000000001";
 export const DIRECT_ID = "00000000-0000-4000-8000-000000000002";
 /** A run whose journal has lost sequence number 3. */
@@ -134,3 +136,34 @@ export function fixtureSnapshot(): Snapshot {
     },
   };
 }
+
+/** A synthetic `relab explore --json`: one task per row, one verdict per kind. */
+export function exploration(workflow: string, charge: string[]) {
+  const kinds = ["after-claim", "after-start", "before-record", "before-ack", "duplicate"];
+  const row = (task: string, verdicts: string[]) =>
+    verdicts.flatMap((verdict, i) =>
+      verdict ? [{ points: [{ task, attempt: 1, kind: kinds[i] }], verdict }] : [],
+    );
+  return {
+    recorded_at: at(5000),
+    relab_version: "synthetic-test-fixture",
+    kill_method: "nothing (synthetic fixture)",
+    workflow,
+    runs: 20,
+    duration_ms: 1000,
+    points: [
+      ...row("import", ["pass", "pass", "", "pass", "pass"]),
+      ...row("charge", charge),
+      ...row("report", ["pass", "pass", "", "pass", "pass"]),
+    ],
+    pairs: [{ points: [], verdict: "pass" }],
+    pairs_possible: 9,
+    not_covered: ["anything, because this is synthetic"],
+  };
+}
+
+export const fixtureExplorations = () => [
+  exploration("effectful-unprotected", ["pass", "pass", "fail", "fail", "fail"]),
+  exploration("effectful", ["pass", "pass", "hazard", "pass", "pass"]),
+  exploration("effectful-keyed", ["pass", "pass", "pass", "pass", "pass"]),
+];

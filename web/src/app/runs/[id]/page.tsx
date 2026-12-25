@@ -1,13 +1,15 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   ApiError,
   fetchEffects,
   fetchEvents,
   fetchRun,
   fetchTasks,
+  mode,
   type RunEffects,
 } from "@/lib/api";
+import { successorOf } from "@/lib/demo";
 import { evidenceOf, FILTERS, groupsOf, isGroup, storyOf } from "@/lib/events";
 import { duration, preciseTime, short, summarisePayload } from "@/lib/format";
 import { missingSeqs } from "@/lib/journal";
@@ -40,6 +42,11 @@ export default async function RunDetail({
 }) {
   const { id } = await params;
   const { events: filterParam } = await searchParams;
+
+  const successor = mode() === "demo" ? successorOf(id) : null;
+  if (successor) {
+    redirect(`/runs/${successor}${isGroup(filterParam) ? `?events=${filterParam}` : ""}`);
+  }
 
   let data;
   try {

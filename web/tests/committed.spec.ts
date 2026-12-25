@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 /**
@@ -48,4 +50,19 @@ test("every section answers, and fits a phone", async ({ page }) => {
     expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(0);
   }
   expect((await page.goto("/runs/00000000-0000-4000-8000-00000000dead"))?.status()).toBe(404);
+});
+
+test("a crash-point matrix appears only if one was recorded", async ({ page }) => {
+  const recorded = JSON.parse(
+    readFileSync(path.join(__dirname, "..", "src", "demo", "explorations.json"), "utf8"),
+  ) as unknown[];
+  await page.goto("/");
+  await expect(page.locator(".cpm tbody")).toHaveCount(recorded.length);
+});
+
+test("the run linked to from the old README still opens on its recovery", async ({ page }) => {
+  const response = await page.goto("/runs/96ea5bfd-1536-42c2-ac1b-72b7101efeb7?events=recovery");
+  expect(response?.status()).toBe(200);
+  await expect(page).toHaveURL(/events=recovery/);
+  await expect(page.getByText("worker-crash-after-effect")).toBeVisible();
 });

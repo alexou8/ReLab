@@ -13,6 +13,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import explorations from "@/demo/explorations.json";
 import data from "@/demo/snapshot.json";
 import type { Run, RunEffects, RunEvent, Stats, Task, Worker } from "./api";
 
@@ -52,4 +53,38 @@ const loaded = (
 
 export function snapshot(): Snapshot {
   return loaded;
+}
+
+/**
+ * What `relab explore --json` printed, once per workflow, recorded by the same
+ * script. The committed file is an empty list until a recording is published,
+ * and the page then says nothing about exploration. lib/exploration.ts checks
+ * the contents.
+ *
+ * RELAB_EXPLORATIONS_FILE is RELAB_SNAPSHOT_FILE for this file. A private
+ * snapshot without one gets no explorations, so two recordings never mix.
+ */
+const explored: unknown = process.env.RELAB_EXPLORATIONS_FILE
+  ? JSON.parse(readFileSync(process.env.RELAB_EXPLORATIONS_FILE, "utf8"))
+  : process.env.RELAB_SNAPSHOT_FILE
+    ? []
+    : explorations;
+
+export function recordedExplorations(): unknown {
+  return explored;
+}
+
+/**
+ * Runs that were linked to publicly from recordings since replaced, and the
+ * scenario each one showed. A new recording has new run ids, so an old link is
+ * sent to the run that shows the same thing now.
+ */
+const RETIRED: Record<string, string> = {
+  "96ea5bfd-1536-42c2-ac1b-72b7101efeb7": "worker-crash-after-effect",
+};
+
+export function successorOf(id: string): string | null {
+  const scenario = RETIRED[id];
+  if (!scenario || loaded.runs.some((r) => r.run.ID === id)) return null;
+  return loaded.runs.find((r) => r.run.ScenarioName === scenario)?.run.ID ?? null;
 }

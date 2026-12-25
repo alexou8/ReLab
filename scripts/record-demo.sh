@@ -15,13 +15,16 @@
 # dashboard with data of your own:
 #
 #   RELAB_ALLOW_LOCAL=1 OUT=/tmp/snapshot.json RELAB_DSN=... ./scripts/record-demo.sh
-#   RELAB_SNAPSHOT_FILE=/tmp/snapshot.json npm --prefix web run dev
+#   RELAB_SNAPSHOT_FILE=/tmp/snapshot.json RELAB_EXPLORATIONS_FILE=/tmp/explorations.json \
+#     npm --prefix web run dev
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 COMMITTED=web/src/demo/snapshot.json
 OUT=${OUT:-$COMMITTED}
+# What `relab explore` found, recorded beside the snapshot by the same build.
+EXPLORATIONS=$(dirname "$OUT")/explorations.json
 
 # A recording names the commit that made it. From a modified checkout that name
 # is wrong, and nobody could reproduce the build from it.
@@ -79,3 +82,31 @@ mkdir -p "$(dirname "$OUT")"
   > "$OUT.tmp"
 mv "$OUT.tmp" "$OUT"
 echo "wrote $OUT"
+
+# After the export, which takes the newest runs and would otherwise take these.
+# Each is held to the result it is there to show: a recording in which the
+# unprotected charge survived, or a protected one did not, is not published.
+explore() { # <expected exit code> <workflow>
+  local code=0
+  "$relab" --json explore "$2" --out "$failures" > "$EXPLORATIONS.one" || code=$?
+  if [ "$code" != "$1" ]; then
+    echo "exploring $2 exited $code, not $1" >&2
+    cat "$EXPLORATIONS.one" >&2
+    exit 1
+  fi
+  cat "$EXPLORATIONS.one" >> "$EXPLORATIONS.tmp"
+}
+failures=relab-failures
+echo "[" > "$EXPLORATIONS.tmp"
+echo "recording: every crash point, charge made directly"
+explore 1 examples/effectful-unprotected.yaml
+echo "," >> "$EXPLORATIONS.tmp"
+echo "recording: every crash point, charge through the ledger"
+explore 0 examples/effectful.yaml
+echo "," >> "$EXPLORATIONS.tmp"
+echo "recording: every crash point, charge the provider recognises"
+explore 0 examples/effectful-keyed.yaml
+echo "]" >> "$EXPLORATIONS.tmp"
+rm -f "$EXPLORATIONS.one"
+mv "$EXPLORATIONS.tmp" "$EXPLORATIONS"
+echo "wrote $EXPLORATIONS"

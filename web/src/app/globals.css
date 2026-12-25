@@ -1772,3 +1772,158 @@ td.wrap {
     margin-left: 0;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   The crash-point matrix. A table that fits a phone as it is, rather than one
+   that scrolls: the point of it is to be seen whole.
+   ------------------------------------------------------------------------- */
+
+#explore {
+  scroll-margin-top: var(--s4);
+}
+
+.cpm {
+  width: 100%;
+  table-layout: fixed;
+  border: 1px solid var(--border);
+  border-collapse: collapse;
+  background: var(--surface);
+}
+
+.cpm th,
+.cpm td {
+  padding: var(--s2) var(--s4);
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.cpm thead th {
+  white-space: normal;
+  background: var(--raised);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: var(--t-md);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.cpm tbody th {
+  font-family: var(--mono);
+  font-size: var(--t-md);
+  font-weight: 400;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.cpm tbody .cpm-group {
+  padding-top: var(--s4);
+  border-bottom-color: var(--border);
+}
+
+.cpm-name {
+  font-weight: 600;
+}
+
+.cpm-how {
+  margin-left: var(--s2);
+  font-family: var(--sans);
+  color: var(--muted);
+}
+
+.cpm-cell {
+  font-family: var(--mono);
+  font-size: var(--t-md);
+  white-space: nowrap;
+}
+
+.cpm-ok {
+  color: var(--ok);
+}
+
+.cpm-warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.cpm-bad {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.cpm-idle,
+.cpm-none {
+  color: var(--muted);
+}
+
+.cpm-words {
+  margin: var(--s4) 0 0;
+}
+
+.cpm-words > div {
+  display: grid;
+  grid-template-columns: minmax(0, 24ch) minmax(0, 1fr);
+  gap: var(--s1) var(--s4);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.cpm-words dt {
+  font-family: var(--mono);
+  font-size: var(--t-md);
+}
+
+.cpm-words dd {
+  margin: 0;
+  max-width: 74ch;
+  font-family: var(--sans);
+  font-size: var(--t-md);
+}
+
+.cpm-cost {
+  color: var(--muted);
+}
+
+.cpm-limits {
+  font-family: var(--sans);
+  font-size: var(--t-md);
+  color: var(--muted);
+}
+
+.cpm-limits summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+@media (max-width: 760px) {
+  .cpm th,
+  .cpm td {
+    padding: var(--s2) 6px;
+  }
+
+  .cpm thead th,
+  .cpm tbody th,
+  .cpm-cell {
+    font-size: var(--t-xs);
+  }
+
+  .cpm thead th {
+    vertical-align: bottom;
+  }
+
+  /* The word stays; the glyph is the part that can be spared. */
+  .cpm-glyph {
+    display: none;
+  }
+
+  .cpm-how {
+    display: block;
+    margin: 0;
+  }
+
+  .cpm-words > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

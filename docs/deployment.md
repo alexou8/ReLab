@@ -154,7 +154,10 @@ browser never learns it.
 ## 4. The recording
 
 `web/src/demo/snapshot.json` is the output of `relab export`, produced by
-`scripts/record-demo.sh`. The script runs scenarios against a real database with
+`scripts/record-demo.sh`. The same script writes `web/src/demo/explorations.json`,
+which holds what `relab explore --json` printed for the three versions of the
+charging workflow and drives the crash-point matrix. It is an empty list until
+one is published, and the page then has no matrix. The script runs scenarios against a real database with
 real worker processes, SIGKILLs some of them, and exports what the database then
 held, in the shapes the read API serves.
 
@@ -166,19 +169,22 @@ commits nothing. To publish a new one:
 
 ```bash
 gh run download <run-id> --name demo-snapshot --dir /tmp/relab-demo
-cp /tmp/relab-demo/snapshot.json web/src/demo/snapshot.json
+cp /tmp/relab-demo/snapshot.json /tmp/relab-demo/explorations.json web/src/demo/
 npm --prefix web run build && npm --prefix web test
 npm --prefix web run capture          # re-records the README's GIF from it
 ```
 
-Then look at it, and commit both. Run ids change with every recording, so link to
-`/#experiment` rather than to a run.
+Then look at it, and commit all of it. Run ids change with every recording, so
+link to `/#experiment` or `/#explore` rather than to a run. An id that has
+already been linked to publicly goes into `RETIRED` in `web/src/lib/demo.ts`,
+which redirects it to the run that shows the same scenario now.
 
 For a private recording to develop against:
 
 ```bash
 RELAB_ALLOW_LOCAL=1 OUT=/tmp/snapshot.json RELAB_DSN=postgres://... ./scripts/record-demo.sh
-cd web && RELAB_SNAPSHOT_FILE=/tmp/snapshot.json npm run dev
+cd web && RELAB_SNAPSHOT_FILE=/tmp/snapshot.json \
+  RELAB_EXPLORATIONS_FILE=/tmp/explorations.json npm run dev
 ```
 
 The runs the script records, in the order the dashboard lists them. A recording

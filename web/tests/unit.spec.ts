@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import type { RunEvent } from "../src/lib/api";
 import { buildExperiment } from "../src/lib/experiment";
 import { type JournalPage, missingSeqs, readJournal } from "../src/lib/journal";
-import { direct, guarded } from "./fixture";
+import { describe as inWords, readExplorations } from "../src/lib/exploration";
+import { direct, exploration, fixtureExplorations, guarded } from "./fixture";
 
 const events = (...seqs: number[]): RunEvent[] =>
   seqs.map((Seq) => ({
@@ -101,5 +102,45 @@ test.describe("the two-outcome experiment", () => {
     uncharged.effects.charges.length = 1;
     expect(buildExperiment(guarded(), uncharged)).toBeNull();
     expect(buildExperiment(guarded(), guarded())).toBeNull();
+  });
+});
+
+test.describe("the crash-point matrix", () => {
+  const PASS = ["pass", "pass", "pass", "pass", "pass"];
+
+  test("nothing recorded is nothing shown", () => {
+    for (const raw of [[], null, undefined, {}, "[]"]) expect(readExplorations(raw)).toEqual([]);
+  });
+
+  test("a file with one unreadable part is refused whole", () => {
+    const damage: [string, (e: ReturnType<typeof exploration>) => void][] = [
+      ["an unknown verdict", (e) => (e.points[0]!.verdict = "probably")],
+      ["an unknown crash point", (e) => (e.points[0]!.points[0]!.kind = "somewhere")],
+      ["no points", (e) => (e.points = [])],
+      ["an unknown pair verdict", (e) => (e.pairs[0]!.verdict = "")],
+      ["no provenance", (e) => delete (e as Partial<typeof e>).kill_method],
+      ["no limits", (e) => delete (e as Partial<typeof e>).not_covered],
+    ];
+    for (const [name, harm] of damage) {
+      const all = fixtureExplorations();
+      harm(all[1]!);
+      expect(readExplorations(all), name).toEqual([]);
+    }
+  });
+
+  test("a cell that covers two effects shows the worse", () => {
+    const doc = exploration("w", PASS);
+    doc.points.push({ points: [{ task: "charge", attempt: 1, kind: "before-record" }], verdict: "hazard" });
+    const charge = readExplorations([doc])[0]!.rows.find((r) => r.task === "charge");
+    expect(charge?.cells).toEqual(["pass", "pass", "hazard", "pass", "pass"]);
+  });
+
+  test("what was not tried is said to be so", () => {
+    const doc = exploration("w", ["pass", "pass", "not-run", "pass", "pass"]);
+    doc.pairs = [];
+    expect(inWords(readExplorations([doc])[0]!)).toEqual([
+      "charge was not tried at “effect, no record”.",
+      "0 of 9 pairs tried, so nothing is known about them.",
+    ]);
   });
 });

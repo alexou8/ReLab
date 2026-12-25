@@ -15,9 +15,12 @@ import {
   UNPROTECTED_SCENARIO,
   type RecordedRun,
 } from "@/lib/experiment";
+import { recordedExplorations } from "@/lib/demo";
+import { readExplorations } from "@/lib/exploration";
 import { duration, short, time } from "@/lib/format";
 import { ErrorState } from "./error-state";
 import { Experiment } from "./experiment";
+import { CrashMatrix } from "./crash-matrix";
 import { Status } from "./status";
 import { RecoveryDiagram } from "./recovery-diagram";
 import { Story } from "./story";
@@ -48,6 +51,9 @@ export default async function Overview() {
   const running = stats.runs_by_status["RUNNING"] ?? 0;
 
   const experiment = await loadExperiment(allRuns);
+  // Only beside the recording it was made with. A live control plane has no
+  // endpoint for explorations, and showing recorded ones there would mix the two.
+  const explorations = mode() === "demo" ? readExplorations(recordedExplorations()) : [];
 
   // The run a first-time visitor should open. A run that was disrupted and
   // finished anyway is the whole argument in one page; without one, the newest
@@ -86,9 +92,10 @@ export default async function Overview() {
         <h2 className="hero-title">Break it. Watch it recover.</h2>
         <p className="hero-copy">
           ReLab is a reliability testing tool for workflows and background jobs.
-          It runs a workflow across real worker processes, breaks it on purpose
-          by killing a worker, delivering a task twice or holding an upstream
-          down, and then records whether the system actually recovered.
+          It runs a workflow across real worker processes, kills a worker at
+          every crash point a clean run passed through, and hands back the
+          smallest case that breaks. It can also deliver a task twice or hold an
+          upstream down, and it records whether the system actually recovered.
         </p>
         <p className="hero-actions">
           {experiment ? (
@@ -133,8 +140,19 @@ export default async function Overview() {
         </section>
       ) : null}
 
-      {/* Slot: the crash-point matrix goes here, directly under the experiment
-          it generalises. */}
+      {explorations.length > 0 ? (
+        <section id="explore">
+          <h2>Every crash point, not only that one</h2>
+          <p className="lead">
+            <code>relab explore</code> reads the crash points from one clean
+            run, then kills a worker at each of them and hands each finished
+            task over a second time, in a new run every time.
+            What survives is tried in pairs. A workflow passes a point if it
+            finishes, loses no task and repeats no effect.
+          </p>
+          <CrashMatrix explorations={explorations} />
+        </section>
+      ) : null}
 
       {example && headline ? (
         <section>

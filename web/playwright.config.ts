@@ -1,6 +1,6 @@
 import path from "node:path";
 import { defineConfig } from "@playwright/test";
-import { FIXTURE_FILE } from "./tests/fixture";
+import { EXPLORATIONS_FILE, FIXTURE_FILE } from "./tests/fixture";
 
 /**
  * One build, served twice: once with the committed recording, which is what the
@@ -28,7 +28,7 @@ export default defineConfig({
     },
     {
       name: "fixture",
-      testMatch: "experiment.spec.ts",
+      testMatch: ["experiment.spec.ts", "matrix.spec.ts"],
       use: { baseURL: `http://127.0.0.1:${FIXTURE}` },
     },
   ],
@@ -36,12 +36,16 @@ export default defineConfig({
     {
       command: `npx next start -p ${COMMITTED}`,
       url: `http://127.0.0.1:${COMMITTED}/glossary`,
-      env: { RELAB_API_URL: "", RELAB_SNAPSHOT_FILE: "" },
+      env: { RELAB_API_URL: "", RELAB_SNAPSHOT_FILE: "", RELAB_EXPLORATIONS_FILE: "" },
     },
     {
       command: `npx next start -p ${FIXTURE}`,
       url: `http://127.0.0.1:${FIXTURE}/glossary`,
-      env: { RELAB_API_URL: "", RELAB_SNAPSHOT_FILE: path.resolve(FIXTURE_FILE) },
+      env: {
+        RELAB_API_URL: "",
+        RELAB_SNAPSHOT_FILE: path.resolve(FIXTURE_FILE),
+        RELAB_EXPLORATIONS_FILE: path.resolve(EXPLORATIONS_FILE),
+      },
     },
   ],
 });
