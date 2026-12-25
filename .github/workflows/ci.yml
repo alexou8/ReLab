@@ -124,8 +124,79 @@ jobs:
       - name: Run the scenario corpus
         run: go test -v -timeout 15m ./test/scenarios/
 
-      # The process-level suite spawns real worker binaries and SIGKILLs them.
-      # It is the suite that distinguishes recovery that works from recovery
-      # that is only claimed, so it runs on every push rather than nightly.
+  # A job of its own, so a scenario that fails or hangs cannot stop it from
+  # running and its result has its own line.
+  process:
+    name: process-level crash suite
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: relab
+          POSTGRES_PASSWORD: relab
+          POSTGRES_DB: relab
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U relab"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      RELAB_TEST_DSN: postgres://relab:relab@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+
+      # Spawns real worker binaries and SIGKILLs them. It is the suite that
+      # distinguishes recovery that works from recovery that is only claimed, so
+      # it runs on every push rather than nightly.
       - name: Run the process-level crash suite
         run: go test -v -timeout 15m ./test/process/
+
+  web:
+    name: dashboard
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+
+      # Against the built dashboard, with the committed recording and with a
+      # synthetic fixture.
+      - name: Browser smoke test
+        run: npm test
+
+  # Compiles and vets; it runs no tests, because the hosted Windows runners have
+  # no PostgreSQL service container. A Unix-only system call broke this build
+  # once without anything noticing.
+  windows:
+    name: windows build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+
+      - run: go build ./...
+      - run: go vet ./...
