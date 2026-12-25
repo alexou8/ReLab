@@ -36,7 +36,8 @@ func newTestCmd(g *global) *cobra.Command {
 			"Assertions are answered from the event journal rather than from counters the\n" +
 			"runtime kept as it went, and duplicate_effects from the row written around each\n" +
 			"effect execution. An effect performed outside TaskContext.Do and DoUnprotected\n" +
-			"is invisible to both.",
+			"is invisible to both.\n\n" +
+			"A scenario with expect_failures still exits non-zero when it fails as declared.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()

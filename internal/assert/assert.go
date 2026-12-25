@@ -12,6 +12,7 @@ package assert
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -40,6 +41,13 @@ type Report struct {
 	RunID    string   `json:"run_id"`
 	Passed   bool     `json:"passed"`
 	Results  []Result `json:"results"`
+
+	// ExpectedFailures is what the scenario declared must fail, and
+	// FailedAsDeclared reports that exactly those assertions did. Neither makes
+	// Passed true: a scenario with an expected failure never passes, so nothing
+	// reading only Passed or the exit code can mistake it for a healthy one.
+	ExpectedFailures []string `json:"expected_failures,omitempty"`
+	FailedAsDeclared bool     `json:"failed_as_declared,omitempty"`
 
 	// Observed values reported whether or not they were asserted on, because a
 	// passing test that shows its numbers is far more useful than one that
@@ -74,6 +82,7 @@ func Evaluate(scenario *fault.Scenario, state *replay.RunState, events []event.E
 		EffectExecutions:  effects.Executions,
 		UnresolvedEffects: effects.Unresolved,
 		DuplicateEffects:  effects.Duplicates,
+		ExpectedFailures:  scenario.ExpectFailures,
 		SkippedEffects:    len(state.SkippedEffects),
 		FaultsInjected:    len(state.Faults),
 		FinalState:        state.Status,
@@ -119,6 +128,19 @@ func Evaluate(scenario *fault.Scenario, state *replay.RunState, events []event.E
 			"a scenario that injects no fault proves nothing, however green it is")
 	}
 
+	if len(scenario.ExpectFailures) > 0 {
+		failed := make([]string, 0, len(report.Results))
+		for _, r := range report.Failures() {
+			failed = append(failed, r.Name)
+		}
+		declared := slices.Sorted(slices.Values(scenario.ExpectFailures))
+		report.FailedAsDeclared = slices.Equal(failed, declared)
+		report.check("expected_failures", report.FailedAsDeclared,
+			strings.Join(declared, ", "), orNone(failed),
+			"the scenario declares which assertions must fail; if they hold, it no longer "+
+				"demonstrates what it exists to demonstrate")
+	}
+
 	report.Passed = true
 	for _, r := range report.Results {
 		if !r.Passed {
@@ -127,6 +149,13 @@ func Evaluate(scenario *fault.Scenario, state *replay.RunState, events []event.E
 		}
 	}
 	return report
+}
+
+func orNone(names []string) string {
+	if len(names) == 0 {
+		return "none"
+	}
+	return strings.Join(names, ", ")
 }
 
 func (r *Report) check(name string, passed bool, expected, actual, detail string) {
@@ -167,6 +196,10 @@ func (r *Report) Human() string {
 		verdict = "PASS"
 	}
 	fmt.Fprintf(&b, "%s %s\n", verdict, r.Scenario)
+	if r.FailedAsDeclared {
+		fmt.Fprintf(&b, "  this scenario declares that %s must fail, and it did\n",
+			strings.Join(r.ExpectedFailures, ", "))
+	}
 	fmt.Fprintf(&b, "  recovery time      %s\n", r.RecoveryTime.Round(10*time.Millisecond))
 	fmt.Fprintf(&b, "  retries            %d\n", r.Retries)
 	fmt.Fprintf(&b, "  lost tasks         %d\n", r.LostTasks)

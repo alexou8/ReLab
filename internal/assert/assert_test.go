@@ -1,6 +1,7 @@
 package assert_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -192,5 +193,49 @@ func TestNoAssertionsMeansNothingToFail(t *testing.T) {
 	report := assert.Evaluate(scenario(fault.Assertions{}), recoveredState(), nil, effect.Summary{})
 	if !report.Passed || len(report.Results) != 0 {
 		t.Fatalf("an empty assert block produced %+v", report.Results)
+	}
+}
+
+// A scenario may declare that an assertion must fail: the control in the
+// two-outcome experiment is only evidence if the duplicate is actually caught.
+// Declaring it never turns a failure into a pass, and an assertion that holds
+// when it was declared to fail is itself a failure.
+func TestEvaluateExpectedFailures(t *testing.T) {
+	for _, c := range []struct {
+		name       string
+		duplicates int
+		lost       bool
+		asDeclared bool
+		failures   []string
+	}{
+		{"the declared assertion fails", 1, false, true, []string{"duplicate_effects"}},
+		{"the declared assertion holds", 0, false, false, []string{"expected_failures"}},
+		{"another assertion fails as well", 1, true, false,
+			[]string{"duplicate_effects", "expected_failures", "lost_tasks"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			state := recoveredState()
+			if c.lost {
+				state.Tasks["analyze"].Status = replay.TaskDead
+			}
+			sc := scenario(fault.Assertions{DuplicateEffects: ptr(0), LostTasks: ptr(0)})
+			sc.ExpectFailures = []string{"duplicate_effects"}
+
+			report := assert.Evaluate(sc, state, nil, effect.Summary{Duplicates: c.duplicates})
+			if report.Passed {
+				t.Fatal("a scenario declaring an expected failure passed: an expected failure " +
+					"must never be reported as success")
+			}
+			if report.FailedAsDeclared != c.asDeclared {
+				t.Errorf("FailedAsDeclared is %v, want %v", report.FailedAsDeclared, c.asDeclared)
+			}
+			var names []string
+			for _, f := range report.Failures() {
+				names = append(names, f.Name)
+			}
+			if !slices.Equal(names, c.failures) {
+				t.Errorf("failed assertions are %v, want %v", names, c.failures)
+			}
+		})
 	}
 }

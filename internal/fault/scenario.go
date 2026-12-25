@@ -29,6 +29,12 @@ type Scenario struct {
 	Workflow string     `yaml:"workflow,omitempty"`
 	Faults   []Fault    `yaml:"faults,omitempty"`
 	Assert   Assertions `yaml:"assert"`
+	// ExpectFailures names the assertions this scenario exists to see fail. It
+	// is for a control: a run with the protection removed, which proves that the
+	// assertion the protected run passes is one that can fail. The scenario is
+	// still reported as failing; what this adds is that failing in any other
+	// way, or not at all, is an error too.
+	ExpectFailures []string `yaml:"expect_failures,omitempty"`
 
 	// Hash is the sha256 of the canonical re-marshalling, so a run records
 	// which scenario it ran under precisely enough to detect an edit.
@@ -142,6 +148,7 @@ func (s *Scenario) validate() error {
 			problems = append(problems, fmt.Sprintf("%s: target attempt must not be negative", where))
 		}
 	}
+	problems = append(problems, s.expectProblems()...)
 	if len(problems) > 0 {
 		return fmt.Errorf("scenario is invalid:\n  - %s", strings.Join(problems, "\n  - "))
 	}

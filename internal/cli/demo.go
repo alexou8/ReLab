@@ -6,21 +6,25 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 
+	"github.com/alexou8/relab/internal/assert"
 	"github.com/alexou8/relab/internal/config"
 	"github.com/alexou8/relab/internal/engine"
 	"github.com/alexou8/relab/internal/event"
 	"github.com/alexou8/relab/internal/fault"
-	"github.com/alexou8/relab/internal/replay"
+	"github.com/alexou8/relab/internal/proc"
+	"github.com/alexou8/relab/internal/sink"
 )
 
-// The demo's workflow and scenario travel inside the binary.
+// The demo's workflows and scenarios travel inside the binary.
 //
 // A first run should need a database and nothing else — no checkout, no
-// examples directory, no remembering which of the eight scenarios tells the
+// examples directory, no remembering which scenario tells the
 // story. They are the same files the corpus runs, copied at build time rather
 // than rewritten, so the demo cannot drift into being a nicer story than the
 // tests actually prove.
@@ -41,6 +45,53 @@ var demoTiming = map[string]string{
 	config.EnvReaperInterval:     "200ms",
 }
 
+// demoCase is one half of the experiment.
+type demoCase struct {
+	name     string
+	workflow string
+	scenario string
+	charges  string
+	// wantCharges is what the payment stand-in must have counted for the demo to
+	// have shown what it claims to show.
+	wantCharges int
+}
+
+// The two halves differ in how `charge` calls the payment stand-in, and in
+// nothing else. TestTheExperimentChangesOneThing holds the files to that.
+var demoCases = []demoCase{
+	{
+		name: "protected", workflow: "effectful.yaml",
+		scenario: "worker-crash-effectful.yaml", charges: "TaskContext.Do", wantCharges: 1,
+	},
+	{
+		name: "unprotected", workflow: "effectful-unprotected.yaml",
+		scenario: "worker-crash-unprotected.yaml", charges: "a direct call", wantCharges: 2,
+	},
+}
+
+// demoOutcome is what one half produced.
+type demoOutcome struct {
+	RunID   uuid.UUID      `json:"run_id"`
+	Events  int            `json:"events"`
+	Charges int            `json:"charges"`
+	Report  *assert.Report `json:"report"`
+}
+
+// check reports an outcome that does not support the story being told. The demo
+// is the project's argument, so it is not allowed to print one the run did not
+// make.
+func (o demoOutcome) check(c demoCase) error {
+	if o.Charges != c.wantCharges {
+		return fmt.Errorf("the %s run was charged %d times, expected %d (run %s)",
+			c.name, o.Charges, c.wantCharges, o.RunID)
+	}
+	if !o.Report.Passed && !o.Report.FailedAsDeclared {
+		return fmt.Errorf("the %s run did not end the way its scenario declares:\n%s",
+			c.name, o.Report.Human())
+	}
+	return nil
+}
+
 func newDemoCmd(g *global) *cobra.Command {
 	var (
 		keep    bool
@@ -48,13 +99,17 @@ func newDemoCmd(g *global) *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "demo",
-		Short: "Run the whole argument once: charge a customer, kill the worker, recover",
-		Long: "Registers a three-step workflow, starts two worker processes, and kills the one\n" +
-			"holding the charge step after it has performed the charge but before it could\n" +
-			"acknowledge it. The task comes back, the charge is not repeated, and the run\n" +
-			"finishes.\n\n" +
+		Short: "Same crash, two outcomes: kill a worker after it charges, with and without protection",
+		Long: "Runs one three-step workflow twice against two real worker processes, and both\n" +
+			"times kills the worker holding the charge step after the charge has been made and\n" +
+			"before it could acknowledge it. The first run charges through TaskContext.Do and\n" +
+			"ends with one charge. The second calls the provider directly and ends with two,\n" +
+			"which ReLab's duplicate_effects assertion catches.\n\n" +
+			"The payment provider is a stand-in: a table that counts every charge it is sent,\n" +
+			"independently of the ledger. No money is involved.\n\n" +
 			"Everything it needs is inside the binary; it needs a PostgreSQL and nothing else.\n" +
-			"The workflow and the scenario are the same files the test corpus runs.",
+			"The workflows and scenarios are the same files the test corpus runs. It exits\n" +
+			"non-zero if either run does not end as described.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
@@ -64,16 +119,6 @@ func newDemoCmd(g *global) *cobra.Command {
 				return err
 			}
 			defer cleanup()
-
-			scenarioPath := filepath.Join(dir, "worker-crash-effectful.yaml")
-			scenario, err := fault.LoadScenario(scenarioPath)
-			if err != nil {
-				return err
-			}
-			def, err := parseFile(filepath.Join(dir, "effectful.yaml"), true)
-			if err != nil {
-				return err
-			}
 
 			// The compressed timings are set for this process and inherited by
 			// the workers it spawns, so the demo does not depend on what the
@@ -87,7 +132,6 @@ func newDemoCmd(g *global) *cobra.Command {
 				}
 			}
 
-			step(cmd, 1, "Connecting to PostgreSQL and applying migrations")
 			db, err := g.openDB(ctx)
 			if err != nil {
 				return err
@@ -96,7 +140,6 @@ func newDemoCmd(g *global) *cobra.Command {
 			if _, err := db.Migrate(ctx); err != nil {
 				return err
 			}
-
 			timing, err := config.TimingFromEnv()
 			if err != nil {
 				return err
@@ -106,87 +149,161 @@ func newDemoCmd(g *global) *cobra.Command {
 				return err
 			}
 
-			step(cmd, 2, "Registering the workflow: import, charge, report")
-			wf, err := eng.RegisterWorkflow(ctx, def)
-			if err != nil {
-				return err
+			if !g.json {
+				cmd.Printf("One workflow (import, charge, report), run twice on two worker processes.\n"+
+					"Each time, the worker holding `charge` is ended with %s after the charge\n"+
+					"and before the acknowledgement.\n", proc.KillMethod)
 			}
-
-			step(cmd, 3, "Starting two worker processes and running the workflow")
-			step(cmd, 4, "Killing the worker holding `charge`, after the charge and before the acknowledgement")
-			runID, err := runScenarioWithPool(ctx, eng, wf, def, scenario, scenarioPath, 0, 2, timeout)
-			if err != nil {
-				return err
-			}
-
-			step(cmd, 5, "Reading back what the journal recorded")
-			events, err := eng.Events(ctx, runID)
-			if err != nil {
-				return err
-			}
-			state, err := replay.Reduce(runID, events)
-			if err != nil {
-				return err
+			outcomes := make(map[string]demoOutcome, len(demoCases))
+			for i, c := range demoCases {
+				if !g.json {
+					cmd.Printf("\n[%d/%d] %s: charging through %s\n\n", i+1, len(demoCases), c.name, c.charges)
+				}
+				outcome, err := runDemoCase(cmd, g, eng, dir, c, timeout)
+				if err != nil {
+					return err
+				}
+				if err := outcome.check(c); err != nil {
+					return err
+				}
+				outcomes[c.name] = outcome
 			}
 
 			if g.json {
-				return writeJSON(cmd, map[string]any{
-					"run_id": runID, "status": state.Status, "events": len(events),
-				})
+				return writeJSON(cmd, outcomes)
 			}
-			narrate(cmd, events)
-			cmd.Printf("\nRun %s finished %s, from %d recorded events.\n",
-				runID, state.Status, len(events))
-			cmd.Printf("\nWhat happened, in full:  relab run inspect %s\n", runID)
-			cmd.Printf("The same thing as a test: relab test %s --scenario %s\n",
-				"examples/effectful.yaml", "examples/scenarios/worker-crash-effectful.yaml")
-			cmd.Printf("What is guaranteed here:  docs/reliability.md\n")
+			compare(cmd, outcomes)
 			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&keep, "keep-files", false,
-		"leave the unpacked workflow and scenario on disk, and print where")
-	cmd.Flags().DurationVar(&timeout, "timeout", 2*time.Minute, "give up on the run after this long")
+		"leave the unpacked workflows and scenarios on disk, and print where")
+	cmd.Flags().DurationVar(&timeout, "timeout", 2*time.Minute, "give up on each run after this long")
 	return cmd
 }
 
+// runDemoCase runs one half of the experiment and reads back what happened. The
+// halves run one after the other because they share a database, and a worker
+// from one would claim the other's tasks.
+func runDemoCase(cmd *cobra.Command, g *global, eng *engine.Engine, dir string,
+	c demoCase, timeout time.Duration) (demoOutcome, error) {
+	ctx := cmd.Context()
+	scenarioPath := filepath.Join(dir, c.scenario)
+	scenario, err := fault.LoadScenario(scenarioPath)
+	if err != nil {
+		return demoOutcome{}, err
+	}
+	def, err := parseFile(filepath.Join(dir, c.workflow), true)
+	if err != nil {
+		return demoOutcome{}, err
+	}
+	wf, err := eng.RegisterWorkflow(ctx, def)
+	if err != nil {
+		return demoOutcome{}, err
+	}
+	runID, err := runScenarioWithPool(ctx, eng, wf, def, scenario, scenarioPath, 0, 2, timeout)
+	if err != nil {
+		return demoOutcome{}, err
+	}
+	report, err := evaluateRun(ctx, eng, scenario, runID)
+	if err != nil {
+		return demoOutcome{}, err
+	}
+	events, err := eng.Events(ctx, runID)
+	if err != nil {
+		return demoOutcome{}, err
+	}
+	charges, err := sink.New(eng.DB()).ForRun(ctx, runID, maxDemoCharges)
+	if err != nil {
+		return demoOutcome{}, err
+	}
+	if !g.json {
+		narrate(cmd, events, charges)
+	}
+	return demoOutcome{RunID: runID, Events: len(events), Charges: len(charges), Report: report}, nil
+}
+
+// maxDemoCharges bounds the read of the stand-in's records. The charge step has
+// three attempts, so anything near this is already a failure.
+const maxDemoCharges = 100
+
 // narrate prints the milestones of the run in plain language beside the event
-// type that records each one. The type is never dropped: it is what someone
-// checks the sentence against.
-func narrate(cmd *cobra.Command, events []event.Event) {
+// type that records each one, with the provider's own record of each charge in
+// its place between them. The type is never dropped: it is what someone checks
+// the sentence against.
+func narrate(cmd *cobra.Command, events []event.Event, charges []sink.Charge) {
 	meaning := map[event.Type]string{
-		event.FaultInjected:     "the worker holding `charge` was killed, after charging and before acknowledging",
-		event.WorkerLost:        "its heartbeats stopped, so it was declared gone and its leases released",
-		event.TaskLeaseExpired:  "nobody renewed the hold on the task",
+		event.FaultInjected:     "the worker holding `charge` was killed before it could acknowledge",
+		event.WorkerLost:        "its heartbeats stopped, so it was declared gone",
+		event.TaskLeaseExpired:  "nobody renewed its hold on the task",
 		event.TaskRequeued:      "the task became claimable again",
-		event.SideEffectSkipped: "the retry asked to charge again; the ledger already had that key, so it did not",
+		event.SideEffectSkipped: "the retry asked to charge; the ledger had that key, so it did not",
 		event.RunSucceeded:      "every task finished",
 	}
-	cmd.Println()
-	// A claim before the kill and a claim after it are the same event type and
-	// a different sentence, and calling the first one "another worker" would be
-	// the kind of small untruth this project spends its time removing.
-	broken := false
-	for _, e := range events {
-		text, ok := meaning[e.Type]
-		if e.Type == event.FaultInjected {
-			broken = true
+	if len(events) == 0 {
+		return
+	}
+	start := events[0].OccurredAt
+	line := func(ref, what, text string, at time.Time) {
+		cmd.Printf("  %-5s %6.2fs  %-20s %s\n", ref, at.Sub(start).Seconds(), what, text)
+	}
+	charged := 0
+	chargesUntil := func(at time.Time) {
+		for charged < len(charges) && !charges[charged].ChargedAt.After(at) {
+			c := charges[charged]
+			charged++
+			line("sink", "charge "+strconv.Itoa(charged),
+				fmt.Sprintf("the payment stand-in accepted a charge from attempt %d", c.Attempt), c.ChargedAt)
 		}
-		if e.Type == event.TaskLeased {
-			text, ok = "a worker claimed it", true
-			if broken {
-				text = "another worker claimed it"
+	}
+	for _, e := range events {
+		chargesUntil(e.OccurredAt)
+		text, ok := meaning[e.Type]
+		if e.Type == event.TaskLeased && e.TaskName == "charge" {
+			// A claim before the kill and one after it are the same event type
+			// and a different sentence.
+			text, ok = "a worker claimed `charge`", true
+			var p event.TaskLeasedPayload
+			if err := event.Decode(e.Payload, &p); err == nil && p.Attempt > 1 {
+				text = fmt.Sprintf("a worker claimed `charge` again, as attempt %d", p.Attempt)
 			}
 		}
-		if !ok {
-			continue
+		if ok {
+			line(fmt.Sprintf("#%d", e.Seq), string(e.Type), text, e.OccurredAt)
 		}
-		cmd.Printf("  #%-3d %-22s %-9s %s\n", e.Seq, e.Type, e.TaskName, text)
 	}
 }
 
-func step(cmd *cobra.Command, n int, text string) {
-	cmd.Printf("[%d/5] %s\n", n, text)
+// compare prints the two outcomes side by side.
+func compare(cmd *cobra.Command, outcomes map[string]demoOutcome) {
+	row := func(label string, value func(demoOutcome) string) {
+		cmd.Printf("  %-34s", label)
+		for _, c := range demoCases {
+			cmd.Printf(" %-16s", value(outcomes[c.name]))
+		}
+		cmd.Println()
+	}
+	cmd.Printf("\n  %-34s %-16s %-16s\n", "Same crash, two outcomes", "protected", "unprotected")
+	row("workflow finished", func(o demoOutcome) string { return o.Report.FinalState })
+	row("tasks lost", func(o demoOutcome) string { return strconv.Itoa(o.Report.LostTasks) })
+	row("charges the payment stand-in saw", func(o demoOutcome) string { return strconv.Itoa(o.Charges) })
+	row("ReLab: duplicate_effects = 0", func(o demoOutcome) string {
+		for _, r := range o.Report.Results {
+			if r.Name != "duplicate_effects" {
+				continue
+			}
+			if r.Passed {
+				return fmt.Sprintf("PASS (found %s)", r.Actual)
+			}
+			return fmt.Sprintf("FAIL (found %s)", r.Actual)
+		}
+		return "not asserted"
+	})
+	cmd.Printf("\nBoth workflows report success. Only counting the charges tells them apart.\n")
+	for _, c := range demoCases {
+		cmd.Printf("  relab run inspect %s   # %s\n", outcomes[c.name].RunID, c.name)
+	}
+	cmd.Printf("What is and is not guaranteed: docs/reliability.md\n")
 }
 
 // unpackDemo writes the embedded files somewhere the spawned workers can read

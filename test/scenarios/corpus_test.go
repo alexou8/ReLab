@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -79,7 +80,12 @@ func TestScenarioCorpus(t *testing.T) {
 			}
 
 			report := runScenario(t, binary, dsn, file, workflowFile)
-			if !report.Passed {
+			if len(scenario.ExpectFailures) > 0 {
+				// A control. It has to fail, in exactly the way it declares:
+				// accepting "it failed somehow", or noticing nothing when it
+				// passes, would let the assertion it guards rot.
+				assertFailedAsDeclared(t, scenario, report)
+			} else if !report.Passed {
 				t.Fatalf("scenario %s failed its assertions: %+v", report.Scenario, report.Results)
 			}
 			t.Logf("%s: recovery %dms, retries %d, lost %d, duplicates %d, faults %d, final %s",
@@ -95,6 +101,7 @@ func TestScenarioCorpus(t *testing.T) {
 type report struct {
 	Scenario         string `json:"scenario"`
 	Passed           bool   `json:"passed"`
+	FailedAsDeclared bool   `json:"failed_as_declared"`
 	RecoveryTimeMS   int64  `json:"recovery_time_ms"`
 	Retries          int    `json:"retries"`
 	LostTasks        int    `json:"lost_tasks"`
@@ -140,6 +147,33 @@ func runScenario(t *testing.T, binary, dsn, scenarioFile, workflowFile string) r
 			"would not notice")
 	}
 	return r
+}
+
+// assertFailedAsDeclared checks a control scenario's report assertion by
+// assertion. It works from the individual results rather than from the report's
+// own failed_as_declared, so the command cannot vouch for itself.
+func assertFailedAsDeclared(t *testing.T, scenario *fault.Scenario, r report) {
+	t.Helper()
+	if r.Passed {
+		t.Errorf("scenario %s exists to fail %v and was reported as passing",
+			scenario.Name, scenario.ExpectFailures)
+	}
+	if !r.FailedAsDeclared {
+		t.Errorf("scenario %s was not reported as failing the way it declares", scenario.Name)
+	}
+	seen := map[string]bool{}
+	for _, res := range r.Results {
+		seen[res.Name] = true
+		if mustFail := slices.Contains(scenario.ExpectFailures, res.Name); mustFail == res.Passed {
+			t.Errorf("%s: passed=%v (expected %s, got %s), but the scenario declares that only %v must fail",
+				res.Name, res.Passed, res.Expected, res.Actual, scenario.ExpectFailures)
+		}
+	}
+	for _, name := range scenario.ExpectFailures {
+		if !seen[name] {
+			t.Errorf("%s was declared to fail and was never evaluated", name)
+		}
+	}
 }
 
 type testWriter struct{ t *testing.T }
