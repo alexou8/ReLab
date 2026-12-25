@@ -3,6 +3,7 @@ package replay
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -30,12 +31,20 @@ const (
 	// CategoryAttemptCount: a task took a different number of attempts, meaning
 	// the two runs met different failures.
 	CategoryAttemptCount Category = "attempt-count"
+	// CategoryIllegalTransition: an event the state machine does not allow at
+	// that point in the history.
+	CategoryIllegalTransition Category = "illegal-transition"
+	// CategoryMissingTerminal: the run finished and its last event is not there.
+	CategoryMissingTerminal Category = "missing-terminal"
 	// CategoryState: any other reconstructed difference.
 	CategoryState Category = "state"
 )
 
 // Divergence is one difference between two run states.
 type Divergence struct {
+	// Seq is the sequence number of the event at fault, or of the one that
+	// should have been there. Zero when the difference has no single event.
+	Seq      int64    `json:"seq,omitempty"`
 	Category Category `json:"category"`
 	// Subject is what differed: a task name, an artifact, or "run".
 	Subject  string `json:"subject"`
@@ -47,6 +56,9 @@ type Divergence struct {
 
 func (d Divergence) String() string {
 	line := fmt.Sprintf("%-15s %-20s expected %s, got %s", d.Category, d.Subject, d.Expected, d.Actual)
+	if d.Seq > 0 {
+		line = fmt.Sprintf("seq %-5d ", d.Seq) + line
+	}
 	if d.Detail != "" {
 		line += "\n" + strings.Repeat(" ", 16) + d.Detail
 	}
@@ -60,6 +72,10 @@ type Report struct {
 
 // Match reports whether the two states agree.
 func (r *Report) Match() bool { return len(r.Divergences) == 0 }
+
+func (r *Report) has(c Category) bool {
+	return slices.ContainsFunc(r.Divergences, func(d Divergence) bool { return d.Category == c })
+}
 
 func (r *Report) add(d Divergence) { r.Divergences = append(r.Divergences, d) }
 

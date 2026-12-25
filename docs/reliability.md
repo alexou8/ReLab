@@ -134,6 +134,16 @@ run), `TestAppendRollbackReleasesSeq`, `TestAppendRefusesAClosedRun`,
 
 **Replay reconstructs logical state. It does not re-execute handlers.**
 
+Every `relab replay` audits what it read, because a journal can add up to a
+state and still describe a history that could not have happened. The audit
+reports an event the state machine does not allow at that point, an attempt that
+was skipped, a finished run whose terminal event is missing, and any
+disagreement with the `runs`, `tasks`, `task_attempts` and `artifacts` rows
+written in the same transactions. Findings are in sequence order, the first
+names the earliest event at fault, and the command exits non-zero. It is a check
+for damage and for engine bugs: someone able to rewrite the journal and every
+state table consistently can still produce a history it accepts.
+
 What it reconstructs: which tasks ran, how many attempts each took, what they
 produced, which artifacts they emitted (by content hash), which faults fired,
 which effects were suppressed, and how the run ended.
@@ -147,7 +157,8 @@ What it does not reconstruct:
 - Wall-clock timings. Two runs of the same workflow take different amounts of
   time, and `relab replay --diff` deliberately does not compare durations.
 
-*Tested by:* `TestReplayOfRecordedRunsMatches` (ten runs, three with recovery),
+*Tested by:* `TestAuditNamesTheFirstOffendingEvent`,
+`TestAuditRunFindsDamageInTheDatabase`, `TestReplayOfRecordedRunsMatches` (ten runs, three with recovery),
 `TestReduceIsDeterministic`.
 
 ---

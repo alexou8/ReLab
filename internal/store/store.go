@@ -113,6 +113,19 @@ func (db *DB) Ping(ctx context.Context) error {
 	return classify(db.pool.Ping(ctx))
 }
 
+// Snapshot runs fn in a read-only transaction that sees one moment of the
+// database throughout.
+//
+// Comparing two tables that are written together needs it: under the default
+// isolation each statement sees its own moment, and a commit between two reads
+// looks exactly like the corruption the comparison is there to find.
+func (db *DB) Snapshot(ctx context.Context, fn func(ctx context.Context, tx Conn) error) error {
+	err := pgx.BeginTxFunc(ctx, db.pool,
+		pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly},
+		func(tx pgx.Tx) error { return fn(ctx, tx) })
+	return classify(err)
+}
+
 // InTx runs fn inside a transaction, committing when it returns nil and rolling
 // back on error or panic. fn must not retain the Conn past its return.
 //

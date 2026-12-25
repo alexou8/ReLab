@@ -68,7 +68,7 @@ internal/
   fault/               scenarios, injectors, trigger points
   faultengine/         wires fault to engine without a cycle
   idem/                the side-effect ledger
-  replay/              the pure reducer and divergence reporting
+  replay/              the pure reducer, the journal audit and divergence reporting
   retry/               backoff arithmetic
   store/               the pool, transactions, typed errors, migrations
   telemetry/           traces, metrics, trace-correlated logging
@@ -85,8 +85,8 @@ test/scenarios/        the fault scenario corpus as a regression suite
 
 - `internal/engine` is the **single writer** for run and task state. Nothing
   else writes to `runs`, `tasks`, `task_attempts` or `dead_letters`.
-- `internal/replay` imports nothing that can do I/O. The reducer is pure, and
-  the compiler enforces it by the package having no database dependency.
+- In `internal/replay`, `Reduce` and `Audit` are pure: they take events and no
+  connection. Only `load.go` reads the database, before either runs.
 - `internal/fault` does not import `internal/engine`, and `internal/engine`
   does not import `internal/fault`. The engine declares the small interfaces it
   needs (`FaultSource`, `TriggerPoints`) and `internal/faultengine` satisfies

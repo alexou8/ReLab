@@ -19,8 +19,11 @@ func newReplayCmd(g *global) *cobra.Command {
 			"attempts each took, what they produced, which faults fired and how the run ended.\n" +
 			"Anything a handler did that was not recorded is not reconstructed, and wall-clock\n" +
 			"timings are not reproduced.\n\n" +
-			"With --diff it re-reduces the journal and compares the result against the stored\n" +
-			"artifacts, reporting any divergence by category.",
+			"Every replay is audited: an event the state machine does not allow, a skipped\n" +
+			"attempt, a finished run with no terminal event, or a state table that disagrees\n" +
+			"with the journal is reported with its sequence number, and the command exits\n" +
+			"non-zero.\n\n" +
+			"With --diff only the comparison is printed, by category.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
@@ -34,34 +37,40 @@ func newReplayCmd(g *global) *cobra.Command {
 			}
 			defer db.Close()
 
-			state, err := replay.Load(ctx, db.Conn(), runID)
+			state, report, err := replay.AuditRun(ctx, db, runID)
 			if err != nil {
 				return err
 			}
 			if !diff {
-				return renderState(cmd, g, state)
+				if err := renderState(cmd, g, state); err != nil || report.Match() {
+					return err
+				}
+				// On stderr so that --json still prints one document.
+				cmd.PrintErrf("\nAUDIT FAILED: the state above is what the journal says, and the "+
+					"journal is not sound (%d findings)\n", len(report.Divergences))
+				for _, d := range report.Divergences {
+					cmd.PrintErrln("  " + d.String())
+				}
+				return ErrAlreadyReported
 			}
-
-			stored, err := replay.StoredArtifacts(ctx, db.Conn(), runID)
-			if err != nil {
-				return err
-			}
-			report := &replay.Report{Divergences: replay.VerifyArtifacts(state, stored)}
 
 			// Re-reducing the same journal must produce the same state. A
 			// difference here would mean the reducer is not a pure function,
-			// which is the one property everything else rests on.
-			again, err := replay.Load(ctx, db.Conn(), runID)
-			if err != nil {
-				return err
+			// which is the one property everything else rests on. It is only
+			// meaningful once the run is closed: a live one has moved on.
+			if state.Terminal() {
+				again, err := replay.Load(ctx, db.Conn(), runID)
+				if err != nil {
+					return err
+				}
+				report.Divergences = append(report.Divergences, replay.Compare(state, again).Divergences...)
 			}
-			report.Divergences = append(report.Divergences, replay.Compare(state, again).Divergences...)
 
 			return renderReport(cmd, g, state, report)
 		},
 	}
 	cmd.Flags().BoolVar(&diff, "diff", false,
-		"compare the reconstruction against the stored artifacts and report divergences")
+		"print the audit instead of the state: the journal against itself, the state tables and the artifacts")
 	return cmd
 }
 
@@ -127,8 +136,8 @@ func renderReport(cmd *cobra.Command, g *global, state *replay.RunState, report 
 
 	if report.Match() {
 		cmd.Printf("MATCH  run %s\n", state.RunID)
-		cmd.Printf("  %d events reduce to the same state, and every artifact hash agrees with the "+
-			"artifacts table\n", state.EventCount)
+		cmd.Printf("  %d events describe a possible history, and the state tables and artifact "+
+			"hashes agree with it\n", state.EventCount)
 		return nil
 	}
 

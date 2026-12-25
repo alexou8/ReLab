@@ -62,10 +62,13 @@ duplicate the idempotency ledger exists for.
 | Claim | Proved by | Where | Run with |
 |---|---|---|---|
 | Replaying a real run's journal reconstructs its state | `TestReplayOfRecordedRunsMatches` (ten runs, three with recovery) **[pg]** | `internal/replay/integration_test.go` | `make check` |
+| An impossible history is reported at its first offending event | `TestAuditNamesTheFirstOffendingEvent` | `internal/replay/audit_test.go` | `make test-unit` |
+| A completed run missing its terminal event, or disagreeing with its state tables, fails replay | `TestAuditRunFindsDamageInTheDatabase` **[pg]** | `internal/replay/audit_test.go` | `make check` |
 | The reducer is deterministic | `TestReduceIsDeterministic` | `internal/replay/reduce_test.go` | `make test-unit` |
 
-The reducer has no I/O dependency, which the compiler enforces: `internal/replay`
-imports nothing that could reach the database.
+`Reduce` and `Audit` take events and return values: neither is given a
+connection, so neither can consult the database. Only `internal/replay/load.go`
+reads it, and it does so before they run.
 
 ## Recovery timing
 

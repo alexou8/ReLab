@@ -18,6 +18,11 @@ each such change is listed here:
 
 ### Added
 
+- **Replay audit.** `relab replay` now checks that the journal describes a
+  possible history and agrees with the state tables, names the first offending
+  sequence number, and exits non-zero when it does not. It used to compare the
+  journal with itself, so a finished run missing its terminal event passed.
+
 - **API authentication.** `RELAB_API_TOKENS` configures shared bearer tokens in
   two roles (`viewer`, `operator`); every `/api/v1` endpoint then requires one,
   while `/healthz` and `/readyz` stay open for probes. Tokens are compared as

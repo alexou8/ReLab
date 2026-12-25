@@ -80,7 +80,12 @@ type FaultState struct {
 	Type  string `json:"type"`
 	Point string `json:"point"`
 	Task  string `json:"task,omitempty"`
-	Draw  int64  `json:"draw"`
+	// Rule and Attempt identify which of a scenario's faults this was and which
+	// attempt it hit. Zero in journals that predate them.
+	Rule    int    `json:"rule,omitempty"`
+	Attempt int    `json:"attempt,omitempty"`
+	Effect  string `json:"effect,omitempty"`
+	Draw    int64  `json:"draw"`
 }
 
 // SkippedEffect is one suppressed repeat.

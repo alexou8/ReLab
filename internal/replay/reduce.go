@@ -222,7 +222,8 @@ func apply(s *RunState, evt event.Event) error {
 			return err
 		}
 		s.Faults = append(s.Faults, FaultState{
-			Type: p.FaultType, Point: p.FaultPoint, Task: evt.TaskName, Draw: p.Draw,
+			Type: p.FaultType, Point: p.FaultPoint, Task: evt.TaskName,
+			Rule: p.Rule, Attempt: p.Attempt, Effect: p.Effect, Draw: p.Draw,
 		})
 
 	case event.SideEffectSkipped:
