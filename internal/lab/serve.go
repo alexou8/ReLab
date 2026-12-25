@@ -2,10 +2,13 @@ package lab
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/google/uuid"
@@ -36,6 +39,9 @@ const boundPollInterval = 50 * time.Millisecond
 // would leave workers polling for a run nobody will ever finish.
 const envLeash = "RELAB_LAB_LEASH"
 
+// errAbandoned is why a worker leaves when its leash is let go of.
+var errAbandoned = errors.New("the process driving the experiment ended before the run did")
+
 // ServeWorker executes one run's tasks until that run ends. It is what a
 // worker process started by a lab does.
 //
@@ -45,12 +51,17 @@ const envLeash = "RELAB_LAB_LEASH"
 func ServeWorker(ctx context.Context, eng *engine.Engine, reg *sdk.Registry,
 	spec WorkerSpec, log *slog.Logger) error {
 	if os.Getenv(envLeash) != "" {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithCancel(ctx)
-		defer cancel()
+		var cancel context.CancelCauseFunc
+		ctx, cancel = context.WithCancelCause(ctx)
+		defer cancel(nil)
+		// Whoever held the leash was also reading this process's output, and on
+		// Unix writing to a pipe nobody reads is fatal. A log line must not end
+		// the worker before it has said it is leaving. Notified rather than
+		// ignored, because a handler's child processes would inherit the latter.
+		signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 		go func() {
 			_, _ = io.Copy(io.Discard, os.Stdin)
-			cancel()
+			cancel(errAbandoned)
 		}()
 	}
 	run, err := eng.RunByID(ctx, spec.RunID)
@@ -74,5 +85,16 @@ func ServeWorker(ctx context.Context, eng *engine.Engine, reg *sdk.Registry,
 		return fmt.Errorf("lab: run %s was created under scenario %q with hash %q, and this worker "+
 			"was given one with hash %q", run.ID, run.ScenarioName, run.ScenarioHash, hash)
 	}
-	return worker.Serve(ctx, eng, reg, opts)
+	err = worker.Serve(ctx, eng, reg, opts)
+	if errors.Is(context.Cause(ctx), errAbandoned) {
+		// Only workers bound to the run can execute it, and nobody is left to
+		// start one or to cancel it.
+		closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
+		defer cancel()
+		if err := eng.CancelRun(closing, spec.RunID, errAbandoned.Error()); err != nil &&
+			!errors.Is(err, engine.ErrRunFinished) {
+			return err
+		}
+	}
+	return err
 }

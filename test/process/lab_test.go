@@ -220,50 +220,76 @@ func TestAnExperimentThatRunsOutOfTimeIsClosed(t *testing.T) {
 // TestWorkersDoNotOutliveWhoeverStartedThem kills the process driving an
 // experiment, which is what `go test -timeout` amounts to. Its workers are in
 // process groups of their own and would otherwise poll for ever.
+//
+// The scenario must not kill a worker itself. Nobody is left to notice that one
+// did not say goodbye, so its row would stay HEALTHY and look like a survivor.
 func TestWorkersDoNotOutliveWhoeverStartedThem(t *testing.T) {
 	b := newBench(t, slowPipeline)
+	ctx := context.Background()
 	dir := t.TempDir()
 	workflowFile, scenarioFile := filepath.Join(dir, "w.yaml"), filepath.Join(dir, "s.yaml")
 	if err := os.WriteFile(workflowFile, []byte(slowPipeline), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := crash(t, "crunch").YAML()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(scenarioFile, raw, 0o600); err != nil {
+	scenario := `
+name: slow-start
+seed: 1
+faults:
+  - {type: latency, at: after-task-start, target: {task: crunch}, params: {duration: 3s}}
+assert: {run_status: SUCCEEDED}
+`
+	if err := os.WriteFile(scenarioFile, []byte(scenario), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	driver := b.command("test", workflowFile, "--scenario", scenarioFile, "--workers", "2")
+	// Everything a worker logs once the driver is gone goes to a broken pipe,
+	// which must not be what ends it.
+	driver.Env = append(driver.Env, "RELAB_LOG_LEVEL=debug")
 	if err := driver.Start(); err != nil {
 		t.Fatal(err)
 	}
-	healthy := func() int {
-		workers, err := b.Engine.ListWorkers(context.Background())
-		if err != nil {
+	t.Cleanup(func() { _ = driver.Process.Kill(); _ = driver.Wait() })
+
+	var workers []engine.Worker
+	count := func(status engine.WorkerStatus) int {
+		t.Helper()
+		var err error
+		if workers, err = b.Engine.ListWorkers(ctx); err != nil {
 			t.Fatal(err)
 		}
 		n := 0
 		for _, w := range workers {
-			if w.Status == engine.WorkerHealthy {
+			if w.Status == status {
 				n++
 			}
 		}
 		return n
 	}
+	theRun := func() engine.Run {
+		t.Helper()
+		runs, err := b.Engine.ListRuns(ctx, engine.ListRunsOptions{})
+		if err != nil || len(runs) != 1 {
+			t.Fatalf("%d runs: %v", len(runs), err)
+		}
+		return runs[0]
+	}
 	await := func(what string, done func() bool) {
 		t.Helper()
 		for deadline := time.Now().Add(20 * time.Second); !done(); time.Sleep(50 * time.Millisecond) {
 			if time.Now().After(deadline) {
-				t.Fatalf("%s did not happen", what)
+				t.Fatalf("%s did not happen; the workers are %+v", what, workers)
 			}
 		}
 	}
-	await("two workers starting", func() bool { return healthy() == 2 })
+	// One is in the middle of the task and the other idle.
+	await("two workers at work", func() bool {
+		return count(engine.WorkerHealthy) == 2 && theRun().Status == engine.RunRunning
+	})
 	if err := driver.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
 	_ = driver.Wait()
-	// Nothing is left to declare them lost, so only their own goodbye counts.
-	await("the workers leaving", func() bool { return healthy() == 0 })
+	// STOPPED is a worker's own goodbye; nothing else writes it.
+	await("the workers leaving", func() bool { return count(engine.WorkerStopped) == 2 })
+	await("the run being closed", func() bool { return theRun().Status == engine.RunCancelled })
 }
