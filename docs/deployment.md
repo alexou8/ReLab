@@ -156,8 +156,8 @@ browser never learns it.
 `web/src/demo/snapshot.json` is the output of `relab export`, produced by
 `scripts/record-demo.sh`. The same script writes `web/src/demo/explorations.json`,
 which holds what `relab explore --json` printed for the three versions of the
-charging workflow and drives the crash-point matrix. It is an empty list until
-one is published, and the page then has no matrix. The script runs scenarios against a real database with
+charging workflow and drives the crash-point matrix. With an empty list there
+the page has no matrix. The script runs scenarios against a real database with
 real worker processes, SIGKILLs some of them, and exports what the database then
 held, in the shapes the read API serves.
 

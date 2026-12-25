@@ -41,9 +41,7 @@ does this, and finds a bug in a handler that ReLab has never heard of.
 
 ## One of those crashes, up close
 
-<!-- gif: see web/scripts/capture-gif.mjs
 [![The same worker crash in two workflows. The protected one is charged once and passes; the unprotected one is charged twice and fails.](docs/media/same-crash-two-outcomes.gif)](https://relabca.vercel.app/#experiment)
--->
 
 `relab demo` runs two versions of one workflow and kills the worker in both after
 it has charged the customer and before it can say so. Both finish and report
