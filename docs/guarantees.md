@@ -85,6 +85,17 @@ imports nothing that could reach the database.
 | A cancelled run's in-flight task is not requeued | `TestCancelledRunsInFlightTaskIsNotRequeued` **[pg]** | `internal/engine/cancel_test.go` | `make check` |
 | A restarted coordinator resumes from the database | `TestCoordinatorRestartResumesFromTheDatabase` **[pg]** | `internal/engine/cancel_test.go` | `make check` |
 
+## Same crash, two outcomes
+
+| Claim | Proved by | Where | Run with |
+|---|---|---|---|
+| One worker crash after a charge costs one charge through `Do` and two without it, and `duplicate_effects` passes the first and fails the second | `TestDemoShowsTwoOutcomes` **[pg, proc]** | `test/scenarios/demo_test.go` | `make scenarios` |
+| The two runs differ only in how they charge | `TestTheExperimentChangesOneThing` | `internal/cli/demo_test.go` | `make test-unit` |
+| A scenario that declares an expected failure is never reported as passing | `TestEvaluateExpectedFailures` | `internal/assert/assert_test.go` | `make test-unit` |
+
+The charges are counted by the payment stand-in, which ReLab's assertion does
+not read. The two agreeing is the evidence.
+
 ## Fault scenarios
 
 Every file in `examples/scenarios/` is run by `make scenarios`, and CI discovers
@@ -92,6 +103,10 @@ them automatically: adding a scenario adds a test. A scenario asserts the run's
 final state, lost tasks, duplicate effects, recovery time and that the fault was
 actually injected — `faults_injected` exists so a scenario cannot pass because
 nothing happened.
+
+`worker-crash-unprotected.yaml` is a control and is meant to fail. It names the
+assertion that must with `expect_failures`; `relab test` still exits non-zero,
+and the corpus fails if any other assertion does, or if that one holds.
 
 ## What is not proved by a named test
 

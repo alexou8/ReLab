@@ -1,0 +1,16 @@
+# effectful.yaml with the protection taken off: the same three steps, the same
+# charge, the same retry policy, but `charge` calls the payment stand-in directly
+# instead of through TaskContext.Do. It is the control in the two-outcome
+# experiment, and is not an example to copy.
+name: effectful-unprotected
+version: 1
+steps:
+  - name: import
+    handler: import_csv
+  - name: charge
+    handler: charge_direct
+    depends_on: [import]
+    retry: {max_attempts: 3, initial_delay: 100ms, multiplier: 2, max_delay: 1s, jitter: 0}
+  - name: report
+    handler: summarize
+    depends_on: [charge]
