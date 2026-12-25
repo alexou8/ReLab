@@ -148,8 +148,9 @@ func (a adapter) Point(ctx context.Context, point, taskName string, attempt int)
 	return a.injector.Point(ctx, fault.Point(point), taskName, attempt)
 }
 
-func (a adapter) AfterEffect(ctx context.Context, effect, taskName string, attempt int) error {
-	return a.injector.AfterEffect(ctx, effect, taskName, attempt)
+func (a adapter) AfterEffect(ctx context.Context, effect, taskName string, attempt int,
+	settle func()) error {
+	return a.injector.AfterEffect(ctx, effect, taskName, attempt, settle)
 }
 
 func (a adapter) ShouldDuplicate(taskName string, attempt int) bool {

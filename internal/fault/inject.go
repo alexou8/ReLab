@@ -32,8 +32,8 @@ type Injector struct {
 	draws map[string]int64
 	fired int
 	// due holds the deliveries a duplicate-delivery fault has asked for and the
-	// executor has not yet made.
-	due map[delivery]bool
+	// executor has not yet made. It counts them: two rules may ask for one each.
+	due map[delivery]int
 }
 
 type delivery struct {
@@ -48,6 +48,8 @@ type site struct {
 	attempt int
 	// effect is set only at AfterEffect.
 	effect string
+	// settle, when set, is called before a fault takes effect here.
+	settle func()
 }
 
 // RecordFunc writes a FAULT_INJECTED event. It must return only after the event
@@ -85,7 +87,7 @@ func NewInjector(scenario *Scenario, runID uuid.UUID, seedOverride int64,
 		derive:   derive,
 		record:   record,
 		draws:    map[string]int64{},
-		due:      map[delivery]bool{},
+		due:      map[delivery]int{},
 	}
 }
 
@@ -104,9 +106,14 @@ func (i *Injector) Point(ctx context.Context, point Point, taskName string, atte
 	return i.evaluate(ctx, site{point: point, task: taskName, attempt: attempt})
 }
 
-// AfterEffect evaluates the point between an effect and its record.
-func (i *Injector) AfterEffect(ctx context.Context, effect, taskName string, attempt int) error {
-	return i.evaluate(ctx, site{point: AfterEffect, task: taskName, attempt: attempt, effect: effect})
+// AfterEffect evaluates the point between an effect and its record. settle,
+// which may be nil, is called before any fault takes effect: whatever the caller
+// still has to write about the effect may never be written after one.
+func (i *Injector) AfterEffect(ctx context.Context, effect, taskName string, attempt int,
+	settle func()) error {
+	return i.evaluate(ctx, site{
+		point: AfterEffect, task: taskName, attempt: attempt, effect: effect, settle: settle,
+	})
 }
 
 func (i *Injector) evaluate(ctx context.Context, at site) error {
@@ -186,6 +193,9 @@ func (i *Injector) fire(ctx context.Context, f Fault, index int, at site, draw i
 		Point: at.point, Effect: at.effect, Rule: index + 1,
 		Scenario: i.scenario.Name, Seed: i.scenario.Seed, Draw: draw, Params: params,
 	}
+	if at.settle != nil {
+		at.settle()
+	}
 	// Recorded before it takes effect. worker-crash kills the process, and an
 	// event written after that would never exist.
 	if i.record != nil {
@@ -197,7 +207,7 @@ func (i *Injector) fire(ctx context.Context, f Fault, index int, at site, draw i
 	i.mu.Lock()
 	i.fired++
 	if f.Type == DuplicateDelivery {
-		i.due[delivery{at.task, at.attempt}] = true
+		i.due[delivery{at.task, at.attempt}]++
 	}
 	i.mu.Unlock()
 

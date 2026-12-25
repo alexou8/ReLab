@@ -94,6 +94,25 @@ func (e *Engine) Heartbeat(ctx context.Context, workerID uuid.UUID, activeTasks 
 // dead and released its leases.
 var ErrWorkerLost = fmt.Errorf("worker has been declared lost and its leases released")
 
+// holdWorker refuses a worker that has been declared LOST or has STOPPED, and
+// keeps a live one from becoming either until the transaction ends.
+//
+// The lock is what makes the check mean something. A sweep that has written the
+// worker off and not yet committed would otherwise be invisible, and a renewal
+// arriving then would undo the release of its leases. Shared, because a worker
+// claims and renews at the same time.
+func holdWorker(ctx context.Context, tx store.Conn, workerID uuid.UUID) error {
+	var status WorkerStatus
+	if err := tx.QueryRow(ctx, `SELECT status FROM workers WHERE id = $1 FOR SHARE`,
+		workerID).Scan(&status); err != nil {
+		return fmt.Errorf("read worker %s: %w", workerID, store.Classify(err))
+	}
+	if status != WorkerHealthy && status != WorkerSuspect {
+		return ErrWorkerLost
+	}
+	return nil
+}
+
 // ListWorkers returns the registered workers, most recently seen first.
 func (e *Engine) ListWorkers(ctx context.Context) ([]Worker, error) {
 	rows, err := e.db.Conn().Query(ctx, `

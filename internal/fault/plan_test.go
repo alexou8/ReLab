@@ -104,6 +104,29 @@ assert: {}
 	}
 }
 
+// TestEveryRuleGetsItsOwnDuplicate: two rules that asked for a second delivery of
+// one attempt used to be recorded as two faults and cause one.
+func TestEveryRuleGetsItsOwnDuplicate(t *testing.T) {
+	sc := parse(t, `
+name: twice
+seed: 1
+faults:
+  - {type: duplicate-delivery, target: {task: charge, attempt: 1}, at: before-task-ack}
+  - {type: duplicate-delivery, target: {attempt: 1}, at: before-task-ack}
+assert: {}
+`)
+	inj := fault.NewInjector(sc, uuid.New(), 0, derive, nil)
+	if err := inj.Point(context.Background(), fault.BeforeTaskAck, "charge", 1); err != nil {
+		t.Fatal(err)
+	}
+	due := 0
+	for ; inj.ShouldDuplicate("charge", 1); due++ {
+	}
+	if fired := inj.Fired(); fired != 2 || due != fired {
+		t.Errorf("%d faults fired and %d second deliveries were due, want 2 of each", fired, due)
+	}
+}
+
 func TestEffectFaultFiresOnlyOnItsEffect(t *testing.T) {
 	sc := parse(t, `
 name: effect
@@ -114,10 +137,10 @@ assert: {}
 `)
 	rec := &recorder{}
 	inj := fault.NewInjector(sc, uuid.New(), 0, derive, rec.record)
-	if err := inj.AfterEffect(context.Background(), "authorise", "pay", 1); err != nil {
+	if err := inj.AfterEffect(context.Background(), "authorise", "pay", 1, nil); err != nil {
 		t.Fatalf("fired on another effect: %v", err)
 	}
-	if err := inj.AfterEffect(context.Background(), "capture", "pay", 1); !fault.IsInjected(err) {
+	if err := inj.AfterEffect(context.Background(), "capture", "pay", 1, nil); !fault.IsInjected(err) {
 		t.Fatalf("did not fire on its effect: %v", err)
 	}
 	if len(rec.firings) != 1 || rec.firings[0].Effect != "capture" {

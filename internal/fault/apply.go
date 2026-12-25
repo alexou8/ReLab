@@ -125,7 +125,9 @@ func (i *Injector) ShouldDuplicate(taskName string, attempt int) bool {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	key := delivery{taskName, attempt}
-	due := i.due[key]
-	delete(i.due, key)
-	return due
+	if i.due[key] == 0 {
+		return false
+	}
+	i.due[key]--
+	return true
 }

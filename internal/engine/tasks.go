@@ -75,6 +75,9 @@ func (e *Engine) claim(ctx context.Context, workerID uuid.UUID, scope claimScope
 
 	var claimed []ClaimedTask
 	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
+		if err := holdWorker(ctx, tx, workerID); err != nil {
+			return err
+		}
 		const claimSQL = `
 			WITH runnable AS (
 				SELECT t.id

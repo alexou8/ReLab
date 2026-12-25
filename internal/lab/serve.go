@@ -74,9 +74,5 @@ func ServeWorker(ctx context.Context, eng *engine.Engine, reg *sdk.Registry,
 		return fmt.Errorf("lab: run %s was created under scenario %q with hash %q, and this worker "+
 			"was given one with hash %q", run.ID, run.ScenarioName, run.ScenarioHash, hash)
 	}
-	w, err := worker.New(ctx, eng, reg, opts)
-	if err != nil {
-		return err
-	}
-	return w.Run(ctx)
+	return worker.Serve(ctx, eng, reg, opts)
 }

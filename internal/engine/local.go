@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -28,6 +29,17 @@ type LocalRunner struct {
 	// pollInterval is how long to wait when there is nothing runnable but the
 	// run is not finished — which happens while a retry's backoff elapses.
 	pollInterval time.Duration
+
+	// executing is the task being executed, nil between tasks. The loop that
+	// keeps its lease reads it from another goroutine.
+	mu        sync.Mutex
+	executing *localTask
+}
+
+// localTask is a task in flight and the means to stop it.
+type localTask struct {
+	id   uuid.UUID
+	stop context.CancelCauseFunc
 }
 
 // DriveWithFaults creates an in-process runner with a fault source attached and
@@ -71,13 +83,15 @@ func newLocalRunner(ctx context.Context, e *Engine, reg *sdk.Registry, log *slog
 	if err != nil {
 		return nil, err
 	}
-	return &LocalRunner{
+	r := &LocalRunner{
 		engine:       e,
-		executor:     NewExecutor(e, reg, workerID, log),
 		workerID:     workerID,
 		log:          log,
 		pollInterval: 50 * time.Millisecond,
-	}, nil
+	}
+	r.executor = NewExecutor(e, reg, workerID, log).
+		WithRecorded(func(uuid.UUID) { r.setExecuting(nil) })
+	return r, nil
 }
 
 // WorkerID returns the identity this runner claims tasks as.
@@ -103,7 +117,25 @@ func (r *LocalRunner) Close(ctx context.Context) {
 //
 // It claims only tasks belonging to the given run, so running one workflow
 // locally does not consume work that a worker pool is meant to handle.
+//
+// The runner heartbeats and renews its lease like any other worker. It shares
+// its database with a control plane more often than not, and one that saw a
+// silent worker would take the task away in the middle of it.
 func (r *LocalRunner) Run(ctx context.Context, runID uuid.UUID) (Run, error) {
+	ctx, stop := context.WithCancelCause(ctx)
+	kept := make(chan struct{})
+	go func() { defer close(kept); r.keepAlive(ctx, stop) }()
+	defer func() { stop(nil); <-kept }()
+
+	run, err := r.drive(ctx, runID)
+	if cause := context.Cause(ctx); err != nil && errors.Is(cause, ErrWorkerLost) {
+		// Whatever it was doing failed because of this.
+		return Run{}, fmt.Errorf("engine: run %s was being executed in this process: %w", runID, cause)
+	}
+	return run, err
+}
+
+func (r *LocalRunner) drive(ctx context.Context, runID uuid.UUID) (Run, error) {
 	for {
 		if err := ctx.Err(); err != nil {
 			return Run{}, fmt.Errorf("engine: run %s interrupted: %w", runID, err)
@@ -150,7 +182,7 @@ func (r *LocalRunner) Run(ctx context.Context, runID uuid.UUID) (Run, error) {
 		}
 
 		for _, task := range claimed {
-			if err := r.executor.Execute(ctx, task); err != nil {
+			if err := r.execute(ctx, task); err != nil {
 				// Losing a lease in a single-process run means the reaper
 				// intervened, which is legitimate. Anything else is fatal to
 				// this call.
@@ -161,6 +193,75 @@ func (r *LocalRunner) Run(ctx context.Context, runID uuid.UUID) (Run, error) {
 				}
 				return Run{}, err
 			}
+		}
+	}
+}
+
+// execute runs one task, reporting ErrLeaseLost if it was stopped because
+// keepAlive found its lease gone.
+func (r *LocalRunner) execute(ctx context.Context, task ClaimedTask) error {
+	taskCtx, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+	r.setExecuting(&localTask{id: task.Task.ID, stop: stop})
+	defer r.setExecuting(nil)
+
+	err := r.executor.Execute(taskCtx, task)
+	if cause := context.Cause(taskCtx); err != nil && errors.Is(cause, ErrLeaseLost) {
+		return cause
+	}
+	return err
+}
+
+func (r *LocalRunner) setExecuting(task *localTask) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.executing = task
+}
+
+func (r *LocalRunner) current() *localTask {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.executing
+}
+
+// keepAlive heartbeats and renews the lease of the task in flight until ctx
+// ends. It stops the runner if its worker has been declared lost, and only the
+// task if just the lease is gone. Any other error is a database that may answer
+// the next time.
+func (r *LocalRunner) keepAlive(ctx context.Context, stop context.CancelCauseFunc) {
+	beat := time.NewTicker(r.engine.timing.HeartbeatInterval)
+	defer beat.Stop()
+	renew := time.NewTicker(r.engine.timing.LeaseRenewInterval)
+	defer renew.Stop()
+	for {
+		var err error
+		select {
+		case <-ctx.Done():
+			return
+		case <-beat.C:
+			active := 0
+			if r.current() != nil {
+				active = 1
+			}
+			err = r.engine.Heartbeat(ctx, r.workerID, active)
+		case <-renew.C:
+			task := r.current()
+			if task == nil {
+				continue
+			}
+			var renewed []uuid.UUID
+			renewed, err = r.engine.RenewLease(ctx, r.workerID, []uuid.UUID{task.id})
+			if err == nil && len(renewed) == 0 {
+				task.stop(ErrLeaseLost)
+			}
+		}
+		switch {
+		case errors.Is(err, ErrWorkerLost):
+			stop(err)
+			return
+		case err != nil && ctx.Err() == nil:
+			r.log.WarnContext(ctx, "could not show that the in-process worker is alive",
+				"worker_id", r.workerID, "error", err)
 		}
 	}
 }

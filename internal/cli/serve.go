@@ -134,11 +134,7 @@ func newWorkerCmd(g *global, version string) *cobra.Command {
 					"scenario", scenario.Name, "seed", scenario.Seed)
 			}
 
-			w, err := worker.New(ctx, eng, defaultRegistry(eng.DB()), opts)
-			if err != nil {
-				return err
-			}
-			return w.Run(ctx)
+			return worker.Serve(ctx, eng, defaultRegistry(eng.DB()), opts)
 		},
 	}
 	defaultConcurrency, err := config.Int(config.EnvWorkerConcurrency, 4)
