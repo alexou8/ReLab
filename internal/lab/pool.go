@@ -77,6 +77,12 @@ func (p *pool) launch(slot int) error {
 	proc.Isolate(cmd)
 	// A handler may leave a child of its own holding the output pipe open.
 	cmd.WaitDelay = time.Second
+	// Never written to. It closes when this process ends, however it ends, and
+	// that is how a worker finds out that nobody is left to stop it.
+	if _, err := cmd.StdinPipe(); err != nil {
+		return err
+	}
+	cmd.Env = append(cmd.Environ(), envLeash+"=1")
 	if err := cmd.Start(); err != nil {
 		return err
 	}

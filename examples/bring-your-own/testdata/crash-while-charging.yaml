@@ -1,0 +1,10 @@
+name: crash-while-charging
+seed: 1
+faults:
+  - type: worker-crash
+    target: {task: charge, attempt: 1, effect: charge}
+    at: after-effect
+assert:
+  run_status: SUCCEEDED
+  lost_tasks: 0
+  duplicate_effects: 0

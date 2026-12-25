@@ -210,6 +210,34 @@ func TestAFailureThatDoesNotRepeatIsUnstable(t *testing.T) {
 	}
 }
 
+// TestARepeatThatCouldNotRunIsNotEvidence: a database that goes away between a
+// failure and its repeats says nothing about whether the failure is stable.
+func TestARepeatThatCouldNotRunIsNotEvidence(t *testing.T) {
+	seen := false
+	f := &fake{attempts: threeSteps(true), breaks: func(faults []fault.Fault, _ int) string {
+		if !hits(faults, "import", 1, fault.AfterTaskStart) {
+			return ""
+		}
+		if seen {
+			return "error"
+		}
+		seen = true
+		return explore.RunCompletes
+	}}
+	opts := options()
+	opts.Parallel, opts.SkipPairs = 1, true
+	result, err := explore.Explore(context.Background(), f, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Failures) != 1 || result.Failures[0].Verdict != explore.Failed || result.Failures[0].Repeats != 0 {
+		t.Fatalf("reported %+v, want a failure nobody could repeat", result.Failures)
+	}
+	if text := explore.NewReport("w", 1, 1, result).Human(); !strings.Contains(text, "could not be repeated") {
+		t.Errorf("the report does not say so:\n%s", text)
+	}
+}
+
 func TestMinimizeFindsTheFaultsThatMatter(t *testing.T) {
 	crash := func(task string, attempt int) fault.Fault {
 		return fault.Fault{Type: fault.WorkerCrash, At: fault.AfterTaskStart,

@@ -78,6 +78,8 @@ internal/
   worker/              the worker process
   workflow/            definition parsing and DAG validation
 sdk/                   the public Go interface for defining workflows
+relabtest/             the public test harness: explore your own handlers from `go test`
+examples/bring-your-own/  a separate module that uses only the two packages above
 web/                   the read-only dashboard
 test/process/          tests that spawn real binaries and SIGKILL them
 test/scenarios/        the fault scenario corpus as a regression suite
@@ -94,6 +96,8 @@ test/scenarios/        the fault scenario corpus as a regression suite
   needs (`FaultSource`, `TriggerPoints`) and `internal/faultengine` satisfies
   them. This is the only reason that package exists.
 - `sdk` imports nothing internal. It is what a user's own binary depends on.
+- `relabtest` is what a user's tests depend on. It may import `internal/`, and no
+  internal type appears in its exported API.
 
 ## Data flow: one task, end to end
 

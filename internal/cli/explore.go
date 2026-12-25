@@ -99,7 +99,7 @@ func newExploreCmd(g *global) *cobra.Command {
 				}
 			}
 			report := explore.NewReport(runner.Definition.Name, runner.Definition.Version, seed, result)
-			report.HazardsFail = strict
+			report.HazardsFail, report.Inspect = strict, "relab run inspect"
 			if g.json {
 				if err := writeJSON(cmd, report); err != nil {
 					return err
@@ -111,14 +111,14 @@ func newExploreCmd(g *global) *cobra.Command {
 		},
 	}
 	f := cmd.Flags()
-	f.IntVar(&opts.MaxRuns, "max-runs", 48, "how many crash points and pairs to try; repeating a failure is not counted")
-	f.IntVar(&opts.Parallel, "parallel", 4, "runs in flight at once")
-	f.IntVar(&workers, "workers", 2, "worker processes per run")
-	f.IntVar(&opts.Confirm, "confirm", 2, "how many times to repeat a failure before believing it")
+	f.IntVar(&opts.MaxRuns, "max-runs", explore.DefaultMaxRuns, "how many crash points and pairs to try; repeating a failure is not counted")
+	f.IntVar(&opts.Parallel, "parallel", explore.DefaultParallel, "runs in flight at once")
+	f.IntVar(&workers, "workers", explore.DefaultWorkers, "worker processes per run")
+	f.IntVar(&opts.Confirm, "confirm", explore.DefaultConfirm, "how many times to repeat a failure before believing it")
 	f.BoolVar(&opts.SkipPairs, "no-pairs", false, "try single crash points only")
-	f.Int64Var(&seed, "seed", 1, "seed for every run")
-	f.DurationVar(&timeout, "timeout", time.Minute, "a run that takes longer than this did not complete")
-	f.StringVar(&outDir, "out", "relab-failures", "directory for the scenario files of what broke")
+	f.Int64Var(&seed, "seed", explore.DefaultSeed, "seed for every run")
+	f.DurationVar(&timeout, "timeout", explore.DefaultTimeout, "a run that takes longer than this did not complete")
+	f.StringVar(&outDir, "out", explore.DefaultOut, "directory for the scenario files of what broke")
 	f.BoolVar(&strict, "strict", false, "exit 1 on hazards too")
 	f.StringVar(&minimize, "minimize", "",
 		"instead of exploring, reduce this failing scenario to the fewest faults that still break the workflow")

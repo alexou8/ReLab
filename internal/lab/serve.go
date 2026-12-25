@@ -3,7 +3,9 @@ package lab
 import (
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
+	"os"
 	"time"
 
 	"github.com/google/uuid"
@@ -29,6 +31,11 @@ type WorkerSpec struct {
 // run that is about to need it, not for whatever a whole deployment may do.
 const boundPollInterval = 50 * time.Millisecond
 
+// envLeash tells a worker that its standard input is held open by the lab that
+// started it. Without it a killed test, or one that ran into `go test -timeout`,
+// would leave workers polling for a run nobody will ever finish.
+const envLeash = "RELAB_LAB_LEASH"
+
 // ServeWorker executes one run's tasks until that run ends. It is what a
 // worker process started by a lab does.
 //
@@ -37,6 +44,15 @@ const boundPollInterval = 50 * time.Millisecond
 // its own.
 func ServeWorker(ctx context.Context, eng *engine.Engine, reg *sdk.Registry,
 	spec WorkerSpec, log *slog.Logger) error {
+	if os.Getenv(envLeash) != "" {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(ctx)
+		defer cancel()
+		go func() {
+			_, _ = io.Copy(io.Discard, os.Stdin)
+			cancel()
+		}()
+	}
 	run, err := eng.RunByID(ctx, spec.RunID)
 	if err != nil {
 		return err

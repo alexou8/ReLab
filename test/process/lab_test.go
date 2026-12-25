@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -214,4 +215,55 @@ func TestAnExperimentThatRunsOutOfTimeIsClosed(t *testing.T) {
 	if run.Status != engine.RunCancelled {
 		t.Errorf("the run was left %s", run.Status)
 	}
+}
+
+// TestWorkersDoNotOutliveWhoeverStartedThem kills the process driving an
+// experiment, which is what `go test -timeout` amounts to. Its workers are in
+// process groups of their own and would otherwise poll for ever.
+func TestWorkersDoNotOutliveWhoeverStartedThem(t *testing.T) {
+	b := newBench(t, slowPipeline)
+	dir := t.TempDir()
+	workflowFile, scenarioFile := filepath.Join(dir, "w.yaml"), filepath.Join(dir, "s.yaml")
+	if err := os.WriteFile(workflowFile, []byte(slowPipeline), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := crash(t, "crunch").YAML()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(scenarioFile, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	driver := b.command("test", workflowFile, "--scenario", scenarioFile, "--workers", "2")
+	if err := driver.Start(); err != nil {
+		t.Fatal(err)
+	}
+	healthy := func() int {
+		workers, err := b.Engine.ListWorkers(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, w := range workers {
+			if w.Status == engine.WorkerHealthy {
+				n++
+			}
+		}
+		return n
+	}
+	await := func(what string, done func() bool) {
+		t.Helper()
+		for deadline := time.Now().Add(20 * time.Second); !done(); time.Sleep(50 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("%s did not happen", what)
+			}
+		}
+	}
+	await("two workers starting", func() bool { return healthy() == 2 })
+	if err := driver.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	_ = driver.Wait()
+	// Nothing is left to declare them lost, so only their own goodbye counts.
+	await("the workers leaving", func() bool { return healthy() == 0 })
 }

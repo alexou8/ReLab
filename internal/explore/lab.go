@@ -62,7 +62,14 @@ func (r *LabRunner) trial(out *lab.Outcome) *Trial {
 	case out.TimedOut:
 		add(RunCompletes, "still %s after %s", out.State.Status, r.Timeout)
 	case out.State.Status != replay.StatusSucceeded:
-		add(RunCompletes, "the run ended %s: %s", out.State.Status, out.State.FailureReason)
+		reason := out.State.FailureReason
+		for _, step := range r.Definition.Steps {
+			// What the handler said is where looking for the cause begins.
+			if task := out.State.Tasks[step.Name]; task != nil && task.Error != "" {
+				reason += fmt.Sprintf("; %s said: %s", step.Name, task.Error)
+			}
+		}
+		add(RunCompletes, "the run ended %s: %s", out.State.Status, reason)
 	}
 	if lost := out.State.LostTasks(); lost > 0 && !out.TimedOut {
 		add(NoLostTasks, "%d tasks were accepted and never completed", lost)

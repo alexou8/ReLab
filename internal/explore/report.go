@@ -30,6 +30,9 @@ type Report struct {
 	NotCovered []string `json:"not_covered"`
 	// HazardsFail reports that hazards were asked to be treated as failures.
 	HazardsFail bool `json:"hazards_fail,omitempty"`
+	// Inspect is the command that shows a run, given its id. It is empty where
+	// the runs do not outlive the exploration.
+	Inspect string `json:"-"`
 }
 
 // notCovered is stated on every report.
@@ -223,12 +226,17 @@ func (r *Report) failures(b *strings.Builder) {
 		for _, v := range f.Violations {
 			fmt.Fprintf(b, "    %s\n", v)
 		}
-		if f.Verdict == Unstable {
+		switch {
+		case f.Repeats == 0:
+			b.WriteString("    it could not be repeated, so this is one run's word\n")
+		case f.Verdict == Unstable:
 			fmt.Fprintf(b, "    UNSTABLE: it broke the same way in %d of %d repeats\n", f.Reproduced, f.Repeats)
-		} else {
+		default:
 			fmt.Fprintf(b, "    broke the same way in all %d repeats\n", f.Repeats)
 		}
-		fmt.Fprintf(b, "    timeline:  relab run inspect %s\n", f.RunID)
+		if r.Inspect != "" {
+			fmt.Fprintf(b, "    timeline:  %s %s\n", r.Inspect, f.RunID)
+		}
 		if f.Command != "" {
 			fmt.Fprintf(b, "    reproduce: %s\n", f.Command)
 		}
@@ -317,9 +325,12 @@ func (t Target) Write(workflow string, f *Failure) error {
 	for _, v := range f.Violations {
 		fmt.Fprintf(&b, "#   %s\n", strings.ReplaceAll(v.String(), "\n", " "))
 	}
-	if f.Verdict == Unstable {
+	switch {
+	case f.Repeats == 0:
+		b.WriteString("# It could not be repeated.\n")
+	case f.Verdict == Unstable:
 		fmt.Fprintf(&b, "# It did not always: %d of %d repeats broke the same way.\n", f.Reproduced, f.Repeats)
-	} else {
+	default:
 		fmt.Fprintf(&b, "# It broke the same way in all %d repeats.\n", f.Repeats)
 	}
 	b.WriteString("# It fails until that is fixed, and is a regression test after.\n")

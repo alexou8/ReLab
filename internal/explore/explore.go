@@ -17,6 +17,19 @@ type Runner interface {
 	Run(ctx context.Context, faults []fault.Fault) (*Trial, error)
 }
 
+// What an exploration does unless told otherwise. An ordinary workflow of four
+// steps takes about half a minute with these.
+const (
+	DefaultMaxRuns  = 48
+	DefaultParallel = 4
+	DefaultConfirm  = 2
+	DefaultWorkers  = 2
+	DefaultSeed     = 1
+	DefaultTimeout  = time.Minute
+	// DefaultOut is where scenario files of failures go.
+	DefaultOut = "relab-failures"
+)
+
 // Options configures an exploration.
 type Options struct {
 	// MaxRuns limits how many points and pairs are tried. Repeating and
@@ -52,7 +65,8 @@ type Failure struct {
 	Faults     []fault.Fault `json:"-"`
 	Verdict    Verdict       `json:"verdict"`
 	Violations []Violation   `json:"violations"`
-	// Reproduced is how many of Repeats further runs broke the same way.
+	// Reproduced is how many of Repeats further runs broke the same way. A
+	// repeat that could not be carried out is in neither.
 	Reproduced int    `json:"reproduced"`
 	Repeats    int    `json:"repeats"`
 	RunID      string `json:"run_id"`
@@ -249,11 +263,11 @@ func (x *explorer) pursue(ctx context.Context, f *Finding) Failure {
 	failure := Failure{
 		Found: f.Points, Faults: faultsOf(f.Points), Verdict: Failed,
 		Violations: first.Violations, RunID: first.RunID,
-		Reproduced: same(repeats, first.signature()), Repeats: x.opts.Confirm,
+		Reproduced: same(repeats, first.signature()), Repeats: len(repeats),
 	}
 	if failure.Reproduced < failure.Repeats {
 		failure.Verdict = Unstable
-	} else if len(failure.Faults) > 1 {
+	} else if len(failure.Faults) > 1 && failure.Repeats == x.opts.Confirm {
 		if smaller := x.minimize(ctx, failure.Faults, first.signature()); len(smaller) < len(failure.Faults) {
 			// What is written out is what was repeated, not what it came from.
 			again := x.repeat(ctx, smaller)
@@ -267,7 +281,7 @@ func (x *explorer) pursue(ctx context.Context, f *Finding) Failure {
 }
 
 // repeat runs the same faults Confirm times. A repeat that could not be run is
-// left out, and so does not count as a reproduction.
+// left out: it says nothing about the workflow either way.
 func (x *explorer) repeat(ctx context.Context, faults []fault.Fault) []Trial {
 	trials := make([]*Trial, x.opts.Confirm)
 	var wg sync.WaitGroup
@@ -354,11 +368,16 @@ func Minimize(ctx context.Context, runner Runner, faults []fault.Fault, opts Opt
 	signature := first.signature()
 	failure := &Failure{
 		Faults: faults, Verdict: Failed, Violations: first.Violations,
-		RunID: first.RunID, Repeats: opts.Confirm,
+		RunID: first.RunID,
 	}
-	if failure.Reproduced = same(x.repeat(ctx, faults), signature); failure.Reproduced < opts.Confirm {
+	repeats := x.repeat(ctx, faults)
+	failure.Repeats, failure.Reproduced = len(repeats), same(repeats, signature)
+	if failure.Reproduced < failure.Repeats {
 		failure.Verdict = Unstable
 		return failure, x.runs, nil
+	}
+	if failure.Repeats < opts.Confirm {
+		return failure, x.runs, ctx.Err()
 	}
 	if smaller := x.minimize(ctx, faults, signature); len(smaller) < len(faults) {
 		if n := same(x.repeat(ctx, smaller), signature); n == opts.Confirm {

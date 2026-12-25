@@ -135,6 +135,8 @@ and the corpus fails if any other assertion does, or if that one holds.
 | Only an unrecorded effect that went through `Do` is a hazard; any other repeat is a failure | `TestTheKnownWindowIsAHazardOnlyWhenItIsTheKnownWindow` | `internal/explore/explore_test.go` | `make test-unit` |
 | A failure is reduced to the faults that cause it, and not to a different failure | `TestMinimizeFindsTheFaultsThatMatter`, `TestAFailureOnlyAPairShowsIsFoundAndIsMinimal` | `internal/explore/explore_test.go` | `make test-unit` |
 | A failure that does not repeat is reported as unstable | `TestAFailureThatDoesNotRepeatIsUnstable` | `internal/explore/explore_test.go` | `make test-unit` |
+| Handlers from another module are explored from `go test`, with real kills, through public packages only | `TestOrderSurvivesEveryCrash`, `TestExploringFindsTheBadReservation` **[pg, proc]** | `examples/bring-your-own/shop_test.go` | `make module-tests` |
+| Workers end when the process that started them is killed | `TestWorkersDoNotOutliveWhoeverStartedThem` **[pg, proc]** | `test/process/lab_test.go` | `make crash-tests` |
 | An exploration that was cut short says so and does not exit 0 | `TestTheReportSaysWhatWasNotDone`, `TestExploreSaysWhenItDidNotFinish` **[pg, proc]** | `internal/explore/explore_test.go`, `test/process/explore_test.go` | `make crash-tests` |
 
 ## What is not proved by a named test

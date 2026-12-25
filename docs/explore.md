@@ -121,6 +121,53 @@ A scenario from elsewhere can be reduced the same way:
 relab explore workflow.yaml --minimize noisy-scenario.yaml
 ```
 
+## Your own handlers
+
+`relab explore` knows the handlers compiled into it. For yours, write a Go test:
+
+```go
+func registry() (*sdk.Registry, error) {
+	reg := sdk.NewRegistry()
+	reg.MustHandle("reserve", reserve)
+	reg.MustHandle("charge", charge)
+	return reg, nil
+}
+
+func TestMain(m *testing.M) { relabtest.Main(m, registry) }
+
+func TestOrderSurvivesCrashes(t *testing.T) {
+	relabtest.Explore(t, "order.yaml", relabtest.Options{Strict: true})
+}
+```
+
+```bash
+RELAB_TEST_DSN='postgres://...' go test ./...
+```
+
+The workers are the test binary started again, which is what `relabtest.Main`
+arranges, so the kills are as real as they are from the command line. A handler
+therefore shares no memory with the test. Whatever it needs has to come from the
+environment, which workers inherit, or from the function that builds the
+registry.
+
+Each test gets a database of its own on the server `RELAB_TEST_DSN` names, and
+drops it afterwards. Without the variable the tests are skipped, so make sure CI
+sets it.
+
+`relabtest.RunScenario` runs one scenario file, which is how a failure `Explore`
+wrote becomes a regression test.
+
+[`examples/bring-your-own`](../examples/bring-your-own) is a complete module that
+imports only `sdk` and `relabtest`. One of its workflows has a bug ReLab knows
+nothing about: a handler that takes its own earlier reservation for somebody
+else's. Exploring finds it, because a worker that dies right after reserving
+leaves a retry that gives up for good:
+
+```text
+worker-crash on reserve attempt 1 at after-effect of reserve
+  run_completes: the run ended FAILED: tasks dead-lettered: 3 of 3 tasks did not succeed; reserve said: the goods are already reserved
+```
+
 ## Cost
 
 | Flag | Default | |

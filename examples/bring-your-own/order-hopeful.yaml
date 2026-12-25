@@ -1,0 +1,11 @@
+name: order-hopeful
+version: 1
+steps:
+  - name: reserve
+    handler: reserve_hopefully
+  - name: charge
+    handler: charge
+    depends_on: [reserve]
+  - name: receipt
+    handler: receipt
+    depends_on: [charge]

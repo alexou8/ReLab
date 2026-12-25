@@ -24,6 +24,11 @@ each such change is listed here:
   still cause it, and written as a scenario `relab test` runs. Exits 0, 1 or 2
   for clean, broken and incomplete. See `docs/explore.md`.
 
+- **`relabtest`, a public package** for exploring and testing your own handlers
+  from `go test` in your own module. Workers are the test binary started again,
+  so the kills are real. `examples/bring-your-own` is a separate module that
+  does it.
+
 - **Isolated experiments** (migration 004). A scenario's run can be claimed only
   by the workers started for it, they can claim nothing else, and its compressed
   recovery windows no longer declare unrelated workers lost. A worker must hold
