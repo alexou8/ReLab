@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { RunEvent } from "../src/lib/api";
 import { buildExperiment } from "../src/lib/experiment";
-import { type JournalPage, missingSeqs, readJournal } from "../src/lib/journal";
+import { type JournalPage, missingSeqs, readJournal, runThenJournal } from "../src/lib/journal";
 import { describe as inWords, readExplorations } from "../src/lib/exploration";
 import { direct, exploration, fixtureExplorations, guarded } from "./fixture";
 
@@ -79,6 +79,21 @@ test.describe("reading a whole journal", () => {
     expect(missingSeqs(events(2))).toEqual([1]);
     expect(missingSeqs(events(1, 2), 2)).toEqual([]);
     expect(missingSeqs(events(1, 2), 4)).toEqual([3, 4]);
+  });
+
+  test("a run that ends while its page loads has lost nothing", async () => {
+    // The run's end is written while the first of the two answers is on its
+    // way. Asked for together, the journal was read before it and the run after.
+    let written = 2;
+    const [run, journal] = await runThenJournal(
+      async () => {
+        await Promise.resolve();
+        written = 3;
+        return { EventSeq: written };
+      },
+      async () => events(...[1, 2, 3].slice(0, written)),
+    );
+    expect(missingSeqs(journal, run.EventSeq)).toEqual([]);
   });
 });
 

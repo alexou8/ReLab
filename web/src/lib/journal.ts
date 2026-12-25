@@ -92,3 +92,19 @@ export function missingSeqs(events: RunEvent[], last = 0): number[] {
   }
   return missing;
 }
+
+/**
+ * Reads a run, and its journal only once the run has been read.
+ *
+ * A run that had ended by then has nothing more to write, so its journal is
+ * complete and anything missing from it is lost. Read side by side, the journal
+ * could be the older of the two, and the run's last events would be reported
+ * missing while they were being written.
+ */
+export async function runThenJournal<Run, Journal>(
+  run: () => Promise<Run>,
+  journal: () => Promise<Journal>,
+): Promise<[Run, Journal]> {
+  const read = await run();
+  return [read, await journal()];
+}

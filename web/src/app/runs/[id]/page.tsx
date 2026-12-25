@@ -12,7 +12,7 @@ import {
 import { successorOf } from "@/lib/demo";
 import { evidenceOf, FILTERS, groupsOf, isGroup, storyOf } from "@/lib/events";
 import { duration, preciseTime, short, summarisePayload } from "@/lib/format";
-import { missingSeqs } from "@/lib/journal";
+import { missingSeqs, runThenJournal } from "@/lib/journal";
 import { phraseOf } from "@/lib/vocab";
 import { ErrorState } from "../../error-state";
 import { Status } from "../../status";
@@ -50,12 +50,10 @@ export default async function RunDetail({
 
   let data;
   try {
-    const [run, tasks, events, effects] = await Promise.all([
-      fetchRun(id),
-      fetchTasks(id),
-      fetchEvents(id),
-      fetchEffects(id),
-    ]);
+    const [run, [tasks, events, effects]] = await runThenJournal(
+      () => fetchRun(id),
+      () => Promise.all([fetchTasks(id), fetchEvents(id), fetchEffects(id)]),
+    );
     data = { run, tasks, events, effects };
   } catch (error) {
     if (error instanceof ApiError && error.notFound) notFound();
