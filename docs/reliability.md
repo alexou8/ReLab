@@ -124,21 +124,41 @@ the case the idempotency ledger exists for.
 ## Who may write
 
 **A worker changes an attempt only while it holds it.** Starting a task, renewing
-its lease, completing it and failing it all carry one condition, in the statement
-that makes the change: the attempt is the worker's own, its lease has neither run
-out nor been revoked, the run is open, and the worker has not been written off.
-A worker that comes back from a pause therefore finds every one of these refused,
-whether or not anybody has taken the task over yet. Beginning an effect carries
-the same condition, because that is the last moment it can be prevented.
+its lease, completing it, failing it and beginning an effect all ask the same
+thing first, in the transaction that makes the change: the attempt is the worker's
+own, its lease has neither run out nor been revoked, the run is open, and the
+worker has not been written off. A worker that comes back from a pause therefore
+finds every one of these refused, whether or not anybody has taken the task over
+yet. An injected fault asks as well: an attempt that has lost its task is not
+struck any more.
 
-**What has already happened is recorded without asking.** The ledger's record of
+**The question is answered after the waiting is over.** The transaction takes its
+locks, then reads the database's clock and compares the lease with that. A lease
+that ran out while the transaction stood in line has run out, and a task that
+succeeded after a wait is dated after it. No process's own clock takes part.
+
+**Locks are taken in one order:** the worker, its run, the run's tasks. A
+cancellation, a completion and a recovery sweep that meet over one run line up at
+the run and cannot deadlock.
+
+**After the outcome is recorded** the lease is gone, and a scenario may still have
+the task delivered again. Such a delivery begins no effect once the run is over or
+the worker written off.
+
+**What has already happened is recorded without asking**, and is the one exception.
+The ledger's record of
 an effect and the outcome of its measurement are not fenced. Each is written
 under a key no other attempt overwrites, and refusing the record of an effect
 that a worker performed as it lost its lease would only make the next attempt
-perform it again.
+perform it again. The exception is stated beside the helper that carries the rule,
+`held` in `internal/engine/fence.go`.
 
 *Tested by:* `TestAWorkerWithoutItsLeaseChangesNothing`,
-`TestACompletionWaitsForTheSweepThatDecidesIt`, `TestARenewalIsForOneAttempt`,
+`TestACompletionWaitsForTheSweepThatDecidesIt`,
+`TestAWaitForALockDoesNotReviveALease`, `TestASuccessIsDatedAfterItsWait`,
+`TestCancellingARunMeetsWhateverItsWorkerIsDoing`,
+`TestADeliveryAfterTheRecordHasNoSayInAnEndedRun`,
+`TestNoFaultStrikesAnAttemptThatWasRevoked`, `TestARenewalIsForOneAttempt`,
 `TestNoEffectBeginsWithoutTheLease`,
 `TestAnEffectPerformedAsTheLeaseWentIsStillRecorded`, and
 `TestNoInterleavingBreaksRecovery`, which runs crash experiments with
@@ -273,10 +293,16 @@ the lease duration plus one reaper interval, whichever comes first. In practice
 the worker-lost path is faster, because a lost worker's leases are released
 immediately rather than serving out their remainder.
 
-**A clean shutdown is never load-bearing.** A worker asked to stop finishes its
-in-flight tasks, records itself `STOPPED` and releases any lease it still holds,
-so an ordinary redeploy does not spend the worker-lost path. None of that is
-relied on: a worker that is killed says nothing, and the reaper's `LOST` path
+**A clean shutdown takes nothing away from a task.** A worker asked to stop claims
+no more and finishes what it has, renewing its leases and reporting itself alive
+until it is through. A task longer than a lease is not taken from it, and one on
+its last attempt is not dead-lettered by a redeploy. Each task's own timeout bounds
+the wait, or `RELAB_DRAIN_TIMEOUT` if that is set and shorter. What is still going
+then is cancelled and handed back, and counts as an attempt like any other that was
+cut off.
+
+**It is never load-bearing either.** Having finished, the worker records itself
+`STOPPED` and releases any lease it still holds. None of that is relied on: a worker that is killed says nothing, and the reaper's `LOST` path
 recovers its tasks exactly as it always has. The distinction exists so an
 operator reading the worker table can tell an expected absence from a crash, not
 so recovery gets faster.
@@ -306,7 +332,9 @@ executing and registers again as a new worker. The in-process runner behind
 `TestLostWorkerReleasesItsLeasesImmediately`,
 `TestLongTaskSurvivesManyLeasePeriods`, `TestTimingValidate`,
 `TestAWorkerThatIsGoneHoldsNothing`, `TestALostWorkerStopsAndComesBackAsANewOne`,
-`TestAnInProcessRunKeepsItsLease`.
+`TestAnInProcessRunKeepsItsLease`,
+`TestAStoppingWorkerKeepsWhatItIsExecuting`, `TestAClaimUnderWayIsExecuted`,
+`TestTheDrainTimeoutEndsTheWait`, `TestGracefulShutdownDoesNotStrandWork`.
 
 ---
 
@@ -345,8 +373,9 @@ lease duration later is killed.
 **A coordinator holds no state in memory, so there is nothing to resume.**
 
 Recovery is a sweep over database rows. Any number of coordinators may run at
-once — the sweep's queries take row locks with `SKIP LOCKED`, so they divide the
-work rather than duplicating it — and one that restarts simply sweeps again.
+once — the sweep locks a run before it recovers anything in it and then looks
+again, so the second of two finds nothing left to do — and one that restarts
+simply sweeps again.
 
 *Tested by:* `TestCoordinatorRestartResumesFromTheDatabase`, which discards the
 engine mid-run and builds a new one against the same database.

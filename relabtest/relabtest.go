@@ -290,7 +290,8 @@ type Failure struct {
 	Violations []string
 	// Unstable reports that it did not break every time.
 	Unstable bool
-	// Scenario is the file it was written to, for RunScenario.
+	// Scenario is the file it was written to, for RunScenario. The call that
+	// repeats the conditions it was found under is in its first lines.
 	Scenario string
 }
 

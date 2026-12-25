@@ -102,8 +102,8 @@ test/scenarios/        the fault scenario corpus as a regression suite
 
 1. `engine.CreateRun` inserts the run and **every** task in one transaction,
    with `RUN_CREATED`, one `TASK_SCHEDULED` per root, and `RUN_QUEUED`.
-2. A worker's claim loop runs `engine.ClaimTasks`, which takes runnable rows
-   with `FOR UPDATE SKIP LOCKED`, sets them `LEASED`, increments `attempt`, and
+2. A worker's claim loop runs `engine.ClaimTasks`, which locks runs that
+   have runnable tasks with `SKIP LOCKED`, sets those tasks `LEASED`, increments `attempt`, and
    appends `TASK_LEASED` — all in one transaction.
 3. `engine.StartTask` moves the task to `RUNNING` and inserts into
    `task_attempts`. That insert is what makes concurrent execution of one
@@ -124,8 +124,8 @@ One PostgreSQL 16 database holds state, queue and journal. The reasoning is in
 `docs/decisions/0001`; the short version is that a state change and the event
 describing it must be one transaction, and no transaction spans two systems.
 
-The queue is the `tasks` table, claimed with `SELECT ... FOR UPDATE SKIP
-LOCKED`. A broker sits behind a future `queue.Queue` interface; it is not in v1
+The queue is the `tasks` table, claimed run by run with `SKIP LOCKED`, so that
+every transaction takes a run's lock before its tasks'. A broker sits behind a future `queue.Queue` interface; it is not in v1
 because it would split that transaction.
 
 Schema, constraints, indexes and their reasoning are in `docs/schema.md`.

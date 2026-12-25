@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"slices"
 	"testing"
 	"time"
 
@@ -41,9 +42,11 @@ func TestDemoShowsTwoOutcomes(t *testing.T) {
 	for name, want := range map[string]struct {
 		charges int
 		passed  bool
+		// fails are the assertions that do not hold, and no others.
+		fails []string
 	}{
 		"protected":   {charges: 1, passed: true},
-		"unprotected": {charges: 2, passed: false},
+		"unprotected": {charges: 2, passed: false, fails: []string{"duplicate_effects"}},
 	} {
 		got, ok := outcomes[name]
 		if !ok {
@@ -60,6 +63,15 @@ func TestDemoShowsTwoOutcomes(t *testing.T) {
 		if got.Report.Passed != want.passed {
 			t.Errorf("%s: assertions passed=%v, want %v: %+v", name, got.Report.Passed, want.passed,
 				got.Report.Results)
+		}
+		var failed []string
+		for _, result := range got.Report.Results {
+			if !result.Passed {
+				failed = append(failed, result.Name)
+			}
+		}
+		if !slices.Equal(failed, want.fails) || len(got.Report.Results) == 0 {
+			t.Errorf("%s: of %d assertions %v failed, want exactly %v", name, len(got.Report.Results), failed, want.fails)
 		}
 		if got.Report.FinalState != "SUCCEEDED" {
 			t.Errorf("%s: the run ended %s; the experiment is about two runs that both succeed",

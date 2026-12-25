@@ -52,7 +52,7 @@ Broken:
     no_duplicate_effects: external-charge of charge happened 2 times, in attempts [1 2]
     broke the same way in all 2 repeats
     timeline:  relab run inspect f3c33848-1222-465e-be7c-9b2d02538421
-    reproduce: relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-worker-crash-at-after-effect-external-charge-af466fc4.yaml
+    reproduce: relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-worker-crash-at-after-effect-external-charge-af466fc4.yaml --workers 2 --timeout 1m0s
   ...
 ```
 
@@ -82,6 +82,11 @@ the effect happened. The retry performs it again. `TaskContext.Do` cannot
 prevent this, and neither can any other bookkeeping on ReLab's side, so for an
 effect that went through `Do` it is reported as a hazard and not as a failure.
 
+The verdict goes by the executions the run recorded. Every one that was repeated
+has to have gone through `Do` and to have been followed by the crash, at that
+attempt and at that effect. A retry that performs the same effect outside of `Do`,
+or a repeat with no such crash before it, is a failure.
+
 The other side can close it. Send the downstream the effect's idempotency key,
 and return `sdk.Deduplicated` when it answers that it has seen the key before.
 `examples/effectful.yaml` and `examples/effectful-keyed.yaml` are the same
@@ -104,10 +109,12 @@ touches every combination of tasks before it goes deeper into one.
 
 ## When something breaks
 
-Each failure is repeated `--confirm` times. If it holds up, faults are left out
-for as long as the workflow still breaks in the same way, and the set that is left
-is repeated again and written to `relab-failures/` as an ordinary scenario. It
-fails until the bug is fixed. Moved to where a project keeps its scenarios, it is
+Each failure is repeated `--confirm` times, and written to `relab-failures/` as an
+ordinary scenario, with the command that runs it again under the same number of
+workers and the same time limit. A pair that broke the same way every time is
+reduced before that: faults are left out for as long as the workflow still breaks in the same way, and the set
+that is left is repeated again. If it does not hold up as well as the pair did, the
+pair is what is written. The scenario fails until the bug is fixed. Moved to where a project keeps its scenarios, it is
 a regression test after that. A file that is already there is never written over:
 with notes added it is used as it is, and with the scenario changed it is an error.
 
@@ -118,7 +125,7 @@ so is running out of time over another task.
 A failure that does not repeat is reported as unstable, with how often it did.
 It still exits 1.
 
-The result is locally minimal: none of the remaining faults can be left out. A
+A reduced result is locally minimal: none of the remaining faults can be left out. A
 different, smaller set may exist.
 
 A scenario from elsewhere can be reduced the same way:
@@ -163,7 +170,8 @@ drops it afterwards. Without the variable the tests are skipped, so make sure CI
 sets it.
 
 `relabtest.RunScenario` runs one scenario file, which is how a failure `Explore`
-wrote becomes a regression test.
+wrote becomes a regression test. `relabtest.RunScenarioWith` does it with a number
+of workers and a time limit, and is what the file suggests.
 
 [`examples/bring-your-own`](../examples/bring-your-own) is a complete module that
 imports only `sdk` and `relabtest`. One of its workflows has a bug ReLab knows

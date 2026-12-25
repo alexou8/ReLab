@@ -2,6 +2,12 @@
 
 **Kill real workers at the points where your workflow can crash, and get back a short scenario for what breaks.**
 
+Kill a worker after it has charged a customer and before it can report the task
+done: charged through ReLab's ledger the customer pays **once**, charged directly
+**twice**.
+
+[![The same worker crash in two workflows. The protected one is charged once and passes; the unprotected one is charged twice and fails.](docs/media/same-crash-two-outcomes.gif)](https://relabca.vercel.app/#experiment)
+
 [![ci](https://github.com/alexou8/relab/actions/workflows/ci.yml/badge.svg)](https://github.com/alexou8/relab/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![go](https://img.shields.io/badge/go-1.26-blue)](go.mod)
@@ -20,10 +26,12 @@ $ relab explore examples/effectful-unprotected.yaml
 Then it kills a real worker process at one after the other, in a new run every
 time, and tries pairs of those that survive, until a budget of runs is spent. A
 run passes if it finishes, loses no task, repeats no effect and leaves a history
-that checks out. A failure is repeated, reduced until no fault in it can be left
-out, and written as a scenario file you can keep as a regression test. This is a
-bounded search: a clean report is evidence about the runs that were made, not
-proof, and [says what was not looked at](docs/explore.md#what-it-does-not-tell-you).
+that checks out. A failure is repeated and written as a scenario file you can keep
+as a regression test. One that took two faults and breaks the same way every time
+is first reduced to those it needs; one that does not is reported as unstable, as
+it was found. This is a bounded search: a clean report is evidence about the runs
+that were made, not proof, and
+[says what was not looked at](docs/explore.md#what-it-does-not-tell-you).
 The table is the top of a report that took 36 seconds on a 16-core machine.
 
 **It works on your handlers too**, from `go test` in your own module:
@@ -40,8 +48,6 @@ func TestOrderSurvivesCrashes(t *testing.T) {
 does this, and finds a bug in a handler that ReLab has never heard of.
 
 ## One of those crashes, up close
-
-[![The same worker crash in two workflows. The protected one is charged once and passes; the unprotected one is charged twice and fails.](docs/media/same-crash-two-outcomes.gif)](https://relabca.vercel.app/#experiment)
 
 `relab demo` runs two versions of one workflow and kills the worker in both after
 it has charged the customer and before it can say so. Both finish and report
@@ -64,8 +70,10 @@ The payment provider is a stand-in that counts charges; no money is involved.
   journal, on the task and attempt it was aimed at. [`internal/assert/assert_test.go`](internal/assert/assert_test.go)
 - **The failing half is tested too.** CI requires the unprotected run to fail,
   and to fail on that assertion alone. [`test/scenarios/demo_test.go`](test/scenarios/demo_test.go)
-- **Duplicates are counted, not inferred.** Each measured effect writes a row
-  before it runs, so a crash in the middle still shows.
+- **Duplicates are counted from executions**, not worked out from attempts. An
+  effect run through `Do` or `DoUnprotected` leaves a row before it starts. A row
+  with no outcome, because the process died inside the effect, counts as having
+  happened. An effect that happened and returned an error does not.
   [`internal/effect/effect.go`](internal/effect/effect.go)
 - **The history can be checked.** `relab replay` rebuilds a run from its events
   and names the first one that could not have happened. [`internal/replay/audit_test.go`](internal/replay/audit_test.go)
@@ -105,26 +113,33 @@ no RPC between them; the one HTTP hop is the dashboard reading the API.
 
 ## Quick start
 
-```bash
-go install github.com/alexou8/relab/cmd/relab@latest   # Go 1.26 or later
-```
-
-`@latest` is the newest release, or the newest commit on `main` while there is
-none. Releases, when there are any, are listed on the
-[releases page](https://github.com/alexou8/relab/releases) with binaries for
-Linux and macOS. The module path is lower case, unlike the repository's name.
-
-Both commands need a PostgreSQL 16 database and nothing else. They start their
-own workers and stage the crashes themselves. The workflow is a file of this
-repository; the demo carries its own.
+With Go 1.26 or later and a PostgreSQL 16 database, from any directory:
 
 ```bash
+go install github.com/alexou8/relab/cmd/relab@latest
+
+# A throwaway database. Give it a few seconds to start, or use one you have.
+docker run -d --name relab-postgres -p 127.0.0.1:5432:5432 \
+  -e POSTGRES_USER=relab -e POSTGRES_PASSWORD=relab postgres:16
 export RELAB_DSN='postgres://relab:relab@localhost:5432/relab?sslmode=disable'
-relab explore examples/effectful-unprotected.yaml   # exits 1: it broke
+
 relab demo
 ```
 
-Or, from a checkout with Docker and no Go: `docker compose run --rm --build demo`.
+The demo carries its workflow with it, starts its own workers and stages the
+crash itself. `@latest` is the newest [release](https://github.com/alexou8/relab/releases),
+which also has binaries for Linux and macOS, or the newest commit on `main` while
+there is none.
+
+The workflows to explore are files of this repository:
+
+```bash
+git clone https://github.com/alexou8/relab && cd relab
+relab explore examples/effectful-unprotected.yaml   # exits 1: it broke
+```
+
+From the checkout, Docker alone will do for the demo:
+`docker compose run --rm --build demo`.
 
 **To break something by hand**, the full stack is PostgreSQL, the API, three
 workers and the dashboard at <http://localhost:3000>:

@@ -141,10 +141,20 @@ release, for those who used it from source.
 
 ### Fixed
 
+- **An ordinary redeploy could repeat or dead-letter a task.** A worker told to
+  stop finished its tasks and no longer renewed their leases, so one that took
+  longer than a lease was taken from it. It now renews until they are through, or
+  until `RELAB_DRAIN_TIMEOUT`.
 - **A worker could finish a task it had lost.** Starting, completing and failing
   a task did not check that the worker was still live and its lease not revoked,
   only that nobody had taken the task yet. Every write a worker makes about an
-  attempt now carries one condition, and so does beginning an effect.
+  attempt now asks one question first, and so does beginning an effect. It is
+  answered with the database's clock, read once the locks are held, so waiting for
+  one does not bring an expired lease back.
+- Cancelling a run could deadlock with its worker or with the recovery sweep. Every
+  transaction now locks a run before its tasks.
+- A second delivery after a task's record could perform effects in a cancelled run,
+  and an attempt that had lost its task could still be struck by a fault.
 - **A fault meant for after an effect could cause the duplicate it was testing
   for.** A delay or an error at `after-effect` came before the ledger's record. Only a
   crash does now, and recording an effect no longer depends on the step's timeout.
@@ -154,7 +164,8 @@ release, for those who used it from source.
   run. They now close it first, and a handler that will not stop is killed.
 - A run that ended after its deadline could be dated from before it.
 - `relab explore` excused a repeated effect as the known hazard when the crash it
-  had asked for never fired, took two time-outs over different tasks for one
+  had asked for never fired or a retry had gone around `Do`, printed a command that
+  left out the workers and the time limit a failure was found under, took two time-outs over different tasks for one
   failure, built every pair of crash points to try a few, and wrote over notes
   added to a scenario file.
 - A configured API token lost its place in the rate limiter once it had been idle.
@@ -179,6 +190,8 @@ release, for those who used it from source.
 - Two test processes could generate the same database name.
 - The dashboard accepted an empty page that said more followed, or a reply
   without `has_more`, and judged a run from part of its journal. Both are errors.
+- The dashboard set a failure beside whatever effect came first at the same crash
+  point of another workflow, and its status line covered the foot of every page.
 - A filtered timeline described the rows it hid as missing history.
 - A malformed reply from a configured control plane took every dashboard page
   down with a 500. Response shapes are now checked at the API boundary, and a

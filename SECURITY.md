@@ -192,6 +192,13 @@ stores file bytes.
 - Migrations run under an advisory lock so concurrent processes cannot race DDL,
   and a released migration cannot be edited without failing the checksum check.
 
+## Build and release
+
+- Every GitHub Action is pinned to a full commit, so a tag moved in somebody
+  else's repository does not change what builds a release. `test/docs` fails on
+  one that is not. Dependabot proposes the updates.
+- `govulncheck` and `npm audit` run in CI on what is built and shipped.
+
 ## Encryption
 
 - **In transit:** whatever the DSN's `sslmode` specifies. The compose stack uses
