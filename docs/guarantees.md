@@ -30,6 +30,8 @@ real binary and kills it, **[proc]**. Tests without a mark need neither.
 | Duplicate effects are counted from real executions, whatever else the attempt did | `TestDuplicateEffectsAreMeasured` **[pg]** | `internal/cli/effects_test.go` | `make check` |
 | A crash between an effect and its record is reported as a duplicate | `TestACrashBeforeRecordingIsMeasuredAsADuplicate` **[pg, proc]** | `test/process/idempotency_test.go` | `make crash-tests` |
 | A slow measurement does not keep an effect out of the ledger | `TestASlowMeasurementCannotCauseTheDuplicateItMeasures` **[pg]** | `internal/engine/liveness_test.go` | `make check` |
+| Nothing but an injected crash comes between an effect and its record, and the step's timeout does not apply to recording it | `TestNothingComesBetweenAnEffectAndItsRecord`, `TestAnEffectThatUsedUpItsTimeIsRecorded` **[pg]** | `internal/engine/executor_test.go` | `make check` |
+| An effect performed as the lease was lost is still recorded | `TestAnEffectPerformedAsTheLeaseWentIsStillRecorded` **[pg]** | `internal/engine/fence_test.go` | `make check` |
 | An execution with no recorded outcome counts as performed | `TestAnExecutionWithNoOutcomeCountsAsPerformed` **[pg]** | `internal/cli/effects_test.go` | `make check` |
 
 Note what the second row does *not* say. It proves one surviving record and one
@@ -42,6 +44,10 @@ why the project says at-least-once and never exactly-once.
 | Claim | Proved by | Where | Run with |
 |---|---|---|---|
 | Two workers never execute the same *attempt* of a task | `TestConcurrentAttemptIsRefused`, `TestThreeWorkersProcessAFanOutWithoutDoubleExecution` **[pg]** | `internal/engine/lease_test.go` | `make check` |
+| A worker that lost its lease, for any reason, can neither start, renew, complete nor fail the attempt | `TestAWorkerWithoutItsLeaseChangesNothing`, `TestACompletionWaitsForTheSweepThatDecidesIt` **[pg]** | `internal/engine/fence_test.go` | `make check` |
+| Nor can it begin an effect through ReLab | `TestNoEffectBeginsWithoutTheLease` **[pg]** | `internal/engine/fence_test.go` | `make check` |
+| An attempt's lease is renewed and given up without touching another attempt's | `TestARenewalIsForOneAttempt`, `TestAnAttemptGivesUpOnlyItsOwnLease` **[pg]** | `internal/engine/fence_test.go`, `internal/engine/executor_test.go` | `make check` |
+| These hold while crashes, sub-second leases and live workers written off at random interleave | `TestNoInterleavingBreaksRecovery` **[pg, proc]** | `test/stress/stress_test.go` | `make stress` |
 | A recovered run's journal contains no duplicate attempt | `assertNoDuplicateAttempt`, in `TestSIGKILLedWorkerLosesItsTaskAndTheRunStillSucceeds` and `TestEffectSurvivesACrashBeforeAcknowledgement` **[pg, proc]** | `test/process/` | `make crash-tests` |
 
 The enforcement is the primary key on `task_attempts (task_id, attempt)`, not
@@ -90,6 +96,8 @@ reads it, and it does so before they run.
 |---|---|---|---|
 | Cancelling a run ends every unstarted task | `TestCancelRunEndsEveryUnstartedTask` **[pg]** | `internal/engine/cancel_test.go` | `make check` |
 | A cancelled run's in-flight task is not requeued | `TestCancelledRunsInFlightTaskIsNotRequeued` **[pg]** | `internal/engine/cancel_test.go` | `make check` |
+| A worker whose lab has died closes the run, then stops its handler, and ends the process if the handler will not | `TestAnAbandonedWorkerIsRevokedThenStopped` **[pg, proc]** | `internal/lab/serve_test.go` | `make check` |
+| A run is dated from when its end was committed | `TestARunEndsWhenItsEndIsCommitted` **[pg]** | `internal/engine/fence_test.go` | `make check` |
 | A restarted coordinator resumes from the database | `TestCoordinatorRestartResumesFromTheDatabase` **[pg]** | `internal/engine/cancel_test.go` | `make check` |
 
 ## Same crash, two outcomes
@@ -137,7 +145,7 @@ and the corpus fails if any other assertion does, or if that one holds.
 |---|---|---|---|
 | Exploring the three versions of one charge reports the known window as a hazard, the unprotected charge as broken, and the deduplicated one as clean | `TestExploreTellsThreeWorkflowsApart` **[pg, proc]** | `test/process/explore_test.go` | `make crash-tests` |
 | A scenario it writes fails against the workflow it came from and passes once that is fixed | `TestExploreTellsThreeWorkflowsApart` **[pg, proc]** | `test/process/explore_test.go` | `make crash-tests` |
-| Only an unrecorded effect that went through `Do` is a hazard; any other repeat is a failure | `TestTheKnownWindowIsAHazardOnlyWhenItIsTheKnownWindow` | `internal/explore/explore_test.go` | `make test-unit` |
+| Only an unrecorded effect that went through `Do`, in a run where the crash fired, is a hazard; any other repeat is a failure | `TestTheKnownWindowIsAHazardOnlyWhenItIsTheKnownWindow`, `TestADuplicateWithoutItsCrashIsNoHazard` | `internal/explore/explore_test.go` | `make test-unit` |
 | A failure is reduced to the faults that cause it, and not to a different failure | `TestMinimizeFindsTheFaultsThatMatter`, `TestMinimizeKeepsTheFailureItWasGiven`, `TestAFailureOnlyAPairShowsIsFoundAndIsMinimal` | `internal/explore/explore_test.go` | `make test-unit` |
 | A failure that does not repeat is reported as unstable | `TestAFailureThatDoesNotRepeatIsUnstable` | `internal/explore/explore_test.go` | `make test-unit` |
 | A fault that never fired is not counted as something the workflow survived | `TestAFaultThatNeverFiredProvesNothing` | `internal/explore/explore_test.go` | `make test-unit` |
@@ -156,15 +164,13 @@ Stated here because a matrix that only listed its wins would be an advertisement
   `docs/reliability.md` — `LOST after` plus one reaper interval — is derived from
   the defaults and observed in the scenario corpus, not asserted by a test that
   fails if the bound is exceeded.
-- **Cancellation of a *running* handler.** The cancellation tests do not execute
-  a live handler, so what a handler already inside its work does with a
-  cancelled run is not covered.
 - **Two coordinators dividing work.** The restart test proves recovery from the
   database, not that concurrent coordinators partition claims correctly under
   `SKIP LOCKED`.
 - **`queue-overload`.** Named in the code and deliberately not implemented; a
   scenario using it is rejected rather than run without it.
-- **Anything under sustained load.** There is no soak test, and no long-running
-  result to point at.
+- **Anything under sustained load.** The stress test runs for a minute in CI and
+  looks for broken interleavings, not for what hours of work do. There is no
+  long-running result to point at.
 
 These are the next things worth testing, in roughly that order.

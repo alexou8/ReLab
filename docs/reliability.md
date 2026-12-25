@@ -75,11 +75,13 @@ one. What this cannot see:
   duplicate that did not occur; `unresolved_effects` in the report says how many
   executions that applies to.
 
-**Measuring never comes before protecting.** An effect is not performed until its
-start has been written. Its outcome is written beside the ledger and not before
-it: a slow bookkeeping write that used up the task's timeout there would leave
-an effect performed and unrecorded, and cause the duplicate it was measuring.
-The task is acknowledged once the outcome is written or five seconds have passed.
+**Nothing comes between an effect and its record.** Once a protected effect has
+succeeded, recording it is the next thing that happens, on time of its own: a
+step whose timeout ran out during the effect, or whose lease was lost, still has
+the effect recorded. The outcome of the measurement is written beside the ledger
+and waited for after it, for at most five seconds before the task is
+acknowledged. A scenario can kill the worker in between, which is the window
+above. Its other `after-effect` faults strike once the record is written.
 
 **A failed effect is not recorded**, so the retry performs it again. This is
 required for a retry to mean anything. It has a corollary: an effect that
@@ -92,6 +94,8 @@ process between the effect and the acknowledgement),
 `TestACrashBeforeRecordingIsMeasuredAsADuplicate` (which kills it inside the
 window, and requires the duplicate to be reported),
 `TestDoUnderConcurrencyPerformsTheEffectOnce`, `TestFailedEffectIsNotRecorded`,
+`TestNothingComesBetweenAnEffectAndItsRecord`,
+`TestAnEffectThatUsedUpItsTimeIsRecorded`,
 `TestDuplicateEffectsAreMeasured`,
 `TestAnExecutionWithNoOutcomeCountsAsPerformed`.
 
@@ -116,6 +120,31 @@ the case the idempotency ledger exists for.
 `TestEffectSurvivesACrashBeforeAcknowledgement`. (It was previously described
 here as running in every process-level crash test, which it does not: two of
 the five call it.)
+
+---
+
+## Who may write
+
+**A worker changes an attempt only while it holds it.** Starting a task, renewing
+its lease, completing it and failing it all carry one condition, in the statement
+that makes the change: the attempt is the worker's own, its lease has neither run
+out nor been revoked, the run is open, and the worker has not been written off.
+A worker that comes back from a pause therefore finds every one of these refused,
+whether or not anybody has taken the task over yet. Beginning an effect carries
+the same condition, because that is the last moment it can be prevented.
+
+**What has already happened is recorded without asking.** The ledger's record of
+an effect and the outcome of its measurement are not fenced. Each is written
+under a key no other attempt overwrites, and refusing the record of an effect
+that a worker performed as it lost its lease would only make the next attempt
+perform it again.
+
+*Tested by:* `TestAWorkerWithoutItsLeaseChangesNothing`,
+`TestACompletionWaitsForTheSweepThatDecidesIt`, `TestARenewalIsForOneAttempt`,
+`TestNoEffectBeginsWithoutTheLease`,
+`TestAnEffectPerformedAsTheLeaseWentIsStillRecorded`, and
+`TestNoInterleavingBreaksRecovery`, which runs crash experiments with
+sub-second leases while writing off live workers at random.
 
 ---
 
@@ -190,7 +219,7 @@ not read, and a fault type that would change nothing at its trigger point.
 |---|---|---|
 | `after-task-lease` | claimed, not started | crash, latency, http-error, db-disconnect |
 | `after-task-start` | started, handler not entered | crash, latency, http-error, db-disconnect |
-| `after-effect` | an effect performed, nothing recorded; `target.effect` picks one by name | crash, latency, http-error, db-disconnect |
+| `after-effect` | an effect performed; a crash strikes before it is recorded, the others after. `target.effect` picks one by name | crash, latency, http-error, db-disconnect |
 | `before-task-ack` | handler returned, outcome not recorded | all |
 | `after-task-finish` | outcome recorded | crash, latency, duplicate-delivery |
 
@@ -294,11 +323,22 @@ it is least likely to be. Instead the task's lease is expired, the worker
 discovers the loss when it tries to record its outcome, and its result is
 discarded.
 
-**Consequence:** a cancelled run may still have one handler running, for up to
-its remaining timeout. Its side effects still happen.
+**Consequence:** a cancelled run may still have a handler running until its
+worker next renews the lease, finds it gone and cancels the handler's context. An
+effect it has begun still happens. It can begin no other through `Do` or
+`DoUnprotected`.
+
+**A handler that ignores its context cannot be stopped.** ReLab can refuse to
+record what it returns and refuse it further effects through `Do`; what it does
+by calling an API directly goes on until its process ends. `relab worker` does
+not kill itself over one handler, since it may be executing others. The worker
+processes of an experiment exist for nothing else: if whoever started them dies,
+they cancel the run, then their handlers, and one whose handler has not stopped a
+lease duration later is killed.
 
 *Tested by:* `TestCancelRunEndsEveryUnstartedTask`,
-`TestCancelledRunsInFlightTaskIsNotRequeued`.
+`TestCancelledRunsInFlightTaskIsNotRequeued`,
+`TestAnAbandonedWorkerIsRevokedThenStopped`.
 
 ---
 
