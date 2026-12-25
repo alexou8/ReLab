@@ -54,7 +54,7 @@ reads; it cannot write; it holds no state. Vercel serves it well and costs
 nothing at this size.
 
 **The default deployment has no backend at all.** With `RELAB_API_URL` unset the
-dashboard serves a recording of five real runs, exported from a real database
+dashboard serves a recording of real runs, exported from a real database
 (§4). That is the deployment a reviewer sees, and it is honest about being a
 recording on every page.
 
@@ -76,6 +76,17 @@ docker compose exec api relab run /examples/data-pipeline.yaml --detach
 docker compose kill worker-2          # while it is in flight
 docker compose exec api relab runs list
 ```
+
+The two-outcome experiment on its own, against a database of its own, needs no
+timing by hand:
+
+```bash
+docker compose run --rm --build demo
+docker compose --profile demo down    # afterwards
+```
+
+Every port is published on `127.0.0.1`. The stack has a well-known database
+password and no API tokens, so do not change that without changing both.
 
 The compose stack deliberately compresses the recovery timings — a 6s lease
 rather than 30s — so that a reviewer sees recovery happen rather than waiting
@@ -143,22 +154,40 @@ browser never learns it.
 ## 4. The recording
 
 `web/src/demo/snapshot.json` is the output of `relab export`, produced by
-`scripts/record-demo.sh`:
+`scripts/record-demo.sh`. The script runs scenarios against a real database with
+real worker processes, SIGKILLs some of them, and exports what the database then
+held, in the shapes the read API serves.
+
+The public recording is made by the `record demo` workflow, never on someone's
+machine. The script refuses a modified checkout, because the recording names the
+commit that made it, and refuses to write the committed file anywhere but Linux,
+because elsewhere a crash is not a SIGKILL. The workflow uploads the file and
+commits nothing. To publish a new one:
 
 ```bash
-RELAB_DSN=postgres://... ./scripts/record-demo.sh
+gh run download <run-id> --name demo-snapshot --dir /tmp/relab-demo
+cp /tmp/relab-demo/snapshot.json web/src/demo/snapshot.json
+npm --prefix web run build && npm --prefix web test
+npm --prefix web run capture          # re-records the README's GIF from it
 ```
 
-It runs five scenarios against a real database with real worker processes —
-including two that SIGKILL a worker — and exports what the database then held,
-in exactly the shapes the read API serves. Regenerating it is one command, which
-is the only way "this is a recording of what happened" stays a checkable claim
-rather than a promise.
+Then look at it, and commit both. Run ids change with every recording, so link to
+`/#experiment` rather than to a run.
 
-The runs it contains, in the order the dashboard lists them:
+For a private recording to develop against:
+
+```bash
+RELAB_ALLOW_LOCAL=1 OUT=/tmp/snapshot.json RELAB_DSN=postgres://... ./scripts/record-demo.sh
+cd web && RELAB_SNAPSHOT_FILE=/tmp/snapshot.json npm run dev
+```
+
+The runs the script records, in the order the dashboard lists them. A recording
+made before the experiment existed lacks the first row, and the landing page then
+shows its single recovered run instead:
 
 | Run | What it shows |
 |---|---|
+| `worker-crash-unprotected` | The control: the same crash as the next row, with the charge made outside the ledger. The run succeeds, the customer is charged twice, and `duplicate_effects` **fails** |
 | `worker-crash-after-effect` | A worker killed after performing a side effect but before acknowledging the task. The task recovers on another worker and the effect is **not** repeated |
 | `worker-crash-during-analyze` | A worker killed mid-task. Lease expiry, requeue, completion elsewhere |
 | `duplicate-delivery-on-charge` | The same task delivered twice. The ledger suppresses the second effect |

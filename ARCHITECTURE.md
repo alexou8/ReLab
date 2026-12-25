@@ -29,8 +29,9 @@ It is a reliability testing and replay tool. It is not a Temporal replacement.
                           └ lease renewal loop
 ```
 
-Every arrow is a SQL connection. There is no message bus, no service mesh, and
-no RPC between ReLab processes. Processes coordinate only through the database,
+Every arrow into PostgreSQL is a SQL connection; the one from the dashboard to
+the API is HTTP. There is no message bus, no service mesh, and no RPC between
+ReLab processes. Processes coordinate only through the database,
 which is what makes a crashed process indistinguishable from a slow one and
 forces recovery down the path that also works when a machine loses power.
 
@@ -159,22 +160,30 @@ helps a legitimate caller. The full error is logged with the request id.
 
 ## Authentication and authorisation
 
-**There is none in v1.** This is a deliberate scope decision, not an oversight,
-and `SECURITY.md` states the threat model it implies. The intended deployment is
-a developer's machine or a CI runner on a private network.
+The read API takes shared bearer tokens in two roles, `viewer` and `operator`,
+from `RELAB_API_TOKENS`. `/healthz` and `/readyz` stay open for probes. With no
+tokens configured the server only binds loopback, unless
+`RELAB_INSECURE_NO_AUTH=true` says otherwise.
+
+There are no accounts, sessions, expiry or per-token audit trail. That is a
+deliberate scope decision and `SECURITY.md` states the threat model it implies.
+The intended deployment is a developer's machine or a private network. The CLI
+does not go through the API: it needs a DSN, and whoever holds that has
+everything.
 
 ## Frontend architecture
 
-Next.js 15 App Router, server components only. Every fetch happens on the server
+Next.js 15 App Router, server components by default. Every fetch happens on the server
 during rendering, so the browser never talks to the API and there is no
-credential in the page. There is no client-side state management because there
-is no client-side state: the dashboard reads, and it does not write.
+credential in the page. The dashboard reads, and it does not write.
 
 Pages are `force-dynamic`. A cached dashboard would be actively misleading
 during the one thing it exists to observe.
 
-One client component exists, `nav.tsx`, and it is one so the current section can
-carry `aria-current`. Filters on the runs list and the timeline are links
+Two client components exist. `nav.tsx` is one so the current section can carry
+`aria-current`. `experiment.tsx` is one so the two-outcome comparison can be
+stepped through; its data arrives from the server and it renders the outcome
+without JavaScript. Filters on the runs list and the timeline are links
 carrying query parameters rather than controls: a filtered view is then a URL
 that can be sent to whoever is being asked to look, and the page needs no
 JavaScript to produce one.
@@ -232,7 +241,7 @@ windows, which is also what an operator tuning recovery latency needs.
 ## Deployment
 
 `docker compose up` brings up PostgreSQL, the control plane, three individually
-killable workers, and the dashboard. One image serves the control plane and the
+killable workers, and the dashboard, all published on loopback only. One image serves the control plane and the
 workers; the command decides which it is. Both run as non-root.
 
 Migrations run on start-up under an advisory lock, so the processes cannot race
@@ -248,13 +257,19 @@ whole picture and the parts of it that are not reassuring.
 
 ## CI/CD
 
-Three GitHub Actions jobs:
+Five GitHub Actions jobs on every push:
 
 1. **check** — gofmt, `go mod tidy` cleanliness, `go vet`, golangci-lint, and
    `go test -race ./...` against a real PostgreSQL service.
 2. **scenarios** — every file in `examples/scenarios/` as a regression suite,
    discovered from the directory so adding a file adds a CI case.
 3. **process** — the suite that spawns real worker binaries and SIGKILLs them.
+4. **web** — the dashboard's typecheck, build and Playwright tests, against the
+   committed recording and a synthetic fixture.
+5. **windows** — `go build` and `go vet`. It runs no tests.
+
+`record-demo.yml` makes the public recording from a clean checkout and uploads
+it as an artifact; `docs/deployment.md` §4 says how it gets into the repository.
 
 ## Scalability
 
@@ -291,4 +306,4 @@ durability, and operating it means operating a database.
 | At-least-once | Simple, honest recovery | Duplicate effects possible in one window |
 | Pure reducer | Replay that cannot lie | Cannot reconstruct unrecorded behaviour |
 | Real fault injection | Tests the actual recovery path | Crash scenarios need spawned processes |
-| No auth in v1 | Smaller surface to get right | Cannot be exposed to a network |
+| Shared API tokens, no accounts | Smaller surface to get right | No per-person identity, expiry or audit trail |

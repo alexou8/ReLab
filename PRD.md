@@ -225,6 +225,6 @@ they were measured on — not that they hit a particular figure. See
 
 ## Future considerations
 
-The `queue.Queue` interface exists so a broker can be added without changing the
-engine. The payload version field exists so event schemas can evolve. Neither is
-used in v1, and both are cheap enough to be worth having.
+A broker would sit behind a `queue.Queue` interface, which is planned and not
+written: v1 claims straight from PostgreSQL. The payload version field does exist,
+so event schemas can evolve.
