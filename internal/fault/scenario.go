@@ -52,6 +52,11 @@ type Fault struct {
 	// drawn from the seeded RNG. It is supported for exploratory runs and
 	// refused in CI, where scenarios must use an explicit At.
 	Probability float64 `yaml:"probability,omitempty"`
+	// Optional marks a fault that need not fire. Without it a fault with an
+	// explicit At must be seen in the journal, on the task and attempt it names,
+	// or the scenario fails: a test whose fault never happened has passed
+	// nothing.
+	Optional bool `yaml:"optional,omitempty"`
 	// Params carries type-specific settings, such as the status code for
 	// http-error or the delay for latency.
 	Params map[string]any `yaml:"params,omitempty"`
@@ -63,6 +68,9 @@ type Target struct {
 	Task     string `yaml:"task,omitempty"`
 	Attempt  int    `yaml:"attempt,omitempty"`
 	Workflow string `yaml:"workflow,omitempty"`
+	// Effect narrows an after-effect fault to one effect, by the operation name
+	// the handler gives Do or DoUnprotected.
+	Effect string `yaml:"effect,omitempty"`
 }
 
 // Assertions are the properties a scenario claims should hold after the run.
@@ -137,12 +145,27 @@ func (s *Scenario) validate() error {
 		case f.At != "" && f.Probability != 0:
 			problems = append(problems, fmt.Sprintf(
 				"%s: set at: or probability:, not both", where))
+		case f.At == BeforeClaim:
+			problems = append(problems, fmt.Sprintf("%s: %s is not implemented in this build: "+
+				"before a claim there is no task for the fault to belong to", where, BeforeClaim))
 		case f.At != "" && !f.At.Known():
 			problems = append(problems, fmt.Sprintf("%s: unknown trigger point %q (known points: %s)",
 				where, f.At, strings.Join(PointNames(), ", ")))
 		case f.Probability < 0 || f.Probability > 1:
 			problems = append(problems, fmt.Sprintf(
 				"%s: probability must be between 0 and 1, got %v", where, f.Probability))
+		}
+		if f.Type.Known() && f.At.Known() && !f.Type.Supports(f.At) {
+			problems = append(problems, fmt.Sprintf(
+				"%s: %s cannot be injected at %s: it would be recorded and change nothing",
+				where, f.Type, f.At))
+		}
+		if f.Target.Effect != "" && f.At != AfterEffect {
+			problems = append(problems, fmt.Sprintf(
+				"%s: target.effect only selects anything at: %s", where, AfterEffect))
+		}
+		if err := f.checkParams(); err != nil {
+			problems = append(problems, fmt.Sprintf("%s: %v", where, err))
 		}
 		if f.Target.Attempt < 0 {
 			problems = append(problems, fmt.Sprintf("%s: target attempt must not be negative", where))

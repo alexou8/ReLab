@@ -163,6 +163,43 @@ What it does not reconstruct:
 
 ---
 
+## Fault injection
+
+**A scenario passes only if its faults happened.** A fault with an explicit
+`at:` must be found in the journal, fired by that rule, at that point, on the
+task and attempt it names; otherwise the `required_faults` check fails whatever
+the scenario asserts. `optional: true` opts a fault out, and
+probability-driven faults are never required, because not firing is one of their
+outcomes.
+
+What cannot fire is refused before a run is created: an unknown task or
+workflow, an attempt beyond the step's `max_attempts`, a parameter the fault does
+not read, and a fault type that would change nothing at its trigger point.
+
+| Trigger point | When | Fault types |
+|---|---|---|
+| `after-task-lease` | claimed, not started | crash, latency, http-error, db-disconnect |
+| `after-task-start` | started, handler not entered | crash, latency, http-error, db-disconnect |
+| `after-effect` | an effect performed, nothing recorded; `target.effect` picks one by name | crash, latency, http-error, db-disconnect |
+| `before-task-ack` | handler returned, outcome not recorded | all |
+| `after-task-finish` | outcome recorded | crash, latency, duplicate-delivery |
+
+`before-claim` is named in the code and refused: before a claim there is no task
+for the fault to belong to.
+
+**The same seed makes the same draws.** Probability draws and retry jitter are
+derived from the run's seed and the place each is made, never from the run id,
+so running again with the seed a report prints repeats them. It does not repeat
+the interleaving: which worker claims what, and when, is the operating system's
+decision.
+
+*Tested by:* `TestAScenarioWhoseFaultNeverFiredFails`,
+`TestShippedCrashScenariosFailWithoutTheirCrash`, `TestEveryMatchingFaultFires`,
+`TestValidateForAWorkflow`, `TestDrawsDoNotDependOnTheRun`,
+`TestTheSameSeedGivesTheSameRetryDelays`.
+
+---
+
 ## Recovery timing
 
 These are the defaults. They are stated once, in `internal/config`, and every

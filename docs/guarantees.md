@@ -103,9 +103,14 @@ not read. The two agreeing is the evidence.
 
 Every file in `examples/scenarios/` is run by `make scenarios`, and CI discovers
 them automatically: adding a scenario adds a test. A scenario asserts the run's
-final state, lost tasks, duplicate effects, recovery time and that the fault was
-actually injected — `faults_injected` exists so a scenario cannot pass because
-nothing happened.
+final state, lost tasks, duplicate effects and recovery time.
+
+| Claim | Proved by | Where | Run with |
+|---|---|---|---|
+| A scenario whose fault never fired where it was aimed fails | `TestAScenarioWhoseFaultNeverFiredFails`, `TestShippedCrashScenariosFailWithoutTheirCrash` | `internal/assert/assert_test.go`, `test/scenarios/corpus_test.go` | `make test-unit` |
+| Every fault that matches a trigger point is applied, not only the first in the file | `TestEveryMatchingFaultFires` | `internal/fault/plan_test.go` | `make test-unit` |
+| A fault that could never fire is refused before a run exists | `TestScenarioRejectsFaultsThatCouldNeverFire`, `TestValidateForAWorkflow` | `internal/fault/plan_test.go` | `make test-unit` |
+| The same seed gives the same fault draws and retry delays in a new run | `TestDrawsDoNotDependOnTheRun`, `TestTheSameSeedGivesTheSameRetryDelays` **[pg]** | `internal/fault/plan_test.go`, `internal/engine/isolation_test.go` | `make check` |
 
 `worker-crash-unprotected.yaml` is a control and is meant to fail. It names the
 assertion that must with `expect_failures`; `relab test` still exits non-zero,

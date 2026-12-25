@@ -36,11 +36,13 @@ type Result struct {
 
 // Report is the outcome of evaluating a scenario.
 type Report struct {
-	Scenario string   `json:"scenario"`
-	Seed     int64    `json:"seed"`
-	RunID    string   `json:"run_id"`
-	Passed   bool     `json:"passed"`
-	Results  []Result `json:"results"`
+	Scenario string `json:"scenario"`
+	// Seed is the one the run used, which is the scenario's unless --seed
+	// replaced it. Passing it back to --seed repeats the run's draws.
+	Seed    int64    `json:"seed"`
+	RunID   string   `json:"run_id"`
+	Passed  bool     `json:"passed"`
+	Results []Result `json:"results"`
 
 	// ExpectedFailures is what the scenario declared must fail, and
 	// FailedAsDeclared reports that exactly those assertions did. Neither makes
@@ -73,9 +75,17 @@ type Report struct {
 // the measured count of effect executions, which the journal does not carry.
 func Evaluate(scenario *fault.Scenario, state *replay.RunState, events []event.Event,
 	effects effect.Summary) *Report {
+	return EvaluateAudited(scenario, state, events, effects, nil)
+}
+
+// EvaluateAudited is Evaluate with the journal's own audit held to as well. An
+// assertion answered from a history that could not have happened means nothing,
+// so an unsound journal fails the scenario whatever it asserts.
+func EvaluateAudited(scenario *fault.Scenario, state *replay.RunState, events []event.Event,
+	effects effect.Summary, audit *replay.Report) *Report {
 	report := &Report{
 		Scenario:          scenario.Name,
-		Seed:              scenario.Seed,
+		Seed:              state.Seed,
 		RunID:             state.RunID.String(),
 		Retries:           state.MaxRetries(),
 		LostTasks:         state.LostTasks(),
@@ -128,6 +138,16 @@ func Evaluate(scenario *fault.Scenario, state *replay.RunState, events []event.E
 			"a scenario that injects no fault proves nothing, however green it is")
 	}
 
+	report.requireFaults(scenario, state)
+	if audit != nil {
+		actual := "no findings"
+		if !audit.Match() {
+			actual = fmt.Sprintf("%d findings, first: %s", len(audit.Divergences), audit.Divergences[0])
+		}
+		report.check("journal_audit", audit.Match(), "a possible history that agrees with the state tables",
+			actual, "`relab replay` lists every finding")
+	}
+
 	if len(scenario.ExpectFailures) > 0 {
 		failed := make([]string, 0, len(report.Results))
 		for _, r := range report.Failures() {
@@ -156,6 +176,43 @@ func orNone(names []string) string {
 		return "none"
 	}
 	return strings.Join(names, ", ")
+}
+
+// requireFaults checks that every fault the scenario schedules was recorded, at
+// the point, task and attempt it names.
+//
+// It is not something a scenario opts into. faults_injected counts firings, so
+// a fault that hit the wrong task satisfies it, and both shipped crash scenarios
+// used to pass without asserting even that: a run in which nothing went wrong
+// recovers perfectly.
+func (r *Report) requireFaults(scenario *fault.Scenario, state *replay.RunState) {
+	var required int
+	var missing []string
+	for i, f := range scenario.Faults {
+		if !f.Required() {
+			continue
+		}
+		required++
+		if !slices.ContainsFunc(state.Faults, func(got replay.FaultState) bool {
+			return f.FiredAt(i+1, fault.Firing{
+				Rule: got.Rule, Type: fault.Type(got.Type), Point: fault.Point(got.Point),
+				TaskName: got.Task, Attempt: got.Attempt, Effect: got.Effect,
+			})
+		}) {
+			missing = append(missing, fmt.Sprintf("fault %d (%s) never fired", i+1, f))
+		}
+	}
+	if required == 0 {
+		return
+	}
+	actual := "every one fired"
+	if len(missing) > 0 {
+		actual = strings.Join(missing, "; ")
+	}
+	r.check("required_faults", len(missing) == 0,
+		fmt.Sprintf("all %d scheduled faults recorded where they were aimed", required), actual,
+		"a run whose fault never happened has not been tested; mark a fault `optional: true` "+
+			"if not firing is acceptable")
 }
 
 func (r *Report) check(name string, passed bool, expected, actual, detail string) {
@@ -196,6 +253,7 @@ func (r *Report) Human() string {
 		verdict = "PASS"
 	}
 	fmt.Fprintf(&b, "%s %s\n", verdict, r.Scenario)
+	fmt.Fprintf(&b, "  seed               %d\n", r.Seed)
 	if r.FailedAsDeclared {
 		fmt.Fprintf(&b, "  this scenario declares that %s must fail, and it did\n",
 			strings.Join(r.ExpectedFailures, ", "))

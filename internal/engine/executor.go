@@ -53,7 +53,11 @@ type TriggerPoints interface {
 	// fails the task, does not return at all when the fault kills the process,
 	// and returns nil otherwise.
 	Point(ctx context.Context, point string, taskName string, attempt int) error
-	// ShouldDuplicate reports whether this attempt should be executed twice.
+	// AfterEffect evaluates the instant between performing an effect and
+	// recording it, with the same contract as Point.
+	AfterEffect(ctx context.Context, effect, taskName string, attempt int) error
+	// ShouldDuplicate reports whether a duplicate-delivery fault has fired for
+	// this attempt, and is answered once per firing.
 	ShouldDuplicate(taskName string, attempt int) bool
 }
 
@@ -85,17 +89,32 @@ const (
 // trigger evaluates one point, returning the injected error if the fault fails
 // the task. A run with no scenario costs one nil check.
 func (x *Executor) trigger(ctx context.Context, runID uuid.UUID, point, taskName string, attempt int) error {
-	if x.faults == nil {
-		return nil
-	}
-	points, err := x.faults.For(ctx, runID)
-	if err != nil {
+	points, err := x.pointsFor(ctx, runID)
+	if err != nil || points == nil {
 		return err
 	}
-	if points == nil {
-		return nil
-	}
 	return points.Point(ctx, point, taskName, attempt)
+}
+
+// pointsFor returns the run's trigger points, or nil when it has none.
+func (x *Executor) pointsFor(ctx context.Context, runID uuid.UUID) (TriggerPoints, error) {
+	if x.faults == nil {
+		return nil, nil
+	}
+	return x.faults.For(ctx, runID)
+}
+
+// taskContext builds what a handler is given for one delivery of an attempt.
+func (x *Executor) taskContext(claimed ClaimedTask) *sdk.TaskContext {
+	afterEffect := func(ctx context.Context, op string) error {
+		points, err := x.pointsFor(ctx, claimed.RunID)
+		if err != nil || points == nil {
+			return err
+		}
+		return points.AfterEffect(ctx, op, claimed.Task.Name, claimed.Task.Attempt)
+	}
+	return sdk.NewTaskContext(claimed.RunID, claimed.Task.Name, claimed.Task.Attempt,
+		x.workerID, claimed.Inputs, newLedger(x.engine, claimed.Task, x.workerID, afterEffect))
 }
 
 // Execute runs one claimed task to completion and records the outcome.
@@ -158,11 +177,7 @@ func (x *Executor) Execute(ctx context.Context, claimed ClaimedTask) error {
 		return x.engine.CompleteTask(ctx, x.workerID, claimed.Task, Outcome{Err: err})
 	}
 
-	ledger := newLedger(x.engine, claimed.Task, x.workerID)
-	tc := sdk.NewTaskContext(claimed.RunID, claimed.Task.Name, claimed.Task.Attempt,
-		x.workerID, claimed.Inputs, ledger)
-
-	outcome := x.invoke(ctx, handler, tc, claimed)
+	outcome := x.invoke(ctx, handler, x.taskContext(claimed), claimed)
 	x.recordOutcome(ctx, span, claimed, outcome)
 
 	// before-task-ack fires after the handler returned and before the outcome
@@ -171,6 +186,12 @@ func (x *Executor) Execute(ctx context.Context, claimed ClaimedTask) error {
 	if err := x.trigger(ctx, claimed.RunID, pointBeforeTaskAck,
 		claimed.Task.Name, claimed.Task.Attempt); err != nil && outcome.Err == nil {
 		outcome.Err = err
+	}
+	if outcome.Err == nil {
+		// The message the queue hands out twice because the first delivery's
+		// acknowledgement was slow. The task is still held, so the journal is
+		// open and records what the second delivery was refused.
+		x.maybeDeliverTwice(ctx, handler, claimed)
 	}
 
 	if err := x.engine.CompleteTask(ctx, x.workerID, claimed.Task, outcome); err != nil {
@@ -287,12 +308,15 @@ type ledger struct {
 	executions *effect.Log
 	task       Task
 	workerID   uuid.UUID
+	// afterEffect is the fault point between an effect and its record.
+	afterEffect func(ctx context.Context, op string) error
 }
 
-func newLedger(e *Engine, task Task, workerID uuid.UUID) *ledger {
+func newLedger(e *Engine, task Task, workerID uuid.UUID,
+	afterEffect func(context.Context, string) error) *ledger {
 	return &ledger{
 		engine: e, inner: idem.New(e.db), executions: effect.NewLog(e.db),
-		task: task, workerID: workerID,
+		task: task, workerID: workerID, afterEffect: afterEffect,
 	}
 }
 
@@ -356,7 +380,12 @@ func (l *ledger) measured(key string, protected bool,
 		finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
 		defer cancel()
 		_ = l.executions.Finish(finishCtx, id, status)
-		return value, err
+		if err != nil {
+			return value, err
+		}
+		// The effect has happened and, inside Do, the ledger has not been
+		// written. A worker lost here is the case no ledger can cover.
+		return value, l.afterEffect(ctx, effect.Op(l.task.RunID, l.task.Name, key))
 	}
 }
 
@@ -398,10 +427,10 @@ func (x *Executor) recordOutcome(ctx context.Context, span trace.Span,
 //
 // This is the fault that exercises the idempotency ledger directly. A real
 // duplicate delivery is a message the queue hands out twice: the handler runs
-// again, over the same inputs, having already completed. So that is what this
+// again, over the same inputs, having already returned. So that is what this
 // does — the handler is invoked a second time with a fresh TaskContext at the
-// same attempt, and the result is discarded, because the task is already
-// recorded as finished.
+// same attempt, and the result is discarded, because the first delivery's is
+// the one being recorded.
 //
 // It deliberately does not go through the state machine. Claiming or starting
 // the task again would be refused, correctly, by the very constraints that
@@ -409,10 +438,7 @@ func (x *Executor) recordOutcome(ctx context.Context, span trace.Span,
 // handler despite them, which is exactly the position a re-delivered message
 // puts you in.
 func (x *Executor) maybeDeliverTwice(ctx context.Context, handler sdk.Handler, claimed ClaimedTask) {
-	if x.faults == nil {
-		return
-	}
-	points, err := x.faults.For(ctx, claimed.RunID)
+	points, err := x.pointsFor(ctx, claimed.RunID)
 	if err != nil || points == nil {
 		return
 	}
@@ -423,14 +449,10 @@ func (x *Executor) maybeDeliverTwice(ctx context.Context, handler sdk.Handler, c
 	x.log.WarnContext(ctx, "duplicate delivery injected: re-invoking the handler",
 		"run_id", claimed.RunID, "task", claimed.Task.Name, "attempt", claimed.Task.Attempt)
 
-	ledger := newLedger(x.engine, claimed.Task, x.workerID)
-	tc := sdk.NewTaskContext(claimed.RunID, claimed.Task.Name, claimed.Task.Attempt,
-		x.workerID, claimed.Inputs, ledger)
-
-	duplicate := x.invoke(ctx, handler, tc, claimed)
+	duplicate := x.invoke(ctx, handler, x.taskContext(claimed), claimed)
 	if duplicate.Err != nil {
-		// The duplicate's failure is not the task's: the task already
-		// succeeded and is recorded. It is logged so a scenario author can see
+		// The duplicate's failure is not the task's: the first delivery
+		// succeeded and is the one that counts. It is logged so a scenario author can see
 		// that the second delivery happened and what it did.
 		x.log.WarnContext(ctx, "duplicate delivery failed", "error", duplicate.Err)
 	}

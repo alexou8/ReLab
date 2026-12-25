@@ -42,9 +42,9 @@ func apply(ctx context.Context, f Fault) error {
 	case DBDisconnect:
 		return applyDBDisconnect()
 	case DuplicateDelivery:
-		// Nothing happens *to* the running task. A duplicate delivery is the
-		// handler being invoked a second time after the task has completed,
-		// which the executor does by consulting ShouldDuplicate.
+		// Nothing happens *to* the running attempt. A duplicate delivery is the
+		// handler being invoked a second time after it has returned, which the
+		// executor does by consulting ShouldDuplicate.
 		return nil
 	default:
 		return fmt.Errorf("fault: no injector implements %q", f.Type)
@@ -115,28 +115,17 @@ func applyDBDisconnect() error {
 	}
 }
 
-// ShouldDuplicate reports whether a duplicate-delivery fault applies to a task.
-// The worker consults it at claim time and executes the task a second time,
-// which is what exercises the idempotency ledger.
+// ShouldDuplicate reports whether a duplicate-delivery fault has fired for this
+// attempt and has not been acted on yet. Asking consumes the answer, so one
+// firing is one second delivery.
 func (i *Injector) ShouldDuplicate(taskName string, attempt int) bool {
-	return i.hasFault(DuplicateDelivery, taskName, attempt)
-}
-
-func (i *Injector) hasFault(typ Type, taskName string, attempt int) bool {
-	if i == nil || i.scenario == nil {
+	if i == nil {
 		return false
 	}
-	for _, f := range i.scenario.Faults {
-		if f.Type != typ {
-			continue
-		}
-		if f.Target.Task != "" && f.Target.Task != taskName {
-			continue
-		}
-		if f.Target.Attempt != 0 && f.Target.Attempt != attempt {
-			continue
-		}
-		return true
-	}
-	return false
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	key := delivery{taskName, attempt}
+	due := i.due[key]
+	delete(i.due, key)
+	return due
 }

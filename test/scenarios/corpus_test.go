@@ -18,7 +18,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
+	"github.com/alexou8/relab/internal/assert"
+	"github.com/alexou8/relab/internal/effect"
 	"github.com/alexou8/relab/internal/fault"
+	"github.com/alexou8/relab/internal/replay"
 	"github.com/alexou8/relab/internal/testsupport"
 )
 
@@ -185,4 +190,37 @@ func (w *testWriter) Write(p []byte) (int, error) {
 		}
 	}
 	return len(p), nil
+}
+
+// TestShippedCrashScenariosFailWithoutTheirCrash evaluates each shipped crash
+// scenario against a clean run of its workflow. Before required faults existed
+// both passed: every other assertion holds perfectly well when nothing went
+// wrong.
+func TestShippedCrashScenariosFailWithoutTheirCrash(t *testing.T) {
+	root := testsupport.ModuleRoot(t)
+	clean := &replay.RunState{RunID: uuid.New(), Status: replay.StatusSucceeded}
+	checked := 0
+	files, err := filepath.Glob(filepath.Join(root, "examples", "scenarios", "*.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		scenario, err := fault.LoadScenario(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !scenario.NeedsSeparateWorkers() {
+			continue
+		}
+		checked++
+		report := assert.Evaluate(scenario, clean, nil, effect.Summary{Executions: 1})
+		if report.Passed || !slices.ContainsFunc(report.Failures(), func(r assert.Result) bool {
+			return r.Name == "required_faults"
+		}) {
+			t.Errorf("%s passes on a run in which no worker was killed", scenario.Name)
+		}
+	}
+	if checked < 2 {
+		t.Fatalf("found %d crash scenarios, want at least 2", checked)
+	}
 }

@@ -239,3 +239,60 @@ func TestEvaluateExpectedFailures(t *testing.T) {
 		})
 	}
 }
+
+// TestAScenarioWhoseFaultNeverFiredFails: a run in which nothing went wrong
+// recovers perfectly, and used to be reported as evidence that recovery works.
+func TestAScenarioWhoseFaultNeverFiredFails(t *testing.T) {
+	sc := scenario(fault.Assertions{RunStatus: replay.StatusSucceeded})
+	sc.Faults = []fault.Fault{{
+		Type: fault.WorkerCrash, At: fault.AfterTaskStart,
+		Target: fault.Target{Task: "analyze", Attempt: 1},
+	}}
+	fired := replay.FaultState{
+		Type: "worker-crash", Point: "after-task-start", Task: "analyze", Rule: 1, Attempt: 1,
+	}
+	wrongTask, wrongAttempt := fired, fired
+	wrongTask.Task, wrongAttempt.Attempt = "import", 2
+
+	for _, tc := range []struct {
+		name   string
+		faults []replay.FaultState
+		pass   bool
+	}{
+		{"it fired where it was aimed", []replay.FaultState{fired}, true},
+		{"nothing fired", nil, false},
+		{"it fired on another task", []replay.FaultState{wrongTask}, false},
+		{"it fired on another attempt", []replay.FaultState{wrongAttempt}, false},
+	} {
+		state := recoveredState()
+		state.Faults = tc.faults
+		if got := assert.Evaluate(sc, state, nil, effect.Summary{}); got.Passed != tc.pass {
+			t.Errorf("%s: passed=%v, want %v: %+v", tc.name, got.Passed, tc.pass, got.Results)
+		}
+	}
+
+	sc.Faults[0].Optional = true
+	state := recoveredState()
+	state.Faults = nil
+	if got := assert.Evaluate(sc, state, nil, effect.Summary{}); !got.Passed {
+		t.Errorf("an optional fault was required: %+v", got.Failures())
+	}
+}
+
+func TestTheReportNamesTheSeedTheRunUsed(t *testing.T) {
+	state := recoveredState()
+	state.Seed = 777
+	report := assert.Evaluate(scenario(fault.Assertions{}), state, nil, effect.Summary{})
+	if report.Seed != 777 || !strings.Contains(report.Human(), "777") {
+		t.Fatalf("the run used seed 777 and the report says %d:\n%s", report.Seed, report.Human())
+	}
+}
+
+func TestAnUnsoundJournalFailsWhateverIsAsserted(t *testing.T) {
+	audit := &replay.Report{Divergences: []replay.Divergence{{Seq: 4, Category: replay.CategoryIllegalTransition}}}
+	report := assert.EvaluateAudited(scenario(fault.Assertions{RunStatus: replay.StatusSucceeded}),
+		recoveredState(), nil, effect.Summary{}, audit)
+	if report.Passed || report.Failures()[0].Name != "journal_audit" {
+		t.Fatalf("a journal that does not audit passed: %+v", report.Results)
+	}
+}

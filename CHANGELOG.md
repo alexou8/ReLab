@@ -18,6 +18,14 @@ each such change is listed here:
 
 ### Added
 
+- **Scenarios prove their faults happened.** Every fault with an explicit `at:`
+  must be found in the journal on the task and attempt it names, or the scenario
+  fails; `optional: true` opts out. Task names, attempts, parameters and
+  type/point combinations are validated before a run is created. `before-claim`,
+  which was accepted and never evaluated, is refused.
+- An `after-effect` trigger point, between an effect and its record, and
+  `duplicate-delivery` at `before-task-ack`.
+
 - **Replay audit.** `relab replay` now checks that the journal describes a
   possible history and agrees with the state tables, names the first offending
   sequence number, and exits non-zero when it does not. It used to compare the

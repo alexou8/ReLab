@@ -21,11 +21,13 @@ package effect
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/alexou8/relab/internal/store"
+	"github.com/alexou8/relab/sdk"
 )
 
 // Status is what is known about one execution.
@@ -56,6 +58,12 @@ type Execution struct {
 	Status     Status
 	StartedAt  time.Time
 	FinishedAt *time.Time
+}
+
+// Op returns the operation name an effect key was built from: the part after
+// the run and the task, which is what the handler called the effect.
+func Op(runID uuid.UUID, taskName, key string) string {
+	return strings.TrimPrefix(key, sdk.IdempotencyKey(runID, taskName, ""))
 }
 
 // Summary is what a run's executions add up to.

@@ -82,6 +82,10 @@ func newTestCmd(g *global) *cobra.Command {
 				return err
 			}
 
+			if err := scenario.ValidateFor(def); err != nil {
+				return err
+			}
+
 			// A scenario that kills the worker process cannot be injected in the
 			// process that is also driving and asserting on the run: killing
 			// the test is not a test. Those scenarios are run against spawned
@@ -186,7 +190,7 @@ func evaluateRun(ctx context.Context, eng *engine.Engine, scenario *fault.Scenar
 	if err != nil {
 		return nil, err
 	}
-	state, err := replay.Reduce(runID, events)
+	state, audit, err := replay.AuditRun(ctx, eng.DB(), runID)
 	if err != nil {
 		return nil, err
 	}
@@ -197,7 +201,7 @@ func evaluateRun(ctx context.Context, eng *engine.Engine, scenario *fault.Scenar
 	if err != nil {
 		return nil, err
 	}
-	return assert.Evaluate(scenario, state, events, effects), nil
+	return assert.EvaluateAudited(scenario, state, events, effects, audit), nil
 }
 
 // runScenarioPooled executes one run against spawned workers and evaluates the

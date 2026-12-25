@@ -66,6 +66,9 @@ func newRunCmd(g *global) *cobra.Command {
 							"workers to kill", scenario.Name, scenarioPath)
 				}
 				opts.ScenarioName, opts.ScenarioHash = scenario.Name, scenario.Hash
+				if err := scenario.ValidateFor(def); err != nil {
+					return err
+				}
 				if seed == 0 {
 					opts.Seed = scenario.Seed
 				}

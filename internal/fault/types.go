@@ -1,5 +1,7 @@
 package fault
 
+import "slices"
+
 // Type names a fault this build can inject.
 type Type string
 
@@ -77,30 +79,54 @@ type Point string
 
 // The trigger points.
 const (
-	BeforeClaim     Point = "before-claim"
-	AfterTaskLease  Point = "after-task-lease"
-	AfterTaskStart  Point = "after-task-start"
+	// BeforeClaim is DECLARED BUT NOT IMPLEMENTED. A fault belongs to a run and
+	// a task, and before the claim a worker has neither. Scenarios naming it are
+	// rejected: they used to be accepted, and the fault never fired.
+	BeforeClaim    Point = "before-claim"
+	AfterTaskLease Point = "after-task-lease"
+	AfterTaskStart Point = "after-task-start"
+	// AfterEffect is the instant an effect has been performed and nothing has
+	// recorded it: inside TaskContext.Do before the ledger is written, or just
+	// after a DoUnprotected body returns. It is the window at-least-once
+	// delivery cannot close.
+	AfterEffect     Point = "after-effect"
 	BeforeTaskAck   Point = "before-task-ack"
 	AfterTaskFinish Point = "after-task-finish"
 )
 
-var knownPoints = map[Point]struct{}{
-	BeforeClaim: {}, AfterTaskLease: {}, AfterTaskStart: {},
-	BeforeTaskAck: {}, AfterTaskFinish: {},
+// evaluatedPoints is every point the executor evaluates.
+var evaluatedPoints = []Point{
+	AfterTaskLease, AfterTaskStart, AfterEffect, BeforeTaskAck, AfterTaskFinish,
 }
 
 // Known reports whether p is a trigger point this build implements.
 func (p Point) Known() bool {
-	_, ok := knownPoints[p]
-	return ok
+	return slices.Contains(evaluatedPoints, p)
+}
+
+// Supports reports whether a fault of type t means anything at point p. A
+// combination that does not is rejected when the scenario is read: the
+// alternative is a fault that is recorded as injected and changes nothing.
+func (t Type) Supports(p Point) bool {
+	switch t {
+	case DuplicateDelivery:
+		// There is nothing to deliver twice until the handler has run once.
+		return p == BeforeTaskAck || p == AfterTaskFinish
+	case HTTPError, DBDisconnect:
+		// Once the outcome is recorded there is no attempt left to fail.
+		return p.Known() && p != AfterTaskFinish
+	default:
+		return p.Known()
+	}
 }
 
 func (p Point) String() string { return string(p) }
 
 // PointNames lists the trigger points, for error messages.
 func PointNames() []string {
-	return []string{
-		string(BeforeClaim), string(AfterTaskLease), string(AfterTaskStart),
-		string(BeforeTaskAck), string(AfterTaskFinish),
+	names := make([]string, 0, len(evaluatedPoints))
+	for _, p := range evaluatedPoints {
+		names = append(names, string(p))
 	}
+	return names
 }
