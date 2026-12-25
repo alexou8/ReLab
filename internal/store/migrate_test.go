@@ -2,6 +2,9 @@ package store_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"maps"
 	"strings"
 	"testing"
 
@@ -112,5 +115,61 @@ func TestOpenDoesNotLeakPassword(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), password) {
 		t.Fatalf("error message leaked the password: %v", err)
+	}
+}
+
+// TestIsolatingRunsLeavesFinishedOnesAlone applies migration 004 to a database
+// with runs in it. Its lock keeps every worker from claiming and recording until
+// it commits, so it may not do work for each run there has ever been.
+func TestIsolatingRunsLeavesFinishedOnesAlone(t *testing.T) {
+	db := testsupport.DB(t)
+	migrations, err := store.LoadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rollback := errors.New("done")
+	err = db.InTx(context.Background(), func(ctx context.Context, tx store.Conn) error {
+		// A schema of its own, so the migrations can be applied up to a point.
+		if _, err := tx.Exec(ctx, `CREATE SCHEMA before; SET LOCAL search_path = before`); err != nil {
+			return err
+		}
+		for _, m := range migrations {
+			if m.Version == 4 {
+				if _, err := tx.Exec(ctx, `
+					INSERT INTO workflows (id, name, version, definition_yaml, definition_hash)
+					VALUES ('00000000-0000-0000-0000-000000000001', 'w', 1, '', '');
+					INSERT INTO runs (id, workflow_id, status, scenario_name, seed, completed_at)
+					SELECT gen_random_uuid(), '00000000-0000-0000-0000-000000000001', status, 's', 1,
+					       CASE WHEN status = 'SUCCEEDED' THEN now() END
+					FROM unnest(ARRAY['QUEUED', 'RUNNING', 'SUCCEEDED']) status;
+					INSERT INTO events (run_id, seq, type, payload)
+					SELECT id, 1, 'RUN_CREATED', '{"v": 1, "scenario_hash": "abc"}' FROM runs`); err != nil {
+					return err
+				}
+			}
+			if _, err := tx.Exec(ctx, m.SQL); err != nil {
+				return fmt.Errorf("migration %d: %w", m.Version, err)
+			}
+		}
+		rows, err := tx.Query(ctx, `SELECT status, coalesce(scenario_hash, '') FROM runs`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		got := map[string]string{}
+		for rows.Next() {
+			var status, hash string
+			if err := rows.Scan(&status, &hash); err != nil {
+				return err
+			}
+			got[status] = hash
+		}
+		if want := map[string]string{"QUEUED": "abc", "RUNNING": "abc", "SUCCEEDED": ""}; !maps.Equal(got, want) {
+			t.Errorf("scenario hashes are %v, want %v: runs that can still be claimed, and no others", got, want)
+		}
+		return rollback
+	})
+	if !errors.Is(err, rollback) {
+		t.Fatal(err)
 	}
 }
