@@ -57,7 +57,7 @@ func (r *LabRunner) Run(ctx context.Context, faults []fault.Fault) (*Trial, erro
 }
 
 func (r *LabRunner) trial(out *lab.Outcome, faults []fault.Fault) *Trial {
-	t := &Trial{RunID: out.RunID.String(), Repeats: map[EffectID]int{}}
+	t := &Trial{RunID: out.RunID.String(), Repeated: map[EffectID][]Execution{}}
 	for i, f := range faults {
 		t.Fired = append(t.Fired, assert.Fired(f, i+1, out.State.Faults))
 	}
@@ -96,7 +96,7 @@ func (r *LabRunner) trial(out *lab.Outcome, faults []fault.Fault) *Trial {
 		add(NoLostTasks, subject, "%d tasks were accepted and never completed: %s", lost, subject)
 	}
 
-	performed := map[EffectID][]int{}
+	performed := map[EffectID][]Execution{}
 	var order []EffectID
 	byAttempt := map[string]map[int][]Effect{}
 	for _, e := range out.Effects {
@@ -108,7 +108,7 @@ func (r *LabRunner) trial(out *lab.Outcome, faults []fault.Fault) *Trial {
 			if performed[id] == nil {
 				order = append(order, id)
 			}
-			performed[id] = append(performed[id], e.Attempt)
+			performed[id] = append(performed[id], Execution{e.Attempt, e.Protected})
 		}
 		if byAttempt[e.TaskName] == nil {
 			byAttempt[e.TaskName] = map[int][]Effect{}
@@ -120,8 +120,12 @@ func (r *LabRunner) trial(out *lab.Outcome, faults []fault.Fault) *Trial {
 	}
 	for _, id := range order {
 		if n := len(performed[id]); n > 1 {
-			t.Repeats[id] = n - 1
-			add(NoDuplicateEffects, id.Task+"/"+id.Op, "%s of %s happened %d times, in attempts %v", id.Op, id.Task, n, performed[id])
+			t.Repeated[id] = performed[id]
+			attempts := make([]int, 0, n)
+			for _, e := range performed[id] {
+				attempts = append(attempts, e.Attempt)
+			}
+			add(NoDuplicateEffects, id.Task+"/"+id.Op, "%s of %s happened %d times, in attempts %v", id.Op, id.Task, n, attempts)
 		}
 	}
 	if !out.Audit.Match() {

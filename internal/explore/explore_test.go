@@ -23,6 +23,9 @@ type fake struct {
 	attempts []explore.Attempt
 	// breaks returns the invariant a set of faults breaks, or "".
 	breaks func(faults []fault.Fault, call int) string
+	// executions, if given, are those of the effect that is repeated. Otherwise
+	// attempts 1 and 2 performed it the way the first did.
+	executions []explore.Execution
 
 	mu    sync.Mutex
 	calls int
@@ -61,7 +64,12 @@ func (f *fake) Run(_ context.Context, faults []fault.Fault) (*explore.Trial, err
 		}}
 		broken = invariant
 		if broken == explore.NoDuplicateEffects {
-			t.Repeats = map[explore.EffectID]int{{Task: "charge", Op: "pay"}: 1}
+			executions := f.executions
+			if executions == nil {
+				protected := f.attempts[1].Effects[0].Protected
+				executions = []explore.Execution{{Attempt: 1, Protected: protected}, {Attempt: 2, Protected: protected}}
+			}
+			t.Repeated = map[explore.EffectID][]explore.Execution{{Task: "charge", Op: "pay"}: executions}
 		}
 	}
 	return t, nil
@@ -218,6 +226,46 @@ func TestTheKnownWindowIsAHazardOnlyWhenItIsTheKnownWindow(t *testing.T) {
 	}
 	if got := verdictOf(true, fault.BeforeTaskAck); got != explore.Failed {
 		t.Errorf("a recorded effect repeated is %s, want a failure: the ledger did not work", got)
+	}
+}
+
+// TestAHazardIsJudgedByWhatTheRunDid: the points come from the clean run, and the
+// attempt that recovers from a crash may behave otherwise. The crash at the
+// first attempt's record excuses that attempt's execution and no other.
+func TestAHazardIsJudgedByWhatTheRunDid(t *testing.T) {
+	for name, c := range map[string]struct {
+		executions []explore.Execution
+		want       explore.Verdict
+	}{
+		"the window":              {[]explore.Execution{{Attempt: 1, Protected: true}, {Attempt: 2, Protected: true}}, explore.Hazard},
+		"retried outside of Do":   {[]explore.Execution{{Attempt: 1, Protected: true}, {Attempt: 2}}, explore.Failed},
+		"first outside of Do":     {[]explore.Execution{{Attempt: 1}, {Attempt: 2, Protected: true}}, explore.Failed},
+		"repeated once more":      {[]explore.Execution{{Attempt: 1, Protected: true}, {Attempt: 2, Protected: true}, {Attempt: 3, Protected: true}}, explore.Failed},
+		"repeated by another one": {[]explore.Execution{{Attempt: 2, Protected: true}, {Attempt: 3, Protected: true}}, explore.Failed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := &fake{attempts: threeSteps(true), executions: c.executions, breaks: func(faults []fault.Fault, _ int) string {
+				if hits(faults, "charge", 1, fault.AfterEffect) {
+					return explore.NoDuplicateEffects
+				}
+				return ""
+			}}
+			opts := options()
+			opts.SkipPairs = true
+			result, err := explore.Explore(context.Background(), f, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range result.Points {
+				if p.Verdict != explore.Passed && p.Verdict != c.want {
+					t.Errorf("%v is judged %s, want %s", p.Points, p.Verdict, c.want)
+				}
+			}
+			report := explore.NewReport("w", 1, 1, result)
+			if report.Counts["points"][c.want] != 1 {
+				t.Errorf("the points came to %v, want one %s", report.Counts["points"], c.want)
+			}
+		})
 	}
 }
 

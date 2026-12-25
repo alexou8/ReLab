@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -115,5 +116,25 @@ func TestWorkerCommandsDoNotShareAnEnvironment(t *testing.T) {
 	second.Env = append(second.Env, "WHOSE=second")
 	if got := first.Env[len(first.Env)-1]; got != "WHOSE=first" {
 		t.Errorf("one command's environment says %s after another's was extended", got)
+	}
+}
+
+// TestAFailureIsReproducedUnderTheConditionsItWasFoundIn gives the printed command
+// to the command it names.
+func TestAFailureIsReproducedUnderTheConditionsItWasFoundIn(t *testing.T) {
+	words := strings.Fields(reproduction("w.yaml", "relab-failures/f.yaml", 5, 90*time.Second))
+	cmd := newTestCmd(&global{})
+	if err := cmd.ParseFlags(words[2:]); err != nil {
+		t.Fatal(err)
+	}
+	for flag, want := range map[string]string{
+		"scenario": "relab-failures/f.yaml", "workers": "5", "timeout": "1m30s",
+	} {
+		if got := cmd.Flags().Lookup(flag).Value.String(); got != want {
+			t.Errorf("--%s is %s, want %s", flag, got, want)
+		}
+	}
+	if got := cmd.Flags().Args(); !slices.Equal(got, []string{"w.yaml"}) {
+		t.Errorf("it runs %v", got)
 	}
 }

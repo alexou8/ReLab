@@ -82,9 +82,7 @@ func newExploreCmd(g *global, version string) *cobra.Command {
 			}
 			target := explore.Target{
 				Dir: outDir, Workflow: workflowRef, Seed: seed,
-				Command: func(path string) string {
-					return fmt.Sprintf("relab test %s --scenario %s", args[0], filepath.ToSlash(path))
-				},
+				Command: func(path string) string { return reproduction(args[0], path, workers, timeout) },
 			}
 			if minimize != "" {
 				return runMinimize(cmd, g, runner, minimize, target, opts)
@@ -231,4 +229,12 @@ func exitWith(code int) error {
 		return nil
 	}
 	return ExitError{code}
+}
+
+// reproduction is the command that runs a failure again, with the workers and
+// the time it was found under. A run that broke for want of either does not
+// break without.
+func reproduction(workflow, scenarioPath string, workers int, timeout time.Duration) string {
+	return fmt.Sprintf("relab test %s --scenario %s --workers %d --timeout %s",
+		workflow, filepath.ToSlash(scenarioPath), workers, timeout)
 }

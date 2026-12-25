@@ -6,7 +6,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/alexou8/relab/relabtest"
 	"github.com/alexou8/relab/sdk"
@@ -48,11 +50,21 @@ func TestExploreReportsWhatBroke(t *testing.T) {
 	}
 	report := relabtest.Explore(t, file, relabtest.Options{
 		SkipPairs: true, AllowBroken: true, Confirm: 1, FailuresDir: t.TempDir(),
+		Workers: 3, Timeout: 50 * time.Second,
 	})
 	// After the effect, after the handler, and delivered twice.
 	if len(report.Failures) != 3 || !report.Complete {
 		t.Errorf("%d failures, complete=%v; want the 3 ways to write the note twice",
 			len(report.Failures), report.Complete)
+	}
+	for _, f := range report.Failures {
+		written, err := os.ReadFile(f.Scenario)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(written), "relabtest.Options{Workers: 3, Timeout: 50*time.Second})\n") {
+			t.Errorf("a failure found by 3 workers in 50s does not say so:\n%s", written)
+		}
 	}
 	if first := report.Points[0]; first.Verdict != "pass" || first.Points[0] !=
 		(relabtest.Point{Task: "note", Attempt: 1, Kind: "after-claim"}) {

@@ -104,7 +104,8 @@ func Explore(t *testing.T, workflowFile string, opts Options) *Report {
 	target := explore.Target{
 		Dir: opts.FailuresDir, Workflow: filepath.ToSlash(workflowFile), Seed: opts.Seed,
 		Command: func(path string) string {
-			return fmt.Sprintf("relabtest.RunScenario(t, %q, %q)", filepath.ToSlash(workflowFile), filepath.ToSlash(path))
+			return fmt.Sprintf("relabtest.RunScenarioWith(t, %q, %q, relabtest.Options{Workers: %d, Timeout: %s})",
+				filepath.ToSlash(workflowFile), filepath.ToSlash(path), opts.Workers, goDuration(opts.Timeout))
 		},
 	}
 	for i := range result.Failures {
@@ -139,6 +140,19 @@ type Outcome struct {
 	FaultsInjected   int
 }
 
+// goDuration writes a duration as Go source.
+func goDuration(d time.Duration) string {
+	for _, unit := range []struct {
+		size time.Duration
+		name string
+	}{{time.Minute, "time.Minute"}, {time.Second, "time.Second"}, {time.Millisecond, "time.Millisecond"}} {
+		if d%unit.size == 0 {
+			return fmt.Sprintf("%d*%s", d/unit.size, unit.name)
+		}
+	}
+	return fmt.Sprintf("time.Duration(%d)", d)
+}
+
 // scenarioTimeout is how long RunScenario waits for its run.
 const scenarioTimeout = 2 * time.Minute
 
@@ -148,6 +162,16 @@ const scenarioTimeout = 2 * time.Minute
 // that way instead.
 func RunScenario(t *testing.T, workflowFile, scenarioFile string) *Outcome {
 	t.Helper()
+	return RunScenarioWith(t, workflowFile, scenarioFile, Options{})
+}
+
+// RunScenarioWith is RunScenario with the number of workers and the time limit
+// given, as Explore gives them for a failure it found. It takes no notice of the
+// other options.
+func RunScenarioWith(t *testing.T, workflowFile, scenarioFile string, opts Options) *Outcome {
+	t.Helper()
+	set(&opts.Workers, explore.DefaultWorkers)
+	set(&opts.Timeout, scenarioTimeout)
 	runner := newRunner(t, workflowFile)
 	scenario, err := fault.LoadScenario(scenarioFile)
 	if err != nil {
@@ -155,7 +179,7 @@ func RunScenario(t *testing.T, workflowFile, scenarioFile string) *Outcome {
 	}
 	out, err := runner.Lab.Run(t.Context(), lab.Experiment{
 		Workflow: runner.Workflow, Definition: runner.Definition, Scenario: scenario,
-		Workers: explore.DefaultWorkers, Timeout: scenarioTimeout, CorrelationID: "relabtest",
+		Workers: opts.Workers, Timeout: opts.Timeout, CorrelationID: "relabtest",
 	})
 	if err != nil {
 		t.Fatalf("relabtest: %s under %s: %v", workflowFile, scenarioFile, err)
@@ -164,7 +188,7 @@ func RunScenario(t *testing.T, workflowFile, scenarioFile string) *Outcome {
 	t.Logf("\n%s", report.Human())
 	switch {
 	case out.TimedOut:
-		t.Errorf("relabtest: the run did not finish within %s", scenarioTimeout)
+		t.Errorf("relabtest: the run did not finish within %s", opts.Timeout)
 	case !report.Passed && !report.FailedAsDeclared:
 		t.Errorf("relabtest: %s failed under %s", workflowFile, scenarioFile)
 	}

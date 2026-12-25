@@ -57,15 +57,23 @@ type Trial struct {
 	// Fired says, for each fault asked for, whether the journal has it where it
 	// was aimed.
 	Fired []bool `json:"-"`
-	// Repeats is how many times each effect happened beyond the first, by task
-	// and operation name.
-	Repeats map[EffectID]int `json:"-"`
+	// Repeated has every execution, in the order they began, of each effect that
+	// happened more than once.
+	Repeated map[EffectID][]Execution `json:"-"`
 	// Attempts is what the run did, for deriving points from.
 	Attempts []Attempt `json:"-"`
 }
 
 // EffectID names an effect within a workflow.
 type EffectID struct{ Task, Op string }
+
+// Execution is one time an effect happened.
+type Execution struct {
+	Attempt int
+	// Protected says that this one went through the ledger. A handler may perform
+	// the same effect with Do in one attempt and around it in the next.
+	Protected bool
+}
 
 // signature identifies a failure by which invariants it broke and for what, so
 // that a repeat can be recognised as the same failure and not merely another one.
@@ -94,11 +102,13 @@ func judge(points []Point, t *Trial) Verdict {
 }
 
 // explainedByCrash reports whether a trial broke nothing but the promise no
-// ledger can keep: each repeated effect was protected, and was repeated no more
-// often than a worker was killed between performing and recording it. Was, not
-// was meant to be: a crash the journal does not have excuses nothing.
+// ledger can keep: every time an effect happened that was to happen again, the
+// worker was killed between performing and recording it. It goes by what the run
+// did. The points were derived from the clean run, and an attempt that recovers
+// from a crash may do something else; nor does a crash excuse anything that the
+// journal does not have, or that another attempt repeated.
 //
-// An effect outside the ledger is never excused. Its repeat has a remedy, and
+// An execution outside the ledger is never excused. Its repeat has a remedy, and
 // the remedy is Do.
 func explainedByCrash(points []Point, t *Trial) bool {
 	for _, v := range t.Violations {
@@ -106,18 +116,33 @@ func explainedByCrash(points []Point, t *Trial) bool {
 			return false
 		}
 	}
-	excused := map[EffectID]int{}
+	type place struct {
+		effect  EffectID
+		attempt int
+	}
+	crashes := map[place]int{}
 	for i, p := range points {
-		if p.Kind == BeforeRecord && p.Protected && i < len(t.Fired) && t.Fired[i] {
-			excused[EffectID{p.Task, p.Effect}]++
+		if p.Kind == BeforeRecord && i < len(t.Fired) && t.Fired[i] {
+			crashes[place{EffectID{p.Task, p.Effect}, p.Attempt}]++
 		}
 	}
-	for id, n := range t.Repeats {
-		if n > excused[id] {
-			return false
+	for id, executions := range t.Repeated {
+		for i, e := range executions {
+			if !e.Protected {
+				return false
+			}
+			if i == len(executions)-1 {
+				// Nothing came of this one being the last.
+				continue
+			}
+			at := place{id, e.Attempt}
+			if crashes[at] == 0 {
+				return false
+			}
+			crashes[at]--
 		}
 	}
-	return true
+	return len(t.Repeated) > 0
 }
 
 func (v Violation) String() string { return fmt.Sprintf("%s: %s", v.Invariant, v.Detail) }
