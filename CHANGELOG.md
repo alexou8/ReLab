@@ -124,6 +124,17 @@ each such change is listed here:
 
 ### Fixed
 
+- A worker declared `LOST` could go on claiming tasks and renew the leases that
+  had been released, after which nothing recovered its task. It now stops and
+  registers again. The in-process runner sends heartbeats and renews.
+- Recording an effect's outcome held up the ledger, and could cause a duplicate.
+- `relab replay` missed a deleted task and a finished run whose row had been
+  reopened. The dashboard called a journal complete that had lost its end.
+- `relab test` accepted a run that finished after `--timeout`.
+- `relab --json run` exited 0 for a failed run, and an interrupted
+  `relab run --scenario` left a run nothing could execute.
+- Two `duplicate-delivery` rules for one attempt caused one second delivery.
+
 - `duplicate_effects` was inferred by comparing attempts with ledger rows, so it
   could blame an attempt that never reached its effect and miss a repeat inside
   one. It now counts effect executions.

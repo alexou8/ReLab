@@ -29,6 +29,7 @@ real binary and kills it, **[proc]**. Tests without a mark need neither.
 | A failed effect is not recorded, so it can be retried | `TestFailedEffectIsNotRecorded` **[pg]** | `internal/idem/idem_test.go` | `make check` |
 | Duplicate effects are counted from real executions, whatever else the attempt did | `TestDuplicateEffectsAreMeasured` **[pg]** | `internal/cli/effects_test.go` | `make check` |
 | A crash between an effect and its record is reported as a duplicate | `TestACrashBeforeRecordingIsMeasuredAsADuplicate` **[pg, proc]** | `test/process/idempotency_test.go` | `make crash-tests` |
+| A slow measurement does not keep an effect out of the ledger | `TestASlowMeasurementCannotCauseTheDuplicateItMeasures` **[pg]** | `internal/engine/liveness_test.go` | `make check` |
 | An execution with no recorded outcome counts as performed | `TestAnExecutionWithNoOutcomeCountsAsPerformed` **[pg]** | `internal/cli/effects_test.go` | `make check` |
 
 Note what the second row does *not* say. It proves one surviving record and one
@@ -63,7 +64,7 @@ duplicate the idempotency ledger exists for.
 |---|---|---|---|
 | Replaying a real run's journal reconstructs its state | `TestReplayOfRecordedRunsMatches` (ten runs, three with recovery) **[pg]** | `internal/replay/integration_test.go` | `make check` |
 | An impossible history is reported at its first offending event | `TestAuditNamesTheFirstOffendingEvent` | `internal/replay/audit_test.go` | `make test-unit` |
-| A completed run missing its terminal event, or disagreeing with its state tables, fails replay | `TestAuditRunFindsDamageInTheDatabase` **[pg]** | `internal/replay/audit_test.go` | `make check` |
+| A completed run missing its terminal event, missing a task, or disagreeing with its state tables fails replay | `TestAuditRunFindsDamageInTheDatabase` **[pg]** | `internal/replay/audit_test.go` | `make check` |
 | The reducer is deterministic | `TestReduceIsDeterministic` | `internal/replay/reduce_test.go` | `make test-unit` |
 
 `Reduce` and `Audit` take events and return values: neither is given a
@@ -76,6 +77,9 @@ reads it, and it does so before they run.
 |---|---|---|---|
 | A worker is `SUSPECT` before it is `LOST` | `TestWorkerBecomesSuspectBeforeLost` **[pg]** | `internal/engine/lease_test.go` | `make check` |
 | A `LOST` worker's leases are released immediately | `TestLostWorkerReleasesItsLeasesImmediately` **[pg]** | `internal/engine/lease_test.go` | `make check` |
+| A worker that is `LOST` or `STOPPED` can neither claim nor renew | `TestAWorkerThatIsGoneHoldsNothing` **[pg]** | `internal/engine/liveness_test.go` | `make check` |
+| A worker declared lost while alive stops its tasks and returns under a new id | `TestALostWorkerStopsAndComesBackAsANewOne` **[pg]** | `internal/worker/worker_test.go` | `make check` |
+| A run executed in one process keeps its lease beside a running control plane | `TestAnInProcessRunKeepsItsLease` **[pg]** | `internal/engine/liveness_test.go` | `make check` |
 | The lease does not bound how long a task may take | `TestLongTaskSurvivesManyLeasePeriods` **[pg, proc]** | `test/process/crash_test.go` | `make crash-tests` |
 | One missed heartbeat never means failure; renewal is at most half the lease | `TestTimingValidate` | `internal/config/config_test.go` | `make test-unit` |
 | A clean shutdown does not strand in-flight work | `TestGracefulShutdownDoesNotStrandWork` **[pg, proc]** | `test/process/crash_test.go` | `make crash-tests` |
@@ -124,6 +128,7 @@ and the corpus fails if any other assertion does, or if that one holds.
 | A worker bound to one run claims from no other | `TestABoundWorkerTakesNothingElse` **[pg]** | `internal/engine/isolation_test.go` | `make check` |
 | An experiment's recovery sweep touches only its own run and workers | `TestReapingOneRunLeavesTheRestAlone` **[pg]** | `internal/engine/isolation_test.go` | `make check` |
 | A scenario edited since the run was created is refused | `TestAnEditedScenarioIsNotSubstituted` **[pg]** | `internal/faultengine/source_test.go` | `make check` |
+| A run that finishes after its time limit has not passed | `TestFinishingLateIsNotFinishing` **[pg, proc]**, `TestARunThatNeverFinishesFailsItsReport` **[pg]** | `test/process/lab_test.go`, `internal/lab/lab_test.go` | `make crash-tests` |
 | Experiments and ordinary work share a database without interfering | `TestExperimentsShareADatabaseWithoutTouchingEachOther` **[pg, proc]** | `test/process/lab_test.go` | `make crash-tests` |
 
 ## Exploration
@@ -133,8 +138,9 @@ and the corpus fails if any other assertion does, or if that one holds.
 | Exploring the three versions of one charge reports the known window as a hazard, the unprotected charge as broken, and the deduplicated one as clean | `TestExploreTellsThreeWorkflowsApart` **[pg, proc]** | `test/process/explore_test.go` | `make crash-tests` |
 | A scenario it writes fails against the workflow it came from and passes once that is fixed | `TestExploreTellsThreeWorkflowsApart` **[pg, proc]** | `test/process/explore_test.go` | `make crash-tests` |
 | Only an unrecorded effect that went through `Do` is a hazard; any other repeat is a failure | `TestTheKnownWindowIsAHazardOnlyWhenItIsTheKnownWindow` | `internal/explore/explore_test.go` | `make test-unit` |
-| A failure is reduced to the faults that cause it, and not to a different failure | `TestMinimizeFindsTheFaultsThatMatter`, `TestAFailureOnlyAPairShowsIsFoundAndIsMinimal` | `internal/explore/explore_test.go` | `make test-unit` |
+| A failure is reduced to the faults that cause it, and not to a different failure | `TestMinimizeFindsTheFaultsThatMatter`, `TestMinimizeKeepsTheFailureItWasGiven`, `TestAFailureOnlyAPairShowsIsFoundAndIsMinimal` | `internal/explore/explore_test.go` | `make test-unit` |
 | A failure that does not repeat is reported as unstable | `TestAFailureThatDoesNotRepeatIsUnstable` | `internal/explore/explore_test.go` | `make test-unit` |
+| A fault that never fired is not counted as something the workflow survived | `TestAFaultThatNeverFiredProvesNothing` | `internal/explore/explore_test.go` | `make test-unit` |
 | Handlers from another module are explored from `go test`, with real kills, through public packages only | `TestOrderSurvivesEveryCrash`, `TestExploringFindsTheBadReservation` **[pg, proc]** | `examples/bring-your-own/shop_test.go` | `make module-tests` |
 | Workers end when the process that started them is killed | `TestWorkersDoNotOutliveWhoeverStartedThem` **[pg, proc]** | `test/process/lab_test.go` | `make crash-tests` |
 | An exploration that was cut short says so and does not exit 0 | `TestTheReportSaysWhatWasNotDone`, `TestExploreSaysWhenItDidNotFinish` **[pg, proc]** | `internal/explore/explore_test.go`, `test/process/explore_test.go` | `make crash-tests` |

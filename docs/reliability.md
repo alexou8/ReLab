@@ -75,6 +75,12 @@ one. What this cannot see:
   duplicate that did not occur; `unresolved_effects` in the report says how many
   executions that applies to.
 
+**Measuring never comes before protecting.** An effect is not performed until its
+start has been written. Its outcome is written beside the ledger and not before
+it: a slow bookkeeping write that used up the task's timeout there would leave
+an effect performed and unrecorded, and cause the duplicate it was measuring.
+The task is acknowledged once the outcome is written or five seconds have passed.
+
 **A failed effect is not recorded**, so the retry performs it again. This is
 required for a retry to mean anything. It has a corollary: an effect that
 succeeded externally but *reported* failure will be repeated. The external
@@ -263,9 +269,17 @@ renewal loop keeps alive; the step's timeout bounds the work. Conflating the two
 was a real bug, found by the process-level crash suite and recorded in
 `docs/decisions/0004`.
 
+**A worker that has been written off stays written off.** `LOST` and `STOPPED`
+workers may not heartbeat, claim or renew. A process that finds itself declared
+lost, after its machine was suspended for example, stops the tasks it was
+executing and registers again as a new worker. The in-process runner behind
+`relab run` heartbeats and renews like any other, and reports an error instead.
+
 *Tested by:* `TestWorkerBecomesSuspectBeforeLost`,
 `TestLostWorkerReleasesItsLeasesImmediately`,
-`TestLongTaskSurvivesManyLeasePeriods`, `TestTimingValidate`.
+`TestLongTaskSurvivesManyLeasePeriods`, `TestTimingValidate`,
+`TestAWorkerThatIsGoneHoldsNothing`, `TestALostWorkerStopsAndComesBackAsANewOne`,
+`TestAnInProcessRunKeepsItsLease`.
 
 ---
 

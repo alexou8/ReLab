@@ -8,7 +8,13 @@ on:
   workflow_dispatch:
   push:
     branches: [portfolio/showcase, portfolio/core]
+    # Whatever the recording is a recording of.
     paths:
+      - "cmd/**"
+      - "examples/**"
+      - "internal/**"
+      - "sdk/**"
+      - go.mod
       - scripts/record-demo.sh
       - .github/workflows/record-demo.yml
 

@@ -48,7 +48,7 @@ One execution of a workflow.
 | `workflow_id` | uuid | no | FK → `workflows(id)` ON DELETE RESTRICT |
 | `status` | text | no | `CREATED\|QUEUED\|RUNNING\|SUCCEEDED\|FAILED\|CANCELLED` |
 | `scenario_name` | text | yes | |
-| `scenario_hash` | text | yes | SHA-256 of the scenario's canonical form. A worker must hold this exact version to claim the run. Added in migration 004, backfilled from `RUN_CREATED` |
+| `scenario_hash` | text | yes | SHA-256 of the scenario's canonical form. A worker must hold this exact version to claim the run. Added in migration 004, which filled it in from `RUN_CREATED` for runs that had not ended; for older ones the journal has it |
 | `exclusive` | boolean | no | Only workers bound to the run (`workers.run_id`) may claim from it. Set for every experiment. Added in migration 004 |
 | `seed` | bigint | no | Always set, so a run with no scenario is still reproducible |
 | `event_seq` | bigint | no | default 0, `>= 0`. The journal's counter |
@@ -208,7 +208,8 @@ terminal and never re-examined, so they are excluded.
 after 5. A worker shutting down cleanly writes `STOPPED` itself instead
 (`engine.RetireWorker`), releasing any lease it still holds.
 
-`LOST` and `STOPPED` are both terminal: a heartbeat from either is refused with
+`LOST` and `STOPPED` are both terminal: a heartbeat, claim or renewal from either
+is refused with
 `engine.ErrWorkerLost`, because its leases have been handed on and letting it
 return would leave two workers believing they own the same tasks.
 
@@ -261,7 +262,7 @@ One row per *execution* of an effect that ran through `TaskContext.Do` or
 groups one run's executions by key.
 
 `STARTED` is committed before the effect runs and the outcome after it returns,
-each in its own statement. A process killed in between leaves a `STARTED` row,
+each in its own statement, the second without holding up the ledger. A process killed in between leaves a `STARTED` row,
 and that row counts as an execution: the effect may have happened, and missing a
 duplicate is worse than reporting a possible one. `FAILED` rows do not count,
 because an effect that reported failure is retried on the understanding that it

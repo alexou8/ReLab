@@ -52,7 +52,7 @@ Broken:
     no_duplicate_effects: external-charge of charge happened 2 times, in attempts [1 2]
     broke the same way in all 2 repeats
     timeline:  relab run inspect f3c33848-1222-465e-be7c-9b2d02538421
-    reproduce: relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-worker-crash-at-after-effect-external-charge.yaml
+    reproduce: relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-worker-crash-at-after-effect-external-charge-af466fc4.yaml
   ...
 ```
 
@@ -107,7 +107,10 @@ Each failure is repeated `--confirm` times. If it holds up, faults are left out
 for as long as the workflow still breaks in the same way, and the smallest set is
 repeated again and written to `relab-failures/` as an ordinary scenario. It fails
 until the bug is fixed. Moved to where a project keeps its scenarios, it is a
-regression test after that.
+regression test after that. One edited in place is not written over.
+
+"The same way" is the same invariant broken for the same thing: this effect
+repeated, those tasks unfinished. Another effect repeated is another failure.
 
 A failure that does not repeat is reported as unstable, with how often it did.
 It still exits 1.
@@ -120,6 +123,8 @@ A scenario from elsewhere can be reduced the same way:
 ```bash
 relab explore workflow.yaml --minimize noisy-scenario.yaml
 ```
+
+If that breaks nothing the exit code is 0, or 2 when not every fault in it fired.
 
 ## Your own handlers
 
@@ -187,7 +192,8 @@ spend more of a machine on it.
 
 It needs a database and nothing else. Its runs can only be claimed by their own
 workers, so the database may be one that is in use. The runs are kept, which is
-what makes `relab run inspect` work afterwards.
+what makes `relab run inspect` work afterwards. Like `relab test`, `server` and
+`worker`, it applies pending migrations first.
 
 ## What it does not tell you
 

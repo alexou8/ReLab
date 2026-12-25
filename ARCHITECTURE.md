@@ -210,7 +210,8 @@ is in the API's own shapes, so nothing in the pages gets a second code path.
 | Lease renewal | worker | 10s | Extend held leases |
 
 The heartbeat and renewal loops are separate goroutines from execution, so a
-blocked handler cannot make a healthy worker look dead.
+blocked handler cannot make a healthy worker look dead. If any loop is told the
+worker has been declared lost, all of them end and the process registers again.
 
 ## Caching
 
