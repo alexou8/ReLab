@@ -111,9 +111,9 @@ func TestWorkerCommandsDoNotShareAnEnvironment(t *testing.T) {
 	}
 	l.WorkerOutput = io.Discard
 	first, second := l.Worker(uuid.New(), "a"), l.Worker(uuid.New(), "b")
-	one := append(first.Env, "WHOSE=first")
-	_ = append(second.Env, "WHOSE=second")
-	if got := one[len(one)-1]; got != "WHOSE=first" {
+	first.Env = append(first.Env, "WHOSE=first")
+	second.Env = append(second.Env, "WHOSE=second")
+	if got := first.Env[len(first.Env)-1]; got != "WHOSE=first" {
 		t.Errorf("one command's environment says %s after another's was extended", got)
 	}
 }

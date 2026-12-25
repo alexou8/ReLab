@@ -37,12 +37,13 @@ steps:
 	locked, release := make(chan struct{}), make(chan struct{})
 	f := newFixture(t, yaml, map[string]sdk.Handler{
 		"pay": func(ctx context.Context, tc *sdk.TaskContext) (any, error) {
-			return tc.Do(ctx, "charge", func(context.Context) (any, error) {
+			return tc.Do(ctx, "charge", func(ctx context.Context) (any, error) {
 				if performed.Add(1) > 1 {
 					return "again", nil
 				}
 				go func() {
-					_ = db.InTx(context.Background(), func(ctx context.Context, tx store.Conn) error {
+					// Outlives the attempt, which is the point of it.
+					_ = db.InTx(context.WithoutCancel(ctx), func(ctx context.Context, tx store.Conn) error {
 						_, err := tx.Exec(ctx, `SELECT 1 FROM effect_executions WHERE run_id = $1 FOR UPDATE`, tc.RunID)
 						close(locked)
 						<-release
@@ -185,7 +186,7 @@ func TestAnInProcessRunStopsWhenItsWorkerIsWrittenOff(t *testing.T) {
 	var f *fixture
 	f = newTimedFixture(t, linearYAML, map[string]sdk.Handler{
 		"ok": func(ctx context.Context, tc *sdk.TaskContext) (any, error) {
-			if err := f.eng.RetireWorker(context.Background(), f.runs.WorkerID()); err != nil {
+			if err := f.eng.RetireWorker(ctx, f.runs.WorkerID()); err != nil {
 				return nil, err
 			}
 			select {

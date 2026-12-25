@@ -123,7 +123,7 @@ func New(ctx context.Context, eng *engine.Engine, reg *sdk.Registry, opts Option
 // evidently alive, though, and a machine that was suspended for a minute should
 // not leave the pool a worker short until someone restarts it.
 func Serve(ctx context.Context, eng *engine.Engine, reg *sdk.Registry, opts Options) error {
-	for {
+	for ctx.Err() == nil {
 		w, err := New(ctx, eng, reg, opts)
 		if err != nil {
 			return err
@@ -131,11 +131,9 @@ func Serve(ctx context.Context, eng *engine.Engine, reg *sdk.Registry, opts Opti
 		if err := w.Run(ctx); !errors.Is(err, engine.ErrWorkerLost) {
 			return err
 		}
-		if ctx.Err() != nil {
-			return nil
-		}
 		w.log.WarnContext(ctx, "registering again as a new worker")
 	}
+	return nil
 }
 
 // ID returns the worker's identity.
