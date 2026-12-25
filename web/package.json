@@ -9,7 +9,8 @@
     "start": "next start -p 3000",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "playwright test"
+    "test": "playwright test",
+    "capture": "node scripts/capture-gif.mjs"
   },
   "dependencies": {
     "next": "^15.5.25",
