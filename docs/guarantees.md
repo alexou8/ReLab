@@ -27,6 +27,9 @@ real binary and kills it, **[proc]**. Tests without a mark need neither.
 | An effect recorded under a key survives a crash before acknowledgement, and the retry does not repeat it | `TestEffectSurvivesACrashBeforeAcknowledgement` **[pg, proc]** | `test/process/idempotency_test.go` | `make crash-tests` |
 | Concurrent callers under one key leave one record and one result | `TestDoUnderConcurrencyPerformsTheEffectOnce` **[pg]** | `internal/idem/idem_test.go` | `make check` |
 | A failed effect is not recorded, so it can be retried | `TestFailedEffectIsNotRecorded` **[pg]** | `internal/idem/idem_test.go` | `make check` |
+| Duplicate effects are counted from real executions, whatever else the attempt did | `TestDuplicateEffectsAreMeasured` **[pg]** | `internal/cli/effects_test.go` | `make check` |
+| A crash between an effect and its record is reported as a duplicate | `TestACrashBeforeRecordingIsMeasuredAsADuplicate` **[pg, proc]** | `test/process/idempotency_test.go` | `make crash-tests` |
+| An execution with no recorded outcome counts as performed | `TestAnExecutionWithNoOutcomeCountsAsPerformed` **[pg]** | `internal/cli/effects_test.go` | `make check` |
 
 Note what the second row does *not* say. It proves one surviving record and one
 result, not that the effect body ran once: the window between performing an

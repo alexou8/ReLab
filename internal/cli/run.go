@@ -92,11 +92,11 @@ func newRunCmd(g *global) *cobra.Command {
 				// produced a run labelled with a scenario whose faults never
 				// fired -- a run whose history said something untrue about it.
 				source := faultengine.NewSource(eng, faultengine.StaticLookup(scenario))
-				if err := eng.DriveWithFaults(ctx, run.ID, defaultRegistry(), source); err != nil {
+				if err := eng.DriveWithFaults(ctx, run.ID, defaultRegistry(eng.DB()), source); err != nil {
 					return err
 				}
 			} else {
-				runner, err := engine.NewLocalRunner(ctx, eng, defaultRegistry(), nil)
+				runner, err := engine.NewLocalRunner(ctx, eng, defaultRegistry(eng.DB()), nil)
 				if err != nil {
 					return err
 				}

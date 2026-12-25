@@ -51,6 +51,25 @@ real, and no amount of care closes it.
 
 **Effects performed outside `Do` are not protected at all.** A handler that
 calls an HTTP API directly gets no idempotency from ReLab.
+`TaskContext.DoUnprotected` does not change that: it performs the effect every
+time and only tells ReLab that it did.
+
+**Duplicates are measured, not inferred.** Every execution that goes through `Do`
+or `DoUnprotected` writes a row to `effect_executions` before it runs and marks
+the outcome after, under the effect's own key. `duplicate_effects` counts
+executions beyond the first per key, so an attempt that failed before reaching
+its effect is not a duplicate, and an attempt with several effects does not hide
+one. What this cannot see:
+
+- **An effect ReLab is never told about.** A handler that calls an API directly,
+  through neither method, leaves nothing to count. Two such charges report
+  `duplicate_effects: 0`.
+- **An effect that happened and reported failure.** It counts as not having
+  happened, which is also how the ledger reads it.
+- **Whether an execution with no outcome really happened.** A process killed
+  inside an effect leaves one. It is counted as performed, so this can report a
+  duplicate that did not occur; `unresolved_effects` in the report says how many
+  executions that applies to.
 
 **A failed effect is not recorded**, so the retry performs it again. This is
 required for a retry to mean anything. It has a corollary: an effect that
@@ -60,7 +79,11 @@ should pass it.
 
 *Tested by:* `TestEffectSurvivesACrashBeforeAcknowledgement` (which SIGKILLs a
 process between the effect and the acknowledgement),
-`TestDoUnderConcurrencyPerformsTheEffectOnce`, `TestFailedEffectIsNotRecorded`.
+`TestACrashBeforeRecordingIsMeasuredAsADuplicate` (which kills it inside the
+window, and requires the duplicate to be reported),
+`TestDoUnderConcurrencyPerformsTheEffectOnce`, `TestFailedEffectIsNotRecorded`,
+`TestDuplicateEffectsAreMeasured`,
+`TestAnExecutionWithNoOutcomeCountsAsPerformed`.
 
 ---
 

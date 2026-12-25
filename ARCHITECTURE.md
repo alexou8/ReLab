@@ -57,14 +57,17 @@ internal/
   bench/               benchmark harness, percentiles, CSV
   cli/                 the cobra command tree
   config/              settings, timing, validation
+  effect/              one row per effect execution; what duplicate_effects counts
   engine/              run and task state; the single writer
   event/               the append-only journal
   examples/            handlers for the shipped example workflows
   fault/               scenarios, injectors, trigger points
   faultengine/         wires fault to engine without a cycle
   idem/                the side-effect ledger
+  proc/                kill, isolate and stop processes, per platform
   replay/              the pure reducer and divergence reporting
   retry/               backoff arithmetic
+  sink/                the payment stand-in the example workflows charge
   store/               the pool, transactions, typed errors, migrations
   telemetry/           traces, metrics, trace-correlated logging
   testsupport/         per-test databases
@@ -139,12 +142,13 @@ point.
 
 ```
 GET /healthz                    process is up
-GET /readyz                     database is reachable
+GET /readyz                     database is reachable and at this build's schema
 GET /api/v1/workflows
 GET /api/v1/runs                ?status= &workflow= &limit=
 GET /api/v1/runs/{id}
 GET /api/v1/runs/{id}/tasks
 GET /api/v1/runs/{id}/events
+GET /api/v1/runs/{id}/effects   effect executions, and what the payment stand-in counted
 GET /api/v1/workers
 GET /api/v1/stats
 ```

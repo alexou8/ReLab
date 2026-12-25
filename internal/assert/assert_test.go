@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/alexou8/relab/internal/assert"
+	"github.com/alexou8/relab/internal/effect"
 	"github.com/alexou8/relab/internal/event"
 	"github.com/alexou8/relab/internal/fault"
 	"github.com/alexou8/relab/internal/replay"
@@ -39,7 +40,7 @@ func TestEvaluatePasses(t *testing.T) {
 		DuplicateEffects:  ptr(0),
 		MaxRetriesPerTask: ptr(2),
 		FaultsInjected:    ptr(1),
-	}), recoveredState(), nil, 0)
+	}), recoveredState(), nil, effect.Summary{})
 
 	if !report.Passed {
 		t.Fatalf("assertions failed: %v", report.Failures())
@@ -57,7 +58,7 @@ func TestEvaluateFailsOnTerminalState(t *testing.T) {
 	state.Status = replay.StatusFailed
 
 	report := assert.Evaluate(scenario(fault.Assertions{RunStatus: replay.StatusSucceeded}),
-		state, nil, 0)
+		state, nil, effect.Summary{})
 	if report.Passed {
 		t.Fatal("a failed run passed a run_status: SUCCEEDED assertion")
 	}
@@ -71,7 +72,7 @@ func TestEvaluateFailsOnLostTasks(t *testing.T) {
 	state := recoveredState()
 	state.Tasks["analyze"].Status = replay.TaskDead
 
-	report := assert.Evaluate(scenario(fault.Assertions{LostTasks: ptr(0)}), state, nil, 0)
+	report := assert.Evaluate(scenario(fault.Assertions{LostTasks: ptr(0)}), state, nil, effect.Summary{})
 	if report.Passed {
 		t.Fatal("a run with a dead task passed lost_tasks: 0")
 	}
@@ -82,7 +83,7 @@ func TestEvaluateFailsOnLostTasks(t *testing.T) {
 
 func TestEvaluateFailsOnDuplicateEffects(t *testing.T) {
 	report := assert.Evaluate(scenario(fault.Assertions{DuplicateEffects: ptr(0)}),
-		recoveredState(), nil, 2)
+		recoveredState(), nil, effect.Summary{Executions: 3, Duplicates: 2})
 	if report.Passed {
 		t.Fatal("two duplicate effects passed duplicate_effects: 0")
 	}
@@ -101,7 +102,7 @@ func TestEvaluateFaultsInjectedGuardsAgainstAVacuousPass(t *testing.T) {
 		RunStatus:      replay.StatusSucceeded,
 		LostTasks:      ptr(0),
 		FaultsInjected: ptr(1),
-	}), state, nil, 0)
+	}), state, nil, effect.Summary{})
 
 	if report.Passed {
 		t.Fatal("a run in which no fault fired passed a scenario asserting one did; a green " +
@@ -117,7 +118,7 @@ func TestEvaluateMinRetriesCatchesAFaultThatDidNothing(t *testing.T) {
 	state := recoveredState()
 	state.Tasks["analyze"].Retries = 0
 
-	report := assert.Evaluate(scenario(fault.Assertions{MinRetriesPerTask: ptr(1)}), state, nil, 0)
+	report := assert.Evaluate(scenario(fault.Assertions{MinRetriesPerTask: ptr(1)}), state, nil, effect.Summary{})
 	if report.Passed {
 		t.Fatal("a run with no retries passed min_retries_per_task: 1")
 	}
@@ -154,7 +155,7 @@ func TestRecoveryTimeIsZeroWhenNothingWentWrong(t *testing.T) {
 
 func TestHumanOutputIsTheDocumentedFormat(t *testing.T) {
 	report := assert.Evaluate(scenario(fault.Assertions{RunStatus: replay.StatusSucceeded}),
-		recoveredState(), nil, 0)
+		recoveredState(), nil, effect.Summary{})
 	out := report.Human()
 
 	if !strings.HasPrefix(out, "PASS crash\n") {
@@ -173,7 +174,7 @@ func TestHumanOutputExplainsFailures(t *testing.T) {
 	state := recoveredState()
 	state.Status = replay.StatusFailed
 	report := assert.Evaluate(scenario(fault.Assertions{RunStatus: replay.StatusSucceeded}),
-		state, nil, 0)
+		state, nil, effect.Summary{})
 
 	out := report.Human()
 	if !strings.HasPrefix(out, "FAIL crash\n") {
@@ -188,7 +189,7 @@ func TestNoAssertionsMeansNothingToFail(t *testing.T) {
 	// A scenario with an empty assert block passes. That is correct — it
 	// asserts nothing — and is why the corpus's baseline scenario asserts
 	// explicitly rather than relying on defaults.
-	report := assert.Evaluate(scenario(fault.Assertions{}), recoveredState(), nil, 0)
+	report := assert.Evaluate(scenario(fault.Assertions{}), recoveredState(), nil, effect.Summary{})
 	if !report.Passed || len(report.Results) != 0 {
 		t.Fatalf("an empty assert block produced %+v", report.Results)
 	}

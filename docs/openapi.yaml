@@ -229,6 +229,37 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { $ref: "#/components/responses/InternalError" }
+  /api/v1/runs/{runID}/effects:
+    get:
+      tags: [runs]
+      summary: What the run did to the outside world
+      description: |
+        Two records that do not read each other. `executions` is ReLab's own:
+        one entry per time an effect ran through `TaskContext.Do` or
+        `DoUnprotected`. `charges` is kept by the payment stand-in the example
+        workflows charge, and is empty for any other workflow.
+
+        The journal cannot answer this. It records effects that were
+        suppressed, not effects that ran, so this is the only place a duplicate
+        is visible. An effect performed through neither method appears in
+        neither list.
+
+        Both lists are cut off at `limit`, oldest first. `summary` always covers
+        the whole run.
+      parameters:
+        - $ref: "#/components/parameters/RunID"
+        - $ref: "#/components/parameters/PageLimit"
+      responses:
+        "200":
+          description: The run's effects.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunEffects" }
+        "400": { $ref: "#/components/responses/BadRunID" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
   /api/v1/workers:
     get:
       tags: [fleet]
@@ -383,6 +414,60 @@ components:
         Output: { description: The handler's result, as recorded. Any JSON. }
         Error: { type: string }
         IdempotencyKey: { type: string }
+    RunEffects:
+      type: object
+      properties:
+        summary: { $ref: "#/components/schemas/EffectSummary" }
+        executions:
+          type: array
+          items: { $ref: "#/components/schemas/EffectExecution" }
+        charges:
+          type: array
+          items: { $ref: "#/components/schemas/Charge" }
+        has_more:
+          type: boolean
+          description: At least one of the lists was cut off at the limit.
+    EffectSummary:
+      type: object
+      properties:
+        Executions:
+          type: integer
+          description: Executions that happened or may have. FAILED ones are not counted.
+        Unresolved:
+          type: integer
+          description: How many of those have no recorded outcome, because the process died inside the effect.
+        Duplicates:
+          type: integer
+          description: Executions beyond the first for each effect. The number `duplicate_effects` asserts on.
+    EffectExecution:
+      type: object
+      properties:
+        ID: { type: string, format: uuid }
+        RunID: { type: string, format: uuid }
+        TaskName: { type: string }
+        EffectKey:
+          type: string
+          description: The effect's identity. Two executions with one key are one logical effect performed twice.
+        Attempt: { type: integer }
+        WorkerID: { type: string, format: uuid }
+        Protected:
+          type: boolean
+          description: Whether the execution went through the idempotency ledger.
+        Status:
+          type: string
+          enum: [STARTED, PERFORMED, FAILED]
+        StartedAt: { type: string, format: date-time }
+        FinishedAt: { type: [string, "null"], format: date-time }
+    Charge:
+      type: object
+      description: A charge the payment stand-in accepted. No real payment is involved.
+      properties:
+        ID: { type: string, format: uuid }
+        RunID: { type: string, format: uuid }
+        TaskName: { type: string }
+        EffectKey: { type: string }
+        Attempt: { type: integer }
+        ChargedAt: { type: string, format: date-time }
     Event:
       type: object
       properties:

@@ -11,7 +11,9 @@ import (
 
 	"github.com/alexou8/relab/internal/api"
 	"github.com/alexou8/relab/internal/config"
+	"github.com/alexou8/relab/internal/effect"
 	"github.com/alexou8/relab/internal/engine"
+	"github.com/alexou8/relab/internal/sink"
 	"github.com/alexou8/relab/internal/store"
 	"github.com/alexou8/relab/internal/testsupport"
 	"github.com/alexou8/relab/internal/workflow"
@@ -255,5 +257,69 @@ func TestReadinessFailsWhenTheSchemaDoesNotMatchTheBuild(t *testing.T) {
 	if rec := do(t, h, "/healthz"); rec.Code != http.StatusOK {
 		t.Errorf("/healthz returned %d with a mismatched schema, want 200: liveness "+
 			"asks whether the process is alive, not whether it can serve", rec.Code)
+	}
+}
+
+func TestRunEffectsReportsBothInstruments(t *testing.T) {
+	ctx := context.Background()
+	db := testsupport.DB(t)
+	eng, err := engine.New(db, engine.Options{})
+	if err != nil {
+		t.Fatalf("new engine: %v", err)
+	}
+	reg := sdk.NewRegistry()
+	reg.MustHandle("noop", func(context.Context, *sdk.TaskContext) (any, error) { return nil, nil })
+	def, err := workflow.Parse([]byte("name: e\nversion: 1\nsteps:\n  - name: a\n    handler: noop\n"), reg.Set())
+	if err != nil {
+		t.Fatalf("parse workflow: %v", err)
+	}
+	wf, err := eng.RegisterWorkflow(ctx, def)
+	if err != nil {
+		t.Fatalf("register workflow: %v", err)
+	}
+	run, err := eng.CreateRun(ctx, wf, def, engine.CreateRunOptions{Seed: 1})
+	if err != nil {
+		t.Fatalf("create run: %v", err)
+	}
+	log := effect.NewLog(db)
+	for attempt := 1; attempt <= 3; attempt++ {
+		id, err := log.Begin(ctx, effect.Execution{RunID: run.ID, TaskName: "a", EffectKey: "k", Attempt: attempt})
+		if err != nil {
+			t.Fatalf("begin: %v", err)
+		}
+		if err := log.Finish(ctx, id, effect.Performed); err != nil {
+			t.Fatalf("finish: %v", err)
+		}
+	}
+	if err := sink.New(db).Charge(ctx, sink.Charge{RunID: run.ID, TaskName: "a", EffectKey: "k", Attempt: 1}); err != nil {
+		t.Fatalf("charge: %v", err)
+	}
+	h := api.NewServer(eng, nil, "test", config.DefaultAPIConfig()).Routes()
+
+	read := func(query string) api.RunEffects {
+		t.Helper()
+		rec := do(t, h, "/api/v1/runs/"+run.ID.String()+"/effects"+query)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("effects answered %d: %s", rec.Code, rec.Body.String())
+		}
+		var body api.RunEffects
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		return body
+	}
+	whole := read("")
+	if len(whole.Executions) != 3 || len(whole.Charges) != 1 || whole.HasMore || whole.Summary.Duplicates != 2 {
+		t.Errorf("got %d executions, %d charges, has_more %v, %d duplicates; want 3, 1, false, 2",
+			len(whole.Executions), len(whole.Charges), whole.HasMore, whole.Summary.Duplicates)
+	}
+	page := read("?limit=2")
+	if len(page.Executions) != 2 || !page.HasMore || page.Summary.Duplicates != 2 {
+		t.Errorf("a cut-off list returned %d executions, has_more %v, %d duplicates; want 2, true, 2: "+
+			"the summary must cover what the list does not", len(page.Executions), page.HasMore, page.Summary.Duplicates)
+	}
+
+	if rec := do(t, h, "/api/v1/runs/00000000-0000-4000-8000-000000000000/effects"); rec.Code != http.StatusNotFound {
+		t.Errorf("effects of a run that does not exist answered %d, want 404", rec.Code)
 	}
 }

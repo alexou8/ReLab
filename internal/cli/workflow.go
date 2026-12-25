@@ -9,6 +9,8 @@ import (
 
 	"github.com/alexou8/relab/internal/engine"
 	"github.com/alexou8/relab/internal/examples"
+	"github.com/alexou8/relab/internal/sink"
+	"github.com/alexou8/relab/internal/store"
 	"github.com/alexou8/relab/internal/workflow"
 	"github.com/alexou8/relab/sdk"
 )
@@ -17,9 +19,16 @@ import (
 // with. A deployment with its own handlers builds its own binary around
 // package sdk; the shipped binary carries the examples so that the quick start
 // needs no code.
-func defaultRegistry() *sdk.Registry {
+//
+// db is where the examples' payment stand-in keeps its charges. A caller that
+// only validates definitions passes nil.
+func defaultRegistry(db *store.DB) *sdk.Registry {
 	reg := sdk.NewRegistry()
-	examples.MustRegister(reg)
+	var payments *sink.Provider
+	if db != nil {
+		payments = sink.New(db)
+	}
+	examples.MustRegister(reg, payments)
 	return reg
 }
 
@@ -149,7 +158,7 @@ func parseFile(path string, checkHandlers bool) (*workflow.Definition, error) {
 	}
 	var handlers map[string]bool
 	if checkHandlers {
-		handlers = defaultRegistry().Set()
+		handlers = defaultRegistry(nil).Set()
 	}
 	def, err := workflow.Parse(data, handlers)
 	if err != nil {

@@ -15,6 +15,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/alexou8/relab/internal/effect"
 	"github.com/alexou8/relab/internal/idem"
 	"github.com/alexou8/relab/internal/telemetry"
 	"github.com/alexou8/relab/sdk"
@@ -276,25 +277,31 @@ func marshalOutput(result any) (json.RawMessage, error) {
 	return raw, nil
 }
 
-// ledger adapts idem.Ledger to sdk.EffectLedger, adding the one thing the SDK
+// ledger adapts idem.Ledger to sdk.EffectLedger, adding the two things the SDK
 // interface cannot know about: emitting SIDE_EFFECT_SKIPPED when a repeat is
-// suppressed. The ledger itself has no opinion about events.
+// suppressed, and measuring every execution that was not. The ledger itself has
+// no opinion about either.
 type ledger struct {
-	engine   *Engine
-	inner    *idem.Ledger
-	task     Task
-	workerID uuid.UUID
+	engine     *Engine
+	inner      *idem.Ledger
+	executions *effect.Log
+	task       Task
+	workerID   uuid.UUID
 }
 
 func newLedger(e *Engine, task Task, workerID uuid.UUID) *ledger {
-	return &ledger{engine: e, inner: idem.New(e.db), task: task, workerID: workerID}
+	return &ledger{
+		engine: e, inner: idem.New(e.db), executions: effect.NewLog(e.db),
+		task: task, workerID: workerID,
+	}
 }
 
 // Do performs fn at most once per key across every attempt of a task, and
 // records the suppression of a repeat in the run's journal.
 func (l *ledger) Do(ctx context.Context, key string,
 	fn func(context.Context) (any, error)) (json.RawMessage, bool, error) {
-	result, skipped, err := l.inner.Do(ctx, idem.Key(key), l.task.RunID, l.task.Name, fn)
+	result, skipped, err := l.inner.Do(ctx, idem.Key(key), l.task.RunID, l.task.Name,
+		l.measured(key, true, fn))
 	if err != nil {
 		return nil, false, err
 	}
@@ -306,6 +313,51 @@ func (l *ledger) Do(ctx context.Context, key string,
 		metrics.RecordSideEffectSkipped(ctx, l.task.Name)
 	}
 	return result, skipped, nil
+}
+
+// Observe performs fn with nothing protecting it, and measures that it ran.
+func (l *ledger) Observe(ctx context.Context, key string,
+	fn func(context.Context) (any, error)) (json.RawMessage, error) {
+	value, err := l.measured(key, false, fn)(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return marshalOutput(value)
+}
+
+// finishTimeout bounds the write that records an effect's outcome.
+const finishTimeout = 5 * time.Second
+
+// measured wraps an effect so that every execution leaves a row.
+//
+// The start is recorded first, and an effect whose start cannot be recorded is
+// not performed. The outcome is the other way round: by then the effect has
+// happened, and failing the attempt over a bookkeeping write would cause the
+// very repeat being measured. The row stays STARTED, which is counted as an
+// execution, so nothing is lost but the certainty.
+func (l *ledger) measured(key string, protected bool,
+	fn func(context.Context) (any, error)) func(context.Context) (any, error) {
+	return func(ctx context.Context) (any, error) {
+		id, err := l.executions.Begin(ctx, effect.Execution{
+			RunID: l.task.RunID, TaskName: l.task.Name, EffectKey: key,
+			Attempt: l.task.Attempt, WorkerID: l.workerID, Protected: protected,
+		})
+		if err != nil {
+			return nil, err
+		}
+
+		value, err := fn(ctx)
+		status := effect.Performed
+		if err != nil {
+			status = effect.Failed
+		}
+		// The effect may have used up the task's deadline; its outcome is still
+		// worth recording.
+		finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+		defer cancel()
+		_ = l.executions.Finish(finishCtx, id, status)
+		return value, err
+	}
 }
 
 // recordOutcome annotates the span and records the metrics for one attempt.

@@ -227,6 +227,64 @@ The key is `run_id:task_name:operation`. Run ids are UUIDs and task names are
 validated to exclude `:` at parse time, so no two distinct triples can collide
 by concatenation.
 
+The ledger holds at most one row per key by construction, so it can prove that an
+effect was recorded and can never show that one happened twice. That is what the
+next table is for.
+
+### `effect_executions`
+
+One row per *execution* of an effect that ran through `TaskContext.Do` or
+`TaskContext.DoUnprotected`. Added in migration 003.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `run_id` | uuid | no | FK → `runs(id)` ON DELETE CASCADE |
+| `task_name` | text | no | |
+| `effect_key` | text | no | The effect's identity, in the ledger's key format. **Not unique**: a second row under one key is a duplicate |
+| `attempt` | integer | no | `> 0` |
+| `worker_id` | uuid | no | Not a foreign key, for the same reason as `events.worker_id` |
+| `protected` | boolean | no | Whether the execution went through the ledger |
+| `status` | text | no | `STARTED\|PERFORMED\|FAILED` |
+| `started_at` | timestamptz | no | |
+| `finished_at` | timestamptz | yes | |
+
+**Check:** `status = 'STARTED'` and a null `finished_at` imply each other.
+
+**Index:** `(run_id, effect_key)`, serving the `duplicate_effects` count, which
+groups one run's executions by key.
+
+`STARTED` is committed before the effect runs and the outcome after it returns,
+each in its own statement. A process killed in between leaves a `STARTED` row,
+and that row counts as an execution: the effect may have happened, and missing a
+duplicate is worse than reporting a possible one. `FAILED` rows do not count,
+because an effect that reported failure is retried on the understanding that it
+did not happen.
+
+`duplicate_effects` is the number of non-`FAILED` executions beyond the first
+under each key. Nothing in the recovery path reads this table.
+
+### `payment_sink_charges`
+
+What the payment stand-in (`internal/sink`) was asked to charge. It plays a
+system ReLab does not control: it does not deduplicate, it does not read ReLab's
+tables, and the ledger and the execution log do not read it. No real payment is
+involved. Added in migration 003.
+
+| Column | Type | Null |
+|---|---|---|
+| `id` | uuid | no (PK) |
+| `run_id` | uuid | no |
+| `task_name` | text | no |
+| `effect_key` | text | no |
+| `attempt` | integer | no (`> 0`) |
+| `charged_at` | timestamptz | no |
+
+`run_id` references `runs(id)` ON DELETE CASCADE.
+
+**Index:** `(run_id, charged_at)`, serving the listing of one run's charges in
+the order they arrived.
+
 ### `artifacts`
 
 | Column | Type | Null | Notes |
@@ -264,8 +322,8 @@ fails loudly rather than leaving half a fleet on a different schema.
 
 ## Referential integrity and deletion
 
-Deleting a run cascades to its tasks, events, artifacts, side effects and dead
-letters. Deleting a workflow is **restricted** while runs reference it: a run
+Deleting a run cascades to its tasks, events, artifacts, side effects, effect
+executions, stand-in charges and dead letters. Deleting a workflow is **restricted** while runs reference it: a run
 whose definition is gone cannot be replayed, and replay is the product.
 
 Deleting a worker sets `tasks.worker_id` to NULL rather than cascading. A task

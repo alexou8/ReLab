@@ -85,6 +85,7 @@ func (s *Server) Routes() http.Handler {
 		r.Get("/runs/{runID}", s.getRun)
 		r.Get("/runs/{runID}/tasks", s.getRunTasks)
 		r.Get("/runs/{runID}/events", s.getRunEvents)
+		r.Get("/runs/{runID}/effects", s.getRunEffects)
 		r.Get("/workers", s.listWorkers)
 		r.Get("/stats", s.stats)
 	})
@@ -207,6 +208,25 @@ func (s *Server) getRunEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"events": events, "has_more": hasMore})
+}
+
+func (s *Server) getRunEffects(w http.ResponseWriter, r *http.Request) {
+	runID, ok := s.runID(w, r)
+	if !ok {
+		return
+	}
+	// An unknown run has no effects either, and answering with an empty list
+	// would read as "nothing was performed" about a run that never existed.
+	if _, err := s.engine.RunByID(r.Context(), runID); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	effects, err := LoadRunEffects(r.Context(), s.engine.DB(), runID, s.pageLimit(r, 100))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, effects)
 }
 
 func (s *Server) listWorkers(w http.ResponseWriter, r *http.Request) {
