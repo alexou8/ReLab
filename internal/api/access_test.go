@@ -170,6 +170,36 @@ func TestFullLimiterStillAdmitsAClientOnceTheFloodGoesQuiet(t *testing.T) {
 	}
 }
 
+// TestAConfiguredTokenKeepsItsPlace: an authenticated identity is reserved a
+// bucket so that a flood of anonymous addresses cannot lock it out. Being idle
+// used to forfeit it: the first eviction dropped the refilled bucket like any
+// other, and the next flood then left no room for it.
+func TestAConfiguredTokenKeepsItsPlace(t *testing.T) {
+	l := newClientLimiter(10, 20)
+	start := time.Now()
+	l.reserve("token:operator", start)
+	for i := range maxRateLimitClients {
+		if !l.allow(key(i), start) {
+			t.Fatalf("client %d was refused; a reserved bucket is not to cost an anonymous one", i)
+		}
+	}
+	later := start.Add(10 * time.Second)
+	for i := range maxRateLimitClients {
+		if !l.allow("again:"+key(i), later) {
+			t.Fatalf("client %d was refused after the first wave had refilled", i)
+		}
+	}
+	if !l.allow("token:operator", later) {
+		t.Fatal("a configured token was locked out by addresses that never authenticated")
+	}
+	for range 19 {
+		l.allow("token:operator", later)
+	}
+	if l.allow("token:operator", later) {
+		t.Error("a reserved bucket is not limited at all")
+	}
+}
+
 func key(i int) string {
 	return "ip:198.51.100." + string(rune('a'+i%26)) + string(rune('a'+(i/26)%26)) +
 		string(rune('a'+(i/676)%26))

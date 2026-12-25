@@ -120,6 +120,9 @@ type clientLimiter struct {
 	rate    float64
 	burst   float64
 	clients map[string]bucket
+	// reserved holds the configured identities. They are finite, so they are
+	// never evicted and take no room from the clients.
+	reserved map[string]bucket
 }
 
 type bucket struct {
@@ -129,14 +132,15 @@ type bucket struct {
 
 func newClientLimiter(rate float64, burst int) *clientLimiter {
 	return &clientLimiter{
-		rate:    rate,
-		burst:   float64(burst),
-		clients: make(map[string]bucket),
+		rate:     rate,
+		burst:    float64(burst),
+		clients:  make(map[string]bucket),
+		reserved: make(map[string]bucket),
 	}
 }
 
 func (l *clientLimiter) reserve(key string, now time.Time) {
-	l.clients[key] = bucket{tokens: l.burst, last: now}
+	l.reserved[key] = bucket{tokens: l.burst, last: now}
 }
 
 // evictRefilled drops the buckets that have sat idle long enough to be back at
@@ -158,7 +162,12 @@ func (l *clientLimiter) allow(key string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	b, ok := l.clients[key]
+	buckets := l.reserved
+	b, ok := buckets[key]
+	if !ok {
+		buckets = l.clients
+		b, ok = buckets[key]
+	}
 	if !ok {
 		if len(l.clients) >= maxRateLimitClients {
 			// The map is bounded so a flood of source addresses cannot grow it
@@ -180,10 +189,10 @@ func (l *clientLimiter) allow(key string, now time.Time) bool {
 	}
 	b.last = now
 	if b.tokens < 1 {
-		l.clients[key] = b
+		buckets[key] = b
 		return false
 	}
 	b.tokens--
-	l.clients[key] = b
+	buckets[key] = b
 	return true
 }
