@@ -24,9 +24,9 @@ func newServerCmd(g *global, version string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "server",
 		Short: "Run the control plane: the recovery sweep and the HTTP API",
-		Long: "The control plane owns nothing in memory. Several may run at once — the sweep's\n" +
-			"queries take row locks with SKIP LOCKED, so they divide the work — and one that\n" +
-			"restarts resumes by sweeping again.",
+		Long: "The control plane owns nothing in memory. Several may run at once — the sweep\n" +
+			"locks a run before it recovers anything in it, so none of it is done twice — and\n" +
+			"one that restarts resumes by sweeping again.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
@@ -119,7 +119,11 @@ func newWorkerCmd(g *global, version string) *cobra.Command {
 				}, log)
 			}
 
-			opts := worker.Options{Concurrency: concurrency, Version: version, Logger: log}
+			drain, err := config.Duration(config.EnvDrainTimeout, 0)
+			if err != nil {
+				return err
+			}
+			opts := worker.Options{Concurrency: concurrency, Version: version, Logger: log, DrainTimeout: drain}
 			if scenarioPath != "" {
 				scenario, err := fault.LoadScenario(scenarioPath)
 				if err != nil {

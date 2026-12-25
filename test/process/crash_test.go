@@ -12,6 +12,7 @@ package process
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"strings"
@@ -162,6 +163,12 @@ func TestGracefulShutdownDoesNotStrandWork(t *testing.T) {
 	env := newEnv(t)
 	run := env.createRun(t, slowPipeline)
 
+	// Swept throughout, as in a deployment: a worker that stops renewing while it
+	// drains has its task taken from it.
+	sweeping, stopSweeping := context.WithCancel(env.ctx)
+	defer stopSweeping()
+	go func() { _ = engine.NewCoordinator(env.eng, slog.New(slog.DiscardHandler)).Run(sweeping) }()
+
 	w := env.startWorker(t, "polite")
 	env.waitForRunningTask(t, run, "crunch")
 	if err := proc.TerminateGroup(w.cmd); err != nil {
@@ -174,6 +181,16 @@ func TestGracefulShutdownDoesNotStrandWork(t *testing.T) {
 	if final.Status != engine.RunSucceeded {
 		env.dumpTimeline(t, run)
 		t.Fatalf("run ended %s after a graceful shutdown, want SUCCEEDED", final.Status)
+	}
+	events, err := env.eng.Events(env.ctx, run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range events {
+		if e.Type == event.TaskLeaseExpired || e.Type == event.WorkerLost {
+			env.dumpTimeline(t, run)
+			t.Errorf("an ordinary shutdown is in the journal as %s", e.Type)
+		}
 	}
 }
 

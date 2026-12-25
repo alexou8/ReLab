@@ -12,9 +12,9 @@ import (
 
 // Coordinator runs the recovery sweep on a timer.
 //
-// It holds no state. Any number of coordinators may run at once — the sweep's
-// queries all take row locks with SKIP LOCKED, so two coordinators divide the
-// work rather than duplicating it — and a coordinator that restarts resumes
+// It holds no state. Any number of coordinators may run at once — the sweep
+// locks a run before it recovers anything in it, so of two coordinators that
+// meet at one the second finds nothing left to do — and a coordinator that restarts resumes
 // simply by sweeping again. That is the whole of "coordinator restart
 // recovery": there is nothing to resume, because there was nothing in memory.
 type Coordinator struct {

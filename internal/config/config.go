@@ -115,13 +115,16 @@ const (
 	EnvLogFormat         = "RELAB_LOG_FORMAT"
 	EnvOTLPEndpoint      = "RELAB_OTLP_ENDPOINT"
 	EnvWorkerConcurrency = "RELAB_WORKER_CONCURRENCY"
-	EnvDBMaxConns        = "RELAB_DB_MAX_CONNS"
-	EnvAPITokens         = "RELAB_API_TOKENS"
-	EnvInsecureNoAuth    = "RELAB_INSECURE_NO_AUTH"
-	EnvAPIMaxBodyBytes   = "RELAB_API_MAX_BODY_BYTES"
-	EnvAPIMaxLimit       = "RELAB_API_MAX_LIMIT"
-	EnvAPIRateLimit      = "RELAB_API_RATE_LIMIT"
-	EnvAPIRateBurst      = "RELAB_API_RATE_BURST"
+	// EnvDrainTimeout is how long a worker that has been told to stop waits for
+	// the tasks it is executing. Unset, each task's own timeout is the limit.
+	EnvDrainTimeout    = "RELAB_DRAIN_TIMEOUT"
+	EnvDBMaxConns      = "RELAB_DB_MAX_CONNS"
+	EnvAPITokens       = "RELAB_API_TOKENS"
+	EnvInsecureNoAuth  = "RELAB_INSECURE_NO_AUTH"
+	EnvAPIMaxBodyBytes = "RELAB_API_MAX_BODY_BYTES"
+	EnvAPIMaxLimit     = "RELAB_API_MAX_LIMIT"
+	EnvAPIRateLimit    = "RELAB_API_RATE_LIMIT"
+	EnvAPIRateBurst    = "RELAB_API_RATE_BURST"
 )
 
 // APIRole controls which authenticated API operations a token may perform.

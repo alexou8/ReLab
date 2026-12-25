@@ -8,8 +8,21 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/alexou8/relab/internal/event"
 	"github.com/alexou8/relab/internal/store"
 )
+
+// Every transaction that changes a run takes its locks in one order: the worker
+// it acts for, then the run, then the tasks. Whoever has the run may take any
+// task of it, and nobody waits for a run while holding a task, so a cancellation
+// cannot meet a completion, a claim or a sweep coming the other way. A
+// transaction that needs several runs takes them in the order of their ids, or
+// without waiting.
+//
+// The time is read only once the locks are held, and is the database's. A lease
+// is a promise about time made between processes that need not agree on it, and
+// a transaction that was made to wait has to be judged by when it got through:
+// a time from before the wait brings an expired attempt back to life.
 
 // Lease names one worker's hold on a task: the attempt it claimed. A task alone
 // does not say it, because the same worker may come to hold a later attempt
@@ -24,60 +37,160 @@ func (t ClaimedTask) Lease() Lease { return leaseOf(t.Task) }
 
 func leaseOf(t Task) Lease { return Lease{TaskID: t.ID, Attempt: t.Attempt} }
 
-// heldCondition is the one condition under which a worker may change anything
-// on behalf of an attempt: the attempt is its own, the lease has neither run out
-// nor been revoked, the run is open, and nobody has written the worker off. Its
-// parameters are those of heldArgs.
-//
-// It is part of the statement that makes the change, never a check before it.
-// The worker's row is locked, so a sweep that has written it off and not yet
-// committed is waited for rather than missed, and one that comes later waits
-// for this transaction. Shared, because a worker renews one lease while it
-// completes under another.
-//
-// The worker's status and the run's are there as well as the deadline because
-// revoking a lease moves the deadline to the revoker's now, which a worker whose
-// clock is behind would take to be in the future.
-const heldCondition = `
-	tasks.id = $1 AND tasks.attempt = $2 AND tasks.worker_id = $3
-	AND tasks.status IN ('LEASED', 'RUNNING') AND tasks.lease_expires_at > $4
-	AND EXISTS (SELECT 1 FROM runs WHERE runs.id = tasks.run_id AND runs.completed_at IS NULL)
-	AND EXISTS (
-		SELECT 1 FROM workers
-		WHERE workers.id = $3 AND workers.status IN ('HEALTHY', 'SUSPECT')
-		FOR SHARE)`
+// guard is what a transaction that acts for an attempt begins with. It takes the
+// locks that keep its answer true until the transaction ends, and returns the
+// time by which it was given. An error that is ErrLeaseLost says that the
+// attempt has no say any more.
+type guard func(ctx context.Context, tx store.Conn) (time.Time, error)
 
-func heldArgs(lease Lease, workerID uuid.UUID, now time.Time, more ...any) []any {
-	return append([]any{lease.TaskID, lease.Attempt, workerID, now}, more...)
+type guardKey struct{}
+
+// withGuard has whatever records a fault on this context ask the guard first.
+// The fault source is reached through an interface that knows nothing of leases,
+// and cancelling the context would not do: some faults strike on one that has
+// been detached from the task's time.
+func withGuard(ctx context.Context, may guard) context.Context {
+	return context.WithValue(ctx, guardKey{}, may)
 }
 
-// updateHeld changes a task on behalf of the worker holding it, and returns
-// ErrLeaseLost if it does not. sql is an UPDATE of tasks ending in
-// heldCondition; parameters of its own start at $5.
-func updateHeld(ctx context.Context, tx store.Conn, sql string, args []any) error {
-	tag, err := tx.Exec(ctx, sql, args...)
-	if err != nil {
-		return store.Classify(err)
+// RecordFault writes a fault into its run's journal, and commits it, before the
+// fault takes effect. An error means the fault is not to take effect: an attempt
+// that has lost its lease, or whose run is over, is not struck any more, because
+// nothing in the run would show it and a crash would hit work that is somebody
+// else's by now.
+func (e *Engine) RecordFault(ctx context.Context, runID uuid.UUID, taskName string, payload event.FaultInjectedPayload) error {
+	may, ok := ctx.Value(guardKey{}).(guard)
+	if !ok {
+		may = func(ctx context.Context, tx store.Conn) (time.Time, error) {
+			if err := holdOpenRun(ctx, tx, runID); err != nil {
+				return time.Time{}, err
+			}
+			return e.timeIn(ctx, tx)
+		}
 	}
-	if tag.RowsAffected() == 0 {
-		return ErrLeaseLost
+	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
+		now, err := may(ctx, tx)
+		if err != nil {
+			return err
+		}
+		_, err = event.Append(ctx, tx, runID, payload, event.Meta{TaskName: taskName, OccurredAt: now})
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("engine: record %s in run %s: %w", payload.FaultType, runID, err)
 	}
 	return nil
 }
 
-// requireHeld is the fence for a change that is not to the task itself. The
-// task stays the worker's until the transaction ends.
-func requireHeld(ctx context.Context, tx store.Conn, lease Lease, workerID uuid.UUID, now time.Time) error {
-	var held int
-	err := tx.QueryRow(ctx, `SELECT 1 FROM tasks WHERE `+heldCondition+` FOR SHARE`,
-		heldArgs(lease, workerID, now)...).Scan(&held)
-	if errors.Is(store.Classify(err), store.ErrNotFound) {
-		return ErrLeaseLost
+// held is the guard for everything an attempt does until its outcome is
+// recorded: starting, renewing, finishing, beginning an effect, being struck by
+// a fault. The attempt has to be the worker's own, its lease neither run out nor
+// revoked, the run open, and the worker not written off.
+//
+// Two writes go without it, and must: the ledger's record of an effect, and the
+// outcome of its measurement. By then the effect has happened. Refusing to say
+// so would not undo it, only leave the next attempt to perform it again. Each is
+// written under a key that no other attempt overwrites. What the fence does
+// instead is refuse the beginning of an effect, which is the last moment at which
+// it can be prevented.
+func (e *Engine) held(lease Lease, workerID uuid.UUID) guard {
+	return func(ctx context.Context, tx store.Conn) (time.Time, error) {
+		if err := holdWorker(ctx, tx, workerID); err != nil {
+			if errors.Is(err, ErrWorkerLost) {
+				err = fmt.Errorf("%w: %w", ErrLeaseLost, err)
+			}
+			return time.Time{}, err
+		}
+		var runID uuid.UUID
+		if err := tx.QueryRow(ctx, `SELECT run_id FROM tasks WHERE id = $1`, lease.TaskID).Scan(&runID); err != nil {
+			return time.Time{}, fmt.Errorf("read task %s: %w", lease.TaskID, store.Classify(err))
+		}
+		if err := holdOpenRun(ctx, tx, runID); err != nil {
+			return time.Time{}, err
+		}
+		var (
+			attempt int
+			holder  *uuid.UUID
+			expires *time.Time
+		)
+		if err := tx.QueryRow(ctx, `
+			SELECT attempt, worker_id, lease_expires_at FROM tasks WHERE id = $1 FOR UPDATE`,
+			lease.TaskID).Scan(&attempt, &holder, &expires); err != nil {
+			return time.Time{}, fmt.Errorf("lock task %s: %w", lease.TaskID, store.Classify(err))
+		}
+		now, err := e.timeIn(ctx, tx)
+		if err != nil {
+			return time.Time{}, err
+		}
+		// Only LEASED and RUNNING tasks have a lease, which the schema enforces.
+		if attempt != lease.Attempt || holder == nil || *holder != workerID ||
+			expires == nil || !expires.After(now) {
+			return time.Time{}, ErrLeaseLost
+		}
+		return now, nil
 	}
+}
+
+// delivered is the guard for what an attempt still does once its outcome is
+// recorded, which is to have the task delivered to it again. There is no lease
+// left to hold. The run still has to be open and the worker not written off.
+func (e *Engine) delivered(runID, workerID uuid.UUID) guard {
+	return func(ctx context.Context, tx store.Conn) (time.Time, error) {
+		if err := holdWorker(ctx, tx, workerID); err != nil {
+			if errors.Is(err, ErrWorkerLost) {
+				err = fmt.Errorf("%w: %w", ErrLeaseLost, err)
+			}
+			return time.Time{}, err
+		}
+		if err := holdOpenRun(ctx, tx, runID); err != nil {
+			return time.Time{}, err
+		}
+		return e.timeIn(ctx, tx)
+	}
+}
+
+// lockRun takes a run and returns its status. It does not conflict with rows
+// being inserted that refer to the run.
+func lockRun(ctx context.Context, tx store.Conn, runID uuid.UUID) (RunStatus, error) {
+	var status RunStatus
+	if err := tx.QueryRow(ctx,
+		`SELECT status FROM runs WHERE id = $1 FOR NO KEY UPDATE`, runID).Scan(&status); err != nil {
+		return "", fmt.Errorf("lock run %s: %w", runID, store.Classify(err))
+	}
+	return status, nil
+}
+
+func holdOpenRun(ctx context.Context, tx store.Conn, runID uuid.UUID) error {
+	status, err := lockRun(ctx, tx, runID)
+	if err == nil && status.Terminal() {
+		err = fmt.Errorf("%w: the run is %s", ErrLeaseLost, status)
+	}
+	return err
+}
+
+// timeIn returns the time now by the database's clock. Everything a lease or a
+// heartbeat is dated by, and everything that is compared with one, comes from
+// here. It is a statement of its own because PostgreSQL works out the columns of
+// a locking query before it waits for the lock.
+func (e *Engine) timeIn(ctx context.Context, conn store.Conn) (time.Time, error) {
+	if e.clock != nil {
+		return e.clock().UTC(), nil
+	}
+	var now time.Time
+	if err := conn.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&now); err != nil {
+		return time.Time{}, fmt.Errorf("read the database's clock: %w", store.Classify(err))
+	}
+	return now.UTC(), nil
+}
+
+// Now returns the time by the clock a run's history is dated with, for a caller
+// that wants to compare the two.
+func (e *Engine) Now(ctx context.Context) (time.Time, error) {
+	now, err := e.timeIn(ctx, e.db.Conn())
 	if err != nil {
-		return fmt.Errorf("check the lease: %w", store.Classify(err))
+		return time.Time{}, fmt.Errorf("engine: %w", err)
 	}
-	return nil
+	return now, nil
 }
 
 // RenewLease extends the leases a worker holds, and returns the ones it
@@ -89,22 +202,21 @@ func requireHeld(ctx context.Context, tx store.Conn, lease Lease, workerID uuid.
 func (e *Engine) RenewLease(ctx context.Context, workerID uuid.UUID, leases []Lease) ([]Lease, error) {
 	renewed := make([]Lease, 0, len(leases))
 	for _, lease := range leases {
-		now := e.now()
-		// One statement each, so that a worker with many tasks never holds the
-		// lock of one while waiting for another's.
-		err := updateHeld(ctx, e.db.Conn(), `
-			UPDATE tasks SET lease_expires_at = $5, updated_at = $4 WHERE `+heldCondition,
-			heldArgs(lease, workerID, now, now.Add(e.timing.LeaseDuration)))
+		// One transaction each, so that a worker with tasks in many runs never
+		// holds one run while waiting for another.
+		err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
+			now, err := e.held(lease, workerID)(ctx, tx)
+			if err != nil {
+				return err
+			}
+			_, err = tx.Exec(ctx, `UPDATE tasks SET lease_expires_at = $2, updated_at = $3 WHERE id = $1`,
+				lease.TaskID, now.Add(e.timing.LeaseDuration), now)
+			return err
+		})
 		switch {
 		case err == nil:
 			renewed = append(renewed, lease)
-		case !errors.Is(err, ErrLeaseLost):
-			return nil, fmt.Errorf("engine: renew leases for worker %s: %w", workerID, err)
-		}
-	}
-	if len(renewed) < len(leases) {
-		// Only to say why. Nothing is changed on the strength of it.
-		if err := holdWorker(ctx, e.db.Conn(), workerID); err != nil {
+		case errors.Is(err, ErrWorkerLost) || !errors.Is(err, ErrLeaseLost):
 			return nil, fmt.Errorf("engine: renew leases for worker %s: %w", workerID, err)
 		}
 	}

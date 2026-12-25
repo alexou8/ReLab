@@ -117,10 +117,16 @@ func (l *Lab) Run(ctx context.Context, e Experiment) (*Outcome, error) {
 	if e.Workers > 0 {
 		execute = l.runWithWorkers
 	}
+	// The journal is dated by the database, whose clock need not agree with this
+	// machine's, so what is compared with the journal is as well.
+	started, err := l.Engine.Now(ctx)
+	if err != nil {
+		return nil, err
+	}
+	deadline := started.Add(e.Timeout)
 	runCtx, cancel := context.WithTimeout(ctx, e.Timeout)
 	err = execute(runCtx, run.ID, e)
 	timedOut := errors.Is(runCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil
-	deadline, _ := runCtx.Deadline()
 	cancel()
 
 	// Whatever happened, nothing is left running or claimable: the journal is

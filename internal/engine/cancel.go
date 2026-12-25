@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/alexou8/relab/internal/event"
 	"github.com/alexou8/relab/internal/store"
@@ -31,10 +32,9 @@ func (e *Engine) CancelRun(ctx context.Context, runID uuid.UUID, reason string) 
 	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
 		// Lock the run first so two concurrent cancellations, or a cancellation
 		// racing a task completion, serialise rather than interleaving.
-		var status RunStatus
-		if err := tx.QueryRow(ctx,
-			`SELECT status FROM runs WHERE id = $1 FOR UPDATE`, runID).Scan(&status); err != nil {
-			return fmt.Errorf("read run: %w", store.Classify(err))
+		status, err := lockRun(ctx, tx, runID)
+		if err != nil {
+			return err
 		}
 		if status.Terminal() {
 			return fmt.Errorf("%w: %s", ErrRunFinished, status)
@@ -44,7 +44,10 @@ func (e *Engine) CancelRun(ctx context.Context, runID uuid.UUID, reason string) 
 		}
 		// Taken with the run locked, so it says when the run ended and not when
 		// the wait for it began.
-		now := e.now()
+		now, err := e.timeIn(ctx, tx)
+		if err != nil {
+			return err
+		}
 
 		// Unstarted tasks end here and now.
 		if _, err := tx.Exec(ctx, `
@@ -83,4 +86,18 @@ func (e *Engine) CancelRun(ctx context.Context, runID uuid.UUID, reason string) 
 		return fmt.Errorf("engine: cancel run %s: %w", runID, err)
 	}
 	return nil
+}
+
+// cancelledAmong returns those of the runs that have been cancelled.
+func (e *Engine) cancelledAmong(ctx context.Context, runs []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := e.db.Conn().Query(ctx,
+		`SELECT id FROM runs WHERE id = ANY($1) AND status = 'CANCELLED'`, runs)
+	if err != nil {
+		return nil, fmt.Errorf("engine: look for cancelled runs: %w", store.Classify(err))
+	}
+	cancelled, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("engine: look for cancelled runs: %w", store.Classify(err))
+	}
+	return cancelled, nil
 }

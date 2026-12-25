@@ -17,7 +17,6 @@ import (
 	"github.com/alexou8/relab/internal/engine"
 	"github.com/alexou8/relab/internal/event"
 	"github.com/alexou8/relab/internal/fault"
-	"github.com/alexou8/relab/internal/store"
 )
 
 // Source builds and caches one injector per run.
@@ -104,28 +103,25 @@ func (s *Source) remember(runID uuid.UUID, injector *fault.Injector) {
 
 // recorder returns the callback that writes FAULT_INJECTED.
 //
-// It commits in its own transaction, before the fault takes effect. That
-// ordering is what makes worker-crash observable at all: the process is about
-// to be SIGKILLed, and an event written afterwards would never exist.
+// It commits before the fault takes effect. That ordering is what makes
+// worker-crash observable at all: the process is about to be SIGKILLed, and an
+// event written afterwards would never exist.
 func (s *Source) recorder(runID uuid.UUID) fault.RecordFunc {
 	return func(ctx context.Context, f fault.Firing) error {
-		return s.engine.DB().InTx(ctx, func(ctx context.Context, tx store.Conn) error {
-			var params json.RawMessage
-			if len(f.Params) > 0 && string(f.Params) != "null" {
-				params = f.Params
-			}
-			_, err := event.Append(ctx, tx, runID, event.FaultInjectedPayload{
-				FaultType:  string(f.Type),
-				FaultPoint: string(f.Point),
-				Scenario:   f.Scenario,
-				Seed:       f.Seed,
-				Draw:       f.Draw,
-				Params:     params,
-				Rule:       f.Rule,
-				Attempt:    f.Attempt,
-				Effect:     f.Effect,
-			}, event.Meta{TaskName: f.TaskName})
-			return err
+		var params json.RawMessage
+		if len(f.Params) > 0 && string(f.Params) != "null" {
+			params = f.Params
+		}
+		return s.engine.RecordFault(ctx, runID, f.TaskName, event.FaultInjectedPayload{
+			FaultType:  string(f.Type),
+			FaultPoint: string(f.Point),
+			Scenario:   f.Scenario,
+			Seed:       f.Seed,
+			Draw:       f.Draw,
+			Params:     params,
+			Rule:       f.Rule,
+			Attempt:    f.Attempt,
+			Effect:     f.Effect,
 		})
 	}
 }

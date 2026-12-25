@@ -30,6 +30,9 @@ type Options struct {
 	// PollInterval is how long to wait after finding no work. Claiming is a
 	// database round trip, so an idle fleet polling too eagerly is pure load.
 	PollInterval time.Duration
+	// DrainTimeout is how long a worker that has been told to stop lets the
+	// tasks in flight go on. Zero sets no limit but each task's own timeout.
+	DrainTimeout time.Duration
 	Logger       *slog.Logger
 	// Faults, when set, injects the scenario a run was started under. A plain
 	// `relab worker` leaves it nil and injects nothing.
@@ -53,9 +56,13 @@ type Worker struct {
 	log      *slog.Logger
 }
 
-// retireTimeout bounds the one write a stopping worker makes. A shutdown that
+// retireTimeout bounds the last write a stopping worker makes. A shutdown that
 // hangs on the database is worse than one that leaves the reaper to notice.
 const retireTimeout = 5 * time.Second
+
+// lastClaimTimeout bounds a claim that was under way when the worker was told to
+// stop.
+const lastClaimTimeout = 5 * time.Second
 
 // New registers a worker and returns it ready to run.
 func New(ctx context.Context, eng *engine.Engine, reg *sdk.Registry, opts Options) (*Worker, error) {
@@ -137,12 +144,9 @@ var ErrRevoked = errors.New("the worker's tasks have been taken back")
 // is still going to have, only the end of the process prevents.
 var ErrStillExecuting = errors.New("a handler is ignoring its cancelled context")
 
-// takenBack reports whether ctx ended because the worker's tasks are no longer
-// its own.
-func takenBack(ctx context.Context) bool {
-	cause := context.Cause(ctx)
-	return errors.Is(cause, engine.ErrWorkerLost) || errors.Is(cause, ErrRevoked)
-}
+// ErrDrainTimeout is why a task was cancelled that a stopping worker had already
+// waited for as long as it was told to.
+var ErrDrainTimeout = errors.New("the worker is stopping and its drain timeout has passed")
 
 // ID returns the worker's identity.
 func (w *Worker) ID() uuid.UUID { return w.id }
@@ -151,26 +155,38 @@ func (w *Worker) ID() uuid.UUID { return w.id }
 //
 // It returns nil on a clean shutdown, and engine.ErrWorkerLost if the
 // coordinator wrote the worker off, after stopping what it was executing.
-// Shutdown waits for the tasks in flight, each of which its own timeout bounds.
-// If they were taken back instead they are cancelled and given one lease
-// duration to stop; ErrStillExecuting says that one did not.
+//
+// Ending ctx stops the claiming and nothing else. The worker goes on renewing its
+// leases and reporting itself alive until the tasks in flight are through, or it
+// would lose the ones that take longer than a lease, and the last attempt of one
+// of those would be dead-lettered by an ordinary redeploy. DrainTimeout limits
+// the wait. Tasks still going then, and tasks that were taken back, are cancelled
+// and given one lease duration to stop; ErrStillExecuting says that one did not.
 func (w *Worker) Run(ctx context.Context) error {
 	w.log.InfoContext(ctx, "worker started",
 		"concurrency", w.opts.Concurrency, "version", w.opts.Version)
 
-	// Whichever loop first hears that the worker is lost ends the others.
-	loops, stopLoops := context.WithCancelCause(ctx)
-	defer stopLoops(nil)
+	// alive lasts for as long as the worker has any business with its tasks. It
+	// ends early if they are taken from it: whichever loop first hears that the
+	// worker is lost ends it for all, and so does a revocation from outside.
+	alive, end := context.WithCancelCause(context.WithoutCancel(ctx))
+	defer end(nil)
+	defer context.AfterFunc(ctx, func() {
+		if cause := context.Cause(ctx); errors.Is(cause, ErrRevoked) {
+			end(cause)
+		}
+	})()
 	var wg sync.WaitGroup
 	wg.Add(2)
-	go func() { defer wg.Done(); w.heartbeatLoop(loops, stopLoops) }()
-	go func() { defer wg.Done(); w.renewLoop(loops, stopLoops) }()
+	go func() { defer wg.Done(); w.heartbeatLoop(alive, end) }()
+	go func() { defer wg.Done(); w.renewLoop(alive, end) }()
 
-	err := w.claimLoop(loops, stopLoops)
-	// The loop also ends when a bound worker's run does, with nothing cancelled.
-	stopLoops(nil)
+	running := &sync.WaitGroup{}
+	w.claimLoop(ctx, alive, end, running)
+	err := w.drain(alive, running)
+	end(nil)
 	wg.Wait()
-	if cause := context.Cause(loops); errors.Is(cause, engine.ErrWorkerLost) {
+	if cause := context.Cause(alive); errors.Is(cause, engine.ErrWorkerLost) {
 		w.log.ErrorContext(context.WithoutCancel(ctx), "declared lost by the coordinator; stopped",
 			"error", cause)
 		return fmt.Errorf("worker: %w", cause)
@@ -192,58 +208,89 @@ func (w *Worker) Run(ctx context.Context) error {
 	return err
 }
 
+// drain waits for the tasks in flight, and stops them when there is no more
+// waiting to be done.
+//
+// A worker that abandoned them on SIGTERM would make every ordinary redeploy
+// produce the same recovery events a crash does.
+func (w *Worker) drain(alive context.Context, running *sync.WaitGroup) error {
+	done := make(chan struct{})
+	go func() { defer close(done); running.Wait() }()
+
+	var limit <-chan time.Time
+	if w.opts.DrainTimeout > 0 {
+		timer := time.NewTimer(w.opts.DrainTimeout)
+		defer timer.Stop()
+		limit = timer.C
+	}
+	cause := ErrDrainTimeout
+	select {
+	case <-done:
+		return nil
+	case <-limit:
+		w.log.WarnContext(alive, "cancelling the tasks in flight", "reason", cause.Error(),
+			"tasks", w.executor.Active())
+	case <-alive.Done():
+		// They are no longer the worker's own, and nothing they still do can be
+		// recorded.
+		cause = context.Cause(alive)
+	}
+
+	// A handler that ignores this is not waited for longer than its lease would
+	// have lasted. Until then the leases that are left are kept: nobody else
+	// should start on a task this process may still be busy with.
+	w.executor.Stop(cause)
+	select {
+	case <-done:
+		return nil
+	case <-time.After(w.timing.LeaseDuration):
+		w.log.WarnContext(alive, ErrStillExecuting.Error(), "tasks", w.executor.Active())
+		return ErrStillExecuting
+	}
+}
+
 // claimLoop is the worker's main loop: take as much work as there is capacity
-// for, run it, repeat.
-func (w *Worker) claimLoop(ctx context.Context, lost context.CancelCauseFunc) (err error) {
+// for, run it, repeat. It returns when ctx or alive ends, or the run the worker
+// is bound to has, and leaves the tasks it started in running.
+func (w *Worker) claimLoop(ctx, alive context.Context, lost context.CancelCauseFunc, running *sync.WaitGroup) {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	defer context.AfterFunc(alive, stop)()
+
+	// A claim that is under way when the worker is told to stop is let finish.
+	// Cut off, it might have been committed all the same, and tasks would have
+	// been taken that nobody executes.
+	claiming, giveUp := context.WithCancel(alive)
+	defer giveUp()
+	defer context.AfterFunc(ctx, func() {
+		select {
+		case <-claiming.Done():
+		case <-time.After(lastClaimTimeout):
+			giveUp()
+		}
+	})()
+
 	// The semaphore bounds concurrency. Claiming only up to the free capacity
 	// keeps a busy worker from taking work it cannot start, which would hold
 	// leases it is not renewing attention to and slow the whole pool.
 	slots := make(chan struct{}, w.opts.Concurrency)
-	var running sync.WaitGroup
 
-	// Shutdown waits for the tasks already in flight. A worker that abandoned
-	// them on SIGTERM would make every ordinary redeploy produce the same
-	// recovery events a crash does, which is a lot of noise for no benefit.
-	//
-	// Tasks that are no longer the worker's own are stopped. A handler that
-	// ignores that is not waited for longer than its lease would have lasted:
-	// nothing it still does can be recorded.
-	defer func() {
-		done := make(chan struct{})
-		go func() { defer close(done); running.Wait() }()
-		if !takenBack(ctx) {
-			<-done
-			return
-		}
-		w.executor.Stop(context.Cause(ctx))
-		select {
-		case <-done:
-		case <-time.After(w.timing.LeaseDuration):
-			w.log.WarnContext(ctx, ErrStillExecuting.Error(), "tasks", w.executor.Active())
-			err = ErrStillExecuting
-		}
-	}()
-
-	for {
-		if ctx.Err() != nil {
-			return nil
-		}
-
+	for ctx.Err() == nil {
 		free := w.opts.Concurrency - len(slots)
 		if free <= 0 {
 			w.backOff(ctx)
 			continue
 		}
 
-		claimed, err := w.engine.ClaimTasksWithScenario(ctx, w.id,
+		claimed, err := w.engine.ClaimTasksWithScenario(claiming, w.id,
 			w.opts.ScenarioName, w.opts.ScenarioHash, free)
 		if err != nil {
-			if ctx.Err() != nil {
-				return nil
-			}
 			if errors.Is(err, engine.ErrWorkerLost) {
 				lost(err)
-				return nil
+				return
+			}
+			if ctx.Err() != nil {
+				return
 			}
 			// A claim failure is usually the database being briefly
 			// unreachable. Log it and back off rather than exiting: a worker
@@ -256,7 +303,7 @@ func (w *Worker) claimLoop(ctx context.Context, lost context.CancelCauseFunc) (e
 
 		if len(claimed) == 0 {
 			if w.runEnded(ctx) {
-				return nil
+				return
 			}
 			w.backOff(ctx)
 			continue

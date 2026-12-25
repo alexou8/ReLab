@@ -58,8 +58,11 @@ func (e *Engine) RegisterWorker(ctx context.Context, reg WorkerRegistration) (uu
 		reg.Capacity = 1
 	}
 	id := uuid.New()
-	now := e.now()
-	_, err := e.db.Conn().Exec(ctx, `
+	now, err := e.Now(ctx)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	_, err = e.db.Conn().Exec(ctx, `
 		INSERT INTO workers (id, hostname, version, status, capacity, active_tasks, last_heartbeat, registered_at, run_id)
 		VALUES ($1, $2, $3, 'HEALTHY', $4, 0, $5, $5, $6)`,
 		id, reg.Hostname, reg.Version, reg.Capacity, now, reg.RunID)
@@ -76,7 +79,10 @@ func (e *Engine) RegisterWorker(ctx context.Context, reg WorkerRegistration) (uu
 // return to HEALTHY would leave two workers believing they own the same tasks.
 // The worker sees the refusal and re-registers under a new id.
 func (e *Engine) Heartbeat(ctx context.Context, workerID uuid.UUID, activeTasks int) error {
-	now := e.now()
+	now, err := e.Now(ctx)
+	if err != nil {
+		return err
+	}
 	tag, err := e.db.Conn().Exec(ctx, `
 		UPDATE workers
 		SET last_heartbeat = $1, active_tasks = $2, status = 'HEALTHY'
@@ -153,7 +159,6 @@ func (e *Engine) ListWorkers(ctx context.Context) ([]Worker, error) {
 // process felt about it. A worker that finished its work before exiting — the
 // ordinary case — holds nothing and writes no events at all.
 func (e *Engine) RetireWorker(ctx context.Context, workerID uuid.UUID) error {
-	now := e.now()
 	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
 		tag, err := tx.Exec(ctx, `
 			UPDATE workers SET status = 'STOPPED'
@@ -166,14 +171,7 @@ func (e *Engine) RetireWorker(ctx context.Context, workerID uuid.UUID) error {
 			// retire, and nothing to release that the reaper has not released.
 			return nil
 		}
-		released, err := e.releaseLeasesOf(ctx, tx, workerID, now)
-		if err != nil {
-			return err
-		}
-		if released == 0 {
-			return nil
-		}
-		return e.announceWorkerLost(ctx, tx, workerID, released, now)
+		return e.dispossess(ctx, tx, workerID)
 	})
 	if err != nil {
 		return fmt.Errorf("engine: retire worker %s: %w", workerID, store.Classify(err))

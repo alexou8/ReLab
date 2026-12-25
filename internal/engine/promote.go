@@ -25,63 +25,64 @@ func (e *Engine) promoteDueRetries(ctx context.Context, runID *uuid.UUID, limit 
 	if limit <= 0 {
 		limit = 100
 	}
-	now := e.now()
-	promoted := 0
-	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
-		const promote = `
-			WITH due AS (
-				SELECT id FROM tasks
-				WHERE status = 'RETRYING' AND scheduled_at <= $1
-				  AND ($3::uuid IS NULL OR run_id = $3)
-				ORDER BY scheduled_at
-				LIMIT $2
-				FOR UPDATE SKIP LOCKED
-			)
-			UPDATE tasks t
-			SET status = 'READY', updated_at = $1
-			FROM due
-			WHERE t.id = due.id
-			RETURNING t.run_id, t.task_name, t.attempt`
-		rows, err := tx.Query(ctx, promote, now, limit, runID)
-		if err != nil {
-			return fmt.Errorf("promote retries: %w", err)
-		}
-		type promotion struct {
-			runID   [16]byte
-			name    string
-			attempt int
-		}
-		var promotions []promotion
-		func() {
-			defer rows.Close()
-			for rows.Next() {
-				var p promotion
-				if err = rows.Scan(&p.runID, &p.name, &p.attempt); err != nil {
-					return
-				}
-				promotions = append(promotions, p)
-			}
-			err = rows.Err()
-		}()
-		if err != nil {
-			return fmt.Errorf("promote retries: %w", store.Classify(err))
-		}
-
-		for _, p := range promotions {
-			if _, err := event.Append(ctx, tx, p.runID, event.TaskScheduledPayload{
-				Attempt:     p.attempt,
-				ScheduledAt: now,
-			}, event.Meta{TaskName: p.name, OccurredAt: now}); err != nil {
-				return err
-			}
-		}
-		promoted = len(promotions)
-		return nil
-	})
+	due, err := e.runsWith(ctx, `status = 'RETRYING' AND scheduled_at <= $1`, runID, limit)
 	if err != nil {
 		return 0, fmt.Errorf("engine: promote due retries: %w", err)
 	}
+	promoted := 0
+	for _, id := range due {
+		if promoted == limit {
+			break
+		}
+		if err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
+			n, err := e.promoteIn(ctx, tx, id, limit-promoted)
+			promoted += n
+			return err
+		}); err != nil {
+			return 0, fmt.Errorf("engine: promote due retries of run %s: %w", id, err)
+		}
+	}
 	return promoted, nil
+}
+
+func (e *Engine) promoteIn(ctx context.Context, tx store.Conn, runID uuid.UUID, limit int) (int, error) {
+	if _, err := lockRun(ctx, tx, runID); err != nil {
+		return 0, err
+	}
+	now, err := e.timeIn(ctx, tx)
+	if err != nil {
+		return 0, err
+	}
+	rows, err := tx.Query(ctx, `
+		WITH due AS (
+			SELECT id FROM tasks
+			WHERE run_id = $3 AND status = 'RETRYING' AND scheduled_at <= $1
+			ORDER BY scheduled_at
+			LIMIT $2
+			FOR UPDATE
+		)
+		UPDATE tasks t
+		SET status = 'READY', updated_at = $1
+		FROM due
+		WHERE t.id = due.id
+		RETURNING `+taskColumnsQualified, now, limit, runID)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	tasks, err := collectTasks(rows)
+	if err != nil {
+		return 0, err
+	}
+	for _, task := range tasks {
+		if _, err := event.Append(ctx, tx, runID, event.TaskScheduledPayload{
+			Attempt:     task.Attempt,
+			ScheduledAt: now,
+		}, event.Meta{TaskName: task.Name, OccurredAt: now}); err != nil {
+			return 0, err
+		}
+	}
+	return len(tasks), nil
 }
 
 // Progress summarises whether a run can still make progress on its own.
@@ -105,9 +106,12 @@ func (p Progress) Stalled() bool {
 
 // RunProgress counts a run's tasks by what they are waiting for.
 func (e *Engine) RunProgress(ctx context.Context, runID uuid.UUID) (Progress, error) {
-	now := e.now()
+	now, err := e.Now(ctx)
+	if err != nil {
+		return Progress{}, err
+	}
 	var p Progress
-	err := e.db.Conn().QueryRow(ctx, `
+	err = e.db.Conn().QueryRow(ctx, `
 		SELECT count(*),
 		       count(*) FILTER (WHERE status IN ('SUCCEEDED', 'DEAD')),
 		       count(*) FILTER (WHERE status = 'READY' AND scheduled_at <= $2),

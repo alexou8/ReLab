@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/google/uuid"
@@ -46,6 +47,9 @@ type fixture struct {
 	runs *engine.LocalRunner
 	// last is the run a test is looking at, where a hook cannot be told.
 	last uuid.UUID
+	// inHandler and performed are for a test that acts from inside a handler.
+	inHandler chan<- func(context.Context, *sdk.TaskContext)
+	performed atomic.Int32
 }
 
 func newFixture(t *testing.T, yaml string, handlers map[string]sdk.Handler) *fixture {

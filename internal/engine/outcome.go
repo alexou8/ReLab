@@ -26,12 +26,18 @@ import (
 // dependent that is READY in the table but was never announced.
 //
 // A worker that no longer holds the lease gets ErrLeaseLost and discards its
-// result; heldCondition is what holding it means. That is not a failure of the task: the task has been
-// or will be handed to someone else, and recording a stale outcome would
-// overwrite the newer attempt.
+// result; see held for what holding it means. That is not a failure of the task:
+// it has been or will be handed to someone else, and recording a stale outcome
+// would overwrite the newer attempt.
+//
+// The outcome is dated by the guard, after every wait: whoever asks what had
+// succeeded by a deadline must not be told of something that had not.
 func (e *Engine) CompleteTask(ctx context.Context, workerID uuid.UUID, task Task, outcome Outcome) error {
-	now := e.now()
 	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
+		now, err := e.held(leaseOf(task), workerID)(ctx, tx)
+		if err != nil {
+			return err
+		}
 		def, err := e.definitionForRun(ctx, tx, task.RunID)
 		if err != nil {
 			return err
@@ -52,13 +58,16 @@ func (e *Engine) CompleteTask(ctx context.Context, workerID uuid.UUID, task Task
 
 func (e *Engine) recordSuccess(ctx context.Context, tx store.Conn, workerID uuid.UUID,
 	task Task, outcome Outcome, def *workflow.Definition, now time.Time) error {
-	if err := updateHeld(ctx, tx, `
+	tag, err := tx.Exec(ctx, `
 		UPDATE tasks
-		SET status = 'SUCCEEDED', output_ref = $5, completed_at = $4, updated_at = $4,
+		SET status = 'SUCCEEDED', output_ref = $3, completed_at = $2, updated_at = $2,
 		    lease_expires_at = NULL, error = NULL
-		WHERE status = 'RUNNING' AND `+heldCondition,
-		heldArgs(leaseOf(task), workerID, now, nullJSON(outcome.Output))); err != nil {
+		WHERE id = $1 AND status = 'RUNNING'`, task.ID, now, nullJSON(outcome.Output))
+	if err != nil {
 		return fmt.Errorf("mark task succeeded: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("mark task succeeded: %w: it was never started", ErrLeaseLost)
 	}
 
 	refs, err := e.recordArtifacts(ctx, tx, task, outcome.Artifacts, now)
@@ -92,11 +101,10 @@ func (e *Engine) recordFailure(ctx context.Context, tx store.Conn, workerID uuid
 	// the handler is not registered on this worker, or a fault fired between
 	// the claim and the start — and such a task would otherwise sit LEASED
 	// until its lease expired, with nothing able to record why.
-	if err := updateHeld(ctx, tx, `
+	if _, err := tx.Exec(ctx, `
 		UPDATE tasks
-		SET status = 'FAILED', error = $5, completed_at = $4, updated_at = $4, lease_expires_at = NULL
-		WHERE `+heldCondition,
-		heldArgs(leaseOf(task), workerID, now, truncateError(outcome.Err.Error()))); err != nil {
+		SET status = 'FAILED', error = $3, completed_at = $2, updated_at = $2, lease_expires_at = NULL
+		WHERE id = $1`, task.ID, now, truncateError(outcome.Err.Error())); err != nil {
 		return fmt.Errorf("mark task failed: %w", err)
 	}
 	if _, err := event.Append(ctx, tx, task.RunID, event.TaskFailedPayload{
@@ -284,9 +292,10 @@ func descendants(def *workflow.Definition, name string) []string {
 
 // settleRun closes a run once no task can still make progress.
 //
-// The run is dated from here rather than from when the caller began. Between the
-// two lie the locks it waited for, and whoever compares the date with a deadline
-// is asking when the run was closed.
+// The caller has the run locked. That is what makes two callers observing
+// completion at once impossible, and what an optimistic status guard on the
+// UPDATE could not do: the terminal event has to be appended before completed_at
+// is set, because event.Append refuses to write to a closed run.
 func (e *Engine) settleRun(ctx context.Context, tx store.Conn, runID uuid.UUID) error {
 	var total, succeeded, dead int
 	if err := tx.QueryRow(ctx, `
@@ -308,16 +317,9 @@ func (e *Engine) settleRun(ctx context.Context, tx store.Conn, runID uuid.UUID) 
 		payload = event.RunFailedPayload{Reason: "tasks dead-lettered", Detail: reason}
 	}
 
-	// The run row is locked before anything is written, so two callers
-	// observing completion at once serialise here and only the first closes it.
-	// The lock replaces what used to be an optimistic status guard on the
-	// UPDATE, which could not work any more: the terminal event has to be
-	// appended *before* completed_at is set, because event.Append refuses to
-	// write to a closed run.
-	var current RunStatus
-	if err := tx.QueryRow(ctx,
-		`SELECT status FROM runs WHERE id = $1 FOR UPDATE`, runID).Scan(&current); err != nil {
-		return fmt.Errorf("lock run %s: %w", runID, store.Classify(err))
+	current, err := lockRun(ctx, tx, runID)
+	if err != nil {
+		return err
 	}
 	if current != RunQueued && current != RunRunning {
 		return nil // already closed, or cancelled by an operator
@@ -325,7 +327,10 @@ func (e *Engine) settleRun(ctx context.Context, tx store.Conn, runID uuid.UUID) 
 	if err := current.Transition(status); err != nil {
 		return err
 	}
-	now := e.now()
+	now, err := e.timeIn(ctx, tx)
+	if err != nil {
+		return err
+	}
 
 	if _, err := event.Append(ctx, tx, runID, payload, event.Meta{OccurredAt: now}); err != nil {
 		return err
@@ -414,10 +419,10 @@ func nullJSON(raw []byte) any {
 // appendSideEffectSkipped records that the idempotency ledger suppressed a
 // repeat of an effect that had already happened.
 func (e *Engine) appendSideEffectSkipped(ctx context.Context, task Task, key string,
-	fence func(context.Context, store.Conn) error) error {
-	now := e.now()
+	may guard) error {
 	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
-		if err := fence(ctx, tx); err != nil {
+		now, err := may(ctx, tx)
+		if err != nil {
 			return err
 		}
 		// The attempt that first performed the effect is recorded alongside it,
@@ -429,7 +434,7 @@ func (e *Engine) appendSideEffectSkipped(ctx context.Context, task Task, key str
 			task.ID).Scan(&firstAttempt); err != nil {
 			return fmt.Errorf("read first attempt: %w", store.Classify(err))
 		}
-		_, err := event.Append(ctx, tx, task.RunID, event.SideEffectSkippedPayload{
+		_, err = event.Append(ctx, tx, task.RunID, event.SideEffectSkippedPayload{
 			IdempotencyKey: key,
 			Attempt:        task.Attempt,
 			FirstAttempt:   firstAttempt,

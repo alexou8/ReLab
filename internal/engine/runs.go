@@ -32,11 +32,13 @@ func (e *Engine) CreateRun(ctx context.Context, wf Workflow, def *workflow.Defin
 			return Run{}, err
 		}
 	}
-	now := opts.Now
-	if now.IsZero() {
-		now = e.now()
+	now := opts.Now.UTC()
+	if opts.Now.IsZero() {
+		var err error
+		if now, err = e.Now(ctx); err != nil {
+			return Run{}, err
+		}
 	}
-	now = now.UTC()
 
 	run := Run{
 		ID:            uuid.New(),

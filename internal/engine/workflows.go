@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -163,12 +162,4 @@ func (e *Engine) ListWorkflows(ctx context.Context, limit int) ([]Workflow, erro
 		return nil, fmt.Errorf("engine: list workflows: %w", store.Classify(err))
 	}
 	return workflows, nil
-}
-
-// now returns the engine's clock, which tests can fix.
-func (e *Engine) now() time.Time {
-	if e.clock != nil {
-		return e.clock()
-	}
-	return time.Now().UTC()
 }

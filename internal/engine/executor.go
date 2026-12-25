@@ -98,7 +98,17 @@ func (x *Executor) Stop(cause error) { x.holds.stop(cause) }
 // lease is gone. An error leaves them running: the database being unreachable
 // is not proof that the leases are lost, and if they are, storing the outcome
 // will say so.
+//
+// An attempt whose outcome is recorded has no lease. If it is still being
+// delivered again, it is stopped when its run has been cancelled.
 func (x *Executor) Renew(ctx context.Context) error {
+	if runs := x.holds.delivering(); len(runs) > 0 {
+		cancelled, err := x.engine.cancelledAmong(ctx, runs)
+		if err != nil {
+			return err
+		}
+		x.holds.cancelled(cancelled)
+	}
 	leases := x.holds.leases()
 	if len(leases) == 0 {
 		return nil
@@ -145,12 +155,11 @@ func (x *Executor) pointsFor(ctx context.Context, runID uuid.UUID) (TriggerPoint
 }
 
 // deliver invokes the handler once for an attempt, with a context of its own.
-// fenced is false only for a delivery made after the task was recorded, when
-// there is no lease left to hold.
-func (x *Executor) deliver(ctx context.Context, handler sdk.Handler, claimed ClaimedTask, fenced bool) Outcome {
+// Every effect the handler begins asks the guard first.
+func (x *Executor) deliver(ctx context.Context, handler sdk.Handler, claimed ClaimedTask, may guard) Outcome {
 	effects := &ledger{
 		engine: x.engine, inner: idem.New(x.engine.db), executions: effect.NewLog(x.engine.db),
-		task: claimed.Task, workerID: x.workerID, fenced: fenced,
+		task: claimed.Task, workerID: x.workerID, may: may,
 		points: func(ctx context.Context) (TriggerPoints, error) { return x.pointsFor(ctx, claimed.RunID) },
 	}
 	outcome := x.invoke(ctx, handler, sdk.NewTaskContext(claimed.RunID, claimed.Task.Name,
@@ -172,28 +181,31 @@ func (x *Executor) deliver(ctx context.Context, handler sdk.Handler, claimed Cla
 func (x *Executor) Execute(ctx context.Context, claimed ClaimedTask) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	held, remove := x.holds.add(claimed.Lease(), cancel)
+	entry, remove := x.holds.add(claimed.Lease(), claimed.RunID, cancel)
 	defer remove()
 
-	err := x.execute(ctx, claimed, held)
-	if err != nil && errors.Is(context.Cause(ctx), ErrLeaseLost) {
-		// Whatever it failed on, this is why.
-		return ErrLeaseLost
+	err := x.execute(ctx, claimed, entry)
+	// Whatever it failed on, this is why.
+	if cause := context.Cause(ctx); err != nil && cause != nil {
+		if errors.Is(cause, ErrLeaseLost) {
+			return ErrLeaseLost
+		}
+		return fmt.Errorf("%w: %w", cause, err)
 	}
 	return err
 }
 
 // complete stores an attempt's outcome.
-func (x *Executor) complete(ctx context.Context, held *hold, claimed ClaimedTask, outcome Outcome) error {
-	x.holds.reach(held, recording)
+func (x *Executor) complete(ctx context.Context, entry *hold, claimed ClaimedTask, outcome Outcome) error {
+	x.holds.reach(entry, recording)
 	if err := x.engine.CompleteTask(ctx, x.workerID, claimed.Task, outcome); err != nil {
 		return err
 	}
-	x.holds.reach(held, recorded)
+	x.holds.reach(entry, recorded)
 	return nil
 }
 
-func (x *Executor) execute(ctx context.Context, claimed ClaimedTask, held *hold) error {
+func (x *Executor) execute(ctx context.Context, claimed ClaimedTask, entry *hold) error {
 	// One span per attempt, carrying the identifiers that also appear on every
 	// log line the attempt produces. A reader who finds a failure in the logs
 	// can follow trace_id here, and vice versa.
@@ -210,13 +222,16 @@ func (x *Executor) execute(ctx context.Context, claimed ClaimedTask, held *hold)
 		))
 	defer span.End()
 
+	held := x.engine.held(claimed.Lease(), x.workerID)
+	ctx = withGuard(ctx, held)
+
 	handler, ok := x.registry.Lookup(claimed.Handler)
 	if !ok {
 		// The workflow was registered against a registry that had this handler
 		// and is now being run by a process that does not. Record it as a
 		// permanent failure: retrying on this worker will never help, and the
 		// dead-letter reason names the missing handler.
-		return x.complete(ctx, held, claimed, Outcome{
+		return x.complete(ctx, entry, claimed, Outcome{
 			Err:       fmt.Errorf("handler %q is not registered on this worker", claimed.Handler),
 			Permanent: true,
 		})
@@ -227,7 +242,7 @@ func (x *Executor) execute(ctx context.Context, claimed ClaimedTask, held *hold)
 	// should be invisible.
 	if err := x.trigger(ctx, claimed.RunID, pointAfterTaskLease,
 		claimed.Task.Name, claimed.Task.Attempt); err != nil {
-		return x.complete(ctx, held, claimed, Outcome{Err: err})
+		return x.complete(ctx, entry, claimed, Outcome{Err: err})
 	}
 
 	if err := x.engine.StartTask(ctx, x.workerID, claimed.Task, claimed.Handler); err != nil {
@@ -244,10 +259,10 @@ func (x *Executor) execute(ctx context.Context, claimed ClaimedTask, held *hold)
 	// so recovery has to go through lease expiry and the idempotency ledger.
 	if err := x.trigger(ctx, claimed.RunID, pointAfterTaskStart,
 		claimed.Task.Name, claimed.Task.Attempt); err != nil {
-		return x.complete(ctx, held, claimed, Outcome{Err: err})
+		return x.complete(ctx, entry, claimed, Outcome{Err: err})
 	}
 
-	outcome := x.deliver(ctx, handler, claimed, true)
+	outcome := x.deliver(ctx, handler, claimed, held)
 	x.recordOutcome(ctx, span, claimed, outcome)
 
 	// before-task-ack fires after the handler returned and before the outcome
@@ -261,12 +276,16 @@ func (x *Executor) execute(ctx context.Context, claimed ClaimedTask, held *hold)
 		// The message the queue hands out twice because the first delivery's
 		// acknowledgement was slow. The task is still held, so the journal is
 		// open and records what the second delivery was refused.
-		x.maybeDeliverTwice(ctx, handler, claimed, true)
+		x.maybeDeliverTwice(ctx, handler, claimed, held)
 	}
 
-	if err := x.complete(ctx, held, claimed, outcome); err != nil {
+	if err := x.complete(ctx, entry, claimed, outcome); err != nil {
 		return err
 	}
+	// The lease went with the outcome. What may still happen depends on the run
+	// and the worker alone.
+	delivered := x.engine.delivered(claimed.RunID, x.workerID)
+	ctx = withGuard(ctx, delivered)
 
 	// The trigger point runs before the duplicate, so FAULT_INJECTED precedes
 	// the SIDE_EFFECT_SKIPPED the duplicate causes. The other order put the
@@ -280,7 +299,7 @@ func (x *Executor) execute(ctx context.Context, claimed ClaimedTask, held *hold)
 			"run_id", claimed.RunID, "task", claimed.Task.Name, "error", err)
 	}
 
-	x.maybeDeliverTwice(ctx, handler, claimed, false)
+	x.maybeDeliverTwice(ctx, handler, claimed, delivered)
 	return nil
 }
 
@@ -378,8 +397,8 @@ type ledger struct {
 	executions *effect.Log
 	task       Task
 	workerID   uuid.UUID
-	// fenced refuses an effect to a worker that no longer holds the task.
-	fenced bool
+	// may refuses an effect to an attempt that has no say in the task any more.
+	may guard
 	// points returns the run's trigger points, or nil.
 	points func(ctx context.Context) (TriggerPoints, error)
 
@@ -419,7 +438,7 @@ func (l *ledger) Do(ctx context.Context, key string,
 		}
 	}
 	if skipped {
-		if err := l.engine.appendSideEffectSkipped(ctx, l.task, key, l.fence(l.engine.now())); err != nil {
+		if err := l.engine.appendSideEffectSkipped(ctx, l.task, key, l.may); err != nil {
 			return nil, false, err
 		}
 		metrics, _ := telemetry.Meter()
@@ -444,16 +463,6 @@ func (l *ledger) Observe(ctx context.Context, key string,
 	return marshalOutput(value)
 }
 
-// fence returns what a transaction has to call first.
-func (l *ledger) fence(now time.Time) func(context.Context, store.Conn) error {
-	return func(ctx context.Context, tx store.Conn) error {
-		if !l.fenced {
-			return nil
-		}
-		return requireHeld(ctx, tx, leaseOf(l.task), l.workerID, now)
-	}
-}
-
 // finishTimeout bounds the write that records an effect's outcome.
 const finishTimeout = 5 * time.Second
 
@@ -468,14 +477,12 @@ const finishTimeout = 5 * time.Second
 // the effect in the ledger. If it cannot be written the row stays STARTED, which
 // is counted as an execution, so nothing is lost but the certainty.
 //
-// Neither the outcome nor the ledger's record is fenced. Both say what has
-// happened, under a key no other attempt writes to, and turning one down for
-// want of a lease would leave the next attempt to repeat the effect.
+// Neither the outcome nor the ledger's record is fenced; see held for why.
 func (l *ledger) measured(ctx context.Context, key string, protected bool,
 	fn func(context.Context) (any, error)) (any, error) {
 	var id uuid.UUID
 	err := l.engine.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
-		if err := l.fence(l.engine.now())(ctx, tx); err != nil {
+		if _, err := l.may(ctx, tx); err != nil {
 			return err
 		}
 		var err error
@@ -506,9 +513,10 @@ func (l *ledger) measured(ctx context.Context, key string, protected bool,
 // recognised as a repeat would be counted as performed again.
 //
 // It does not run on the task's time. If the process is not killed, what is left
-// of that is for recording the effect.
+// of that is for recording the effect. It does need the attempt to be the task's
+// still, which the guard sees to when the fault is recorded.
 func (l *ledger) beforeRecord(ctx context.Context, key string) error {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*finishTimeout)
+	ctx, cancel := context.WithTimeout(withGuard(context.WithoutCancel(ctx), l.may), 2*finishTimeout)
 	defer cancel()
 	points, err := l.points(ctx)
 	if err != nil || points == nil {
@@ -523,7 +531,7 @@ func (l *ledger) afterEffect(ctx context.Context, key string) error {
 	if err != nil || points == nil {
 		return err
 	}
-	return points.AfterEffect(ctx, l.op(key), l.task.Name, l.task.Attempt)
+	return points.AfterEffect(withGuard(ctx, l.may), l.op(key), l.task.Name, l.task.Attempt)
 }
 
 func (l *ledger) op(key string) string { return effect.Op(l.task.RunID, l.task.Name, key) }
@@ -602,7 +610,7 @@ func (x *Executor) recordOutcome(ctx context.Context, span trace.Span,
 // prevent accidental double execution; the point of the fault is to reach the
 // handler despite them, which is exactly the position a re-delivered message
 // puts you in.
-func (x *Executor) maybeDeliverTwice(ctx context.Context, handler sdk.Handler, claimed ClaimedTask, fenced bool) {
+func (x *Executor) maybeDeliverTwice(ctx context.Context, handler sdk.Handler, claimed ClaimedTask, may guard) {
 	points, err := x.pointsFor(ctx, claimed.RunID)
 	if err != nil || points == nil {
 		return
@@ -611,7 +619,7 @@ func (x *Executor) maybeDeliverTwice(ctx context.Context, handler sdk.Handler, c
 		x.log.WarnContext(ctx, "duplicate delivery injected: re-invoking the handler",
 			"run_id", claimed.RunID, "task", claimed.Task.Name, "attempt", claimed.Task.Attempt)
 
-		duplicate := x.deliver(ctx, handler, claimed, fenced)
+		duplicate := x.deliver(ctx, handler, claimed, may)
 		if duplicate.Err != nil {
 			// The duplicate's failure is not the task's: the first delivery
 			// succeeded and is the one that counts. It is logged so a scenario

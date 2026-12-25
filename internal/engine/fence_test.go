@@ -341,19 +341,22 @@ func (c *testClock) advance(d time.Duration) {
 type session struct {
 	f    *fixture
 	tx   store.Conn
-	stop chan struct{}
+	stop func()
 	done chan error
 }
 
 func (f *fixture) begin() *session {
 	f.t.Helper()
-	s := &session{f: f, stop: make(chan struct{}), done: make(chan error, 1)}
+	stop := make(chan struct{})
+	s := &session{f: f, stop: sync.OnceFunc(func() { close(stop) }), done: make(chan error, 1)}
+	// A test that fails half-way must not leave its locks to block the clean-up.
+	f.t.Cleanup(s.stop)
 	ready := make(chan struct{})
 	go func() {
 		s.done <- f.db.InTx(f.ctx, func(ctx context.Context, tx store.Conn) error {
 			s.tx = tx
 			close(ready)
-			<-s.stop
+			<-stop
 			return nil
 		})
 	}()
@@ -389,7 +392,7 @@ func (s *session) waitUntilBlocking(n int) {
 
 func (s *session) commit() {
 	s.f.t.Helper()
-	close(s.stop)
+	s.stop()
 	if err := <-s.done; err != nil {
 		s.f.t.Fatal(err)
 	}

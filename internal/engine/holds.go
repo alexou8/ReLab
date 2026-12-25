@@ -2,7 +2,11 @@ package engine
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"sync"
+
+	"github.com/google/uuid"
 )
 
 // holds is what a process is executing, by the lease it does it under. The
@@ -17,6 +21,7 @@ type holds struct {
 
 // hold is one attempt in execution.
 type hold struct {
+	runID  uuid.UUID
 	cancel context.CancelCauseFunc
 	stage  stage
 }
@@ -32,17 +37,17 @@ const (
 	// only have come second.
 	recording
 	// recorded: the lease has served its purpose. A fault may still have the
-	// executor deliver the task again.
+	// executor deliver the task again, for as long as the run is not cancelled.
 	recorded
 )
 
 func newHolds() *holds { return &holds{byLease: map[Lease]*hold{}} }
 
 // add takes an attempt on. remove is for whoever added it, once.
-func (h *holds) add(lease Lease, cancel context.CancelCauseFunc) (entry *hold, remove func()) {
+func (h *holds) add(lease Lease, runID uuid.UUID, cancel context.CancelCauseFunc) (entry *hold, remove func()) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	entry = &hold{cancel: cancel}
+	entry = &hold{runID: runID, cancel: cancel}
 	if h.stopped != nil {
 		cancel(h.stopped)
 	}
@@ -71,6 +76,30 @@ func (h *holds) lost(lease Lease) bool {
 	}
 	entry.cancel(ErrLeaseLost)
 	return true
+}
+
+// delivering returns the runs of the attempts that are recorded and not over.
+func (h *holds) delivering() []uuid.UUID {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var runs []uuid.UUID
+	for _, entry := range h.byLease {
+		if entry.stage == recorded {
+			runs = append(runs, entry.runID)
+		}
+	}
+	return runs
+}
+
+// cancelled stops those of them whose run has been cancelled.
+func (h *holds) cancelled(runs []uuid.UUID) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, entry := range h.byLease {
+		if entry.stage == recorded && slices.Contains(runs, entry.runID) {
+			entry.cancel(fmt.Errorf("%w: the run is %s", ErrLeaseLost, RunCancelled))
+		}
+	}
 }
 
 // stop cancels everything here, and everything added after.

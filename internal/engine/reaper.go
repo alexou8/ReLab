@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/alexou8/relab/internal/event"
 	"github.com/alexou8/relab/internal/store"
@@ -81,78 +82,119 @@ func (e *Engine) reap(ctx context.Context, runID *uuid.UUID) (ReapResult, error)
 // A task is requeued if it has attempts left and dead-lettered if it does not.
 // The attempt was already consumed at claim time, so a worker that dies while
 // holding a task does not get to retry it indefinitely.
+//
+// Each run is a transaction of its own. Two sweeps at once meet at a run, and
+// the second finds nothing left to do there.
 func (e *Engine) expireLeases(ctx context.Context, runID *uuid.UUID) (expired, requeued, dead int, err error) {
-	now := e.now()
-	err = e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
-		const selectExpired = `
-			SELECT ` + taskColumns + `
-			FROM tasks
-			WHERE status IN ('LEASED', 'RUNNING') AND lease_expires_at <= $1
-			  AND ($2::uuid IS NULL OR run_id = $2)
-			ORDER BY lease_expires_at
-			LIMIT 200
-			FOR UPDATE SKIP LOCKED`
-		rows, queryErr := tx.Query(ctx, selectExpired, now, runID)
-		if queryErr != nil {
-			return fmt.Errorf("select expired leases: %w", queryErr)
-		}
-		tasks, collectErr := collectTasks(rows)
-		if collectErr != nil {
-			return collectErr
-		}
-
-		for _, task := range tasks {
-			expired++
-
-			// Whether the run is still open is checked before anything is
-			// written. A cancelled or completed run's history is closed — the
-			// journal refuses appends to it — so its leftover tasks are
-			// released quietly rather than narrated. Requeueing them would also
-			// restart work an operator asked to stop.
-			finished, err := e.runIsTerminal(ctx, tx, task.RunID)
-			if err != nil {
-				return err
-			}
-			if finished {
-				if err := e.releaseAbandoned(ctx, tx, task, now); err != nil {
-					return err
-				}
-				dead++
-				continue
-			}
-
-			if err := e.recordLeaseExpiry(ctx, tx, task, now); err != nil {
-				return err
-			}
-			def, err := e.definitionForRun(ctx, tx, task.RunID)
-			if err != nil {
-				return err
-			}
-			policy := retryPolicyFor(def, task.Name)
-			if task.Attempt < policy.MaxAttempts {
-				if err := e.requeue(ctx, tx, task, now); err != nil {
-					return err
-				}
-				requeued++
-				continue
-			}
-			if err := e.deadLetterExpired(ctx, tx, task, now); err != nil {
-				return err
-			}
-			if err := e.abandonDependents(ctx, tx, task.RunID, task.Name, def, now); err != nil {
-				return err
-			}
-			if err := e.settleRun(ctx, tx, task.RunID); err != nil {
-				return err
-			}
-			dead++
-		}
-		return nil
-	})
+	runs, err := e.runsWith(ctx,
+		`status IN ('LEASED', 'RUNNING') AND lease_expires_at <= $1`, runID, sweepLimit)
 	if err != nil {
 		return 0, 0, 0, fmt.Errorf("engine: expire leases: %w", err)
 	}
+	for _, id := range runs {
+		var again, over int
+		if err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) (err error) {
+			again, over, err = e.expireLeasesIn(ctx, tx, id)
+			return err
+		}); err != nil {
+			return 0, 0, 0, fmt.Errorf("engine: expire leases of run %s: %w", id, err)
+		}
+		expired, requeued, dead = expired+again+over, requeued+again, dead+over
+	}
 	return expired, requeued, dead, nil
+}
+
+// sweepLimit bounds how many tasks one sweep looks for. The next one, a moment
+// later, finds the rest.
+const sweepLimit = 200
+
+// runsWith returns the runs that have tasks meeting a condition at the time $1,
+// those waiting longest first. Nothing is locked: it says where to look, and
+// whoever looks there asks again.
+func (e *Engine) runsWith(ctx context.Context, condition string, runID *uuid.UUID, limit int) ([]uuid.UUID, error) {
+	now, err := e.timeIn(ctx, e.db.Conn())
+	if err != nil {
+		return nil, err
+	}
+	rows, err := e.db.Conn().Query(ctx, `
+		SELECT run_id FROM (
+			SELECT run_id, coalesce(lease_expires_at, scheduled_at) AS since
+			FROM tasks
+			WHERE `+condition+` AND ($2::uuid IS NULL OR run_id = $2)
+			ORDER BY since
+			LIMIT $3
+		) found
+		GROUP BY run_id ORDER BY min(since)`, now, runID, limit)
+	if err != nil {
+		return nil, store.Classify(err)
+	}
+	runs, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	return runs, store.Classify(err)
+}
+
+func (e *Engine) expireLeasesIn(ctx context.Context, tx store.Conn, runID uuid.UUID) (requeued, dead int, err error) {
+	status, err := lockRun(ctx, tx, runID)
+	if err != nil {
+		return 0, 0, err
+	}
+	now, err := e.timeIn(ctx, tx)
+	if err != nil {
+		return 0, 0, err
+	}
+	rows, err := tx.Query(ctx, `
+		SELECT `+taskColumns+`
+		FROM tasks
+		WHERE run_id = $2 AND status IN ('LEASED', 'RUNNING') AND lease_expires_at <= $1
+		ORDER BY lease_expires_at
+		FOR UPDATE`, now, runID)
+	if err != nil {
+		return 0, 0, fmt.Errorf("select expired leases: %w", err)
+	}
+	defer rows.Close()
+	tasks, err := collectTasks(rows)
+	if err != nil || len(tasks) == 0 {
+		return 0, 0, err
+	}
+	// A cancelled or completed run's history is closed — the journal refuses
+	// appends to it — so its leftover tasks are released quietly rather than
+	// narrated. Requeueing them would also restart work an operator asked to
+	// stop.
+	if status.Terminal() {
+		for _, task := range tasks {
+			if err := e.releaseAbandoned(ctx, tx, task, now); err != nil {
+				return 0, 0, err
+			}
+		}
+		return 0, len(tasks), nil
+	}
+
+	def, err := e.definitionForRun(ctx, tx, runID)
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, task := range tasks {
+		if err := e.recordLeaseExpiry(ctx, tx, task, now); err != nil {
+			return 0, 0, err
+		}
+		if task.Attempt < retryPolicyFor(def, task.Name).MaxAttempts {
+			if err := e.requeue(ctx, tx, task, now); err != nil {
+				return 0, 0, err
+			}
+			requeued++
+			continue
+		}
+		if err := e.deadLetterExpired(ctx, tx, task, now); err != nil {
+			return 0, 0, err
+		}
+		if err := e.abandonDependents(ctx, tx, runID, task.Name, def, now); err != nil {
+			return 0, 0, err
+		}
+		if err := e.settleRun(ctx, tx, runID); err != nil {
+			return 0, 0, err
+		}
+		dead++
+	}
+	return requeued, dead, nil
 }
 
 func (e *Engine) recordLeaseExpiry(ctx context.Context, tx store.Conn, task Task, now time.Time) error {
@@ -231,65 +273,80 @@ func (e *Engine) deadLetterExpired(ctx context.Context, tx store.Conn, task Task
 // scheduling hiccup, and reclaiming work from a worker that is merely busy
 // turns a hiccup into duplicate execution. SUSPECT is visible in `relab
 // workers` without costing the worker anything.
+//
+// Each lost worker is a transaction of its own, in which it is asked again
+// whether the worker is silent.
 func (e *Engine) sweepWorkers(ctx context.Context, runID *uuid.UUID) (suspect, lost int, err error) {
-	now := e.now()
+	now, err := e.Now(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
 	beat := e.timing.HeartbeatInterval
 	suspectAfter := now.Add(-beat * time.Duration(e.timing.SuspectAfterBeats))
 	lostAfter := now.Add(-beat * time.Duration(e.timing.LostAfterBeats))
 
-	err = e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
-		tag, err := tx.Exec(ctx, `
-			UPDATE workers SET status = 'SUSPECT'
-			WHERE status = 'HEALTHY' AND last_heartbeat <= $1
-			  AND ($2::uuid IS NULL OR run_id = $2)`, suspectAfter, runID)
-		if err != nil {
-			return fmt.Errorf("mark workers suspect: %w", err)
-		}
-		suspect = int(tag.RowsAffected())
-
-		rows, err := tx.Query(ctx, `
-			UPDATE workers SET status = 'LOST'
-			WHERE status IN ('HEALTHY', 'SUSPECT') AND last_heartbeat <= $1
-			  AND ($2::uuid IS NULL OR run_id = $2)
-			RETURNING id`, lostAfter, runID)
-		if err != nil {
-			return fmt.Errorf("mark workers lost: %w", err)
-		}
-		var lostIDs []uuid.UUID
-		func() {
-			defer rows.Close()
-			for rows.Next() {
-				var id uuid.UUID
-				if err = rows.Scan(&id); err != nil {
-					return
-				}
-				lostIDs = append(lostIDs, id)
-			}
-			err = rows.Err()
-		}()
-		if err != nil {
-			return fmt.Errorf("collect lost workers: %w", store.Classify(err))
-		}
-		lost = len(lostIDs)
-
-		// A lost worker's leases are released immediately rather than waiting
-		// for each to expire on its own. The worker is gone; making its tasks
-		// serve out the remainder of their leases adds latency for no benefit.
-		for _, id := range lostIDs {
-			released, err := e.releaseLeasesOf(ctx, tx, id, now)
-			if err != nil {
-				return err
-			}
-			if err := e.announceWorkerLost(ctx, tx, id, released, now); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	conn := e.db.Conn()
+	tag, err := conn.Exec(ctx, `
+		UPDATE workers SET status = 'SUSPECT'
+		WHERE status = 'HEALTHY' AND last_heartbeat <= $1
+		  AND ($2::uuid IS NULL OR run_id = $2)`, suspectAfter, runID)
 	if err != nil {
-		return 0, 0, fmt.Errorf("engine: sweep workers: %w", err)
+		return 0, 0, fmt.Errorf("engine: mark workers suspect: %w", store.Classify(err))
+	}
+	suspect = int(tag.RowsAffected())
+
+	rows, err := conn.Query(ctx, `
+		SELECT id FROM workers
+		WHERE status IN ('HEALTHY', 'SUSPECT') AND last_heartbeat <= $1
+		  AND ($2::uuid IS NULL OR run_id = $2)`, lostAfter, runID)
+	if err != nil {
+		return 0, 0, fmt.Errorf("engine: find lost workers: %w", store.Classify(err))
+	}
+	silent, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return 0, 0, fmt.Errorf("engine: find lost workers: %w", store.Classify(err))
+	}
+	for _, id := range silent {
+		if err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
+			tag, err := tx.Exec(ctx, `
+				UPDATE workers SET status = 'LOST'
+				WHERE id = $1 AND status IN ('HEALTHY', 'SUSPECT') AND last_heartbeat <= $2`, id, lostAfter)
+			if err != nil || tag.RowsAffected() == 0 {
+				return err
+			}
+			lost++
+			return e.dispossess(ctx, tx, id)
+		}); err != nil {
+			return 0, 0, fmt.Errorf("engine: mark worker %s lost: %w", id, err)
+		}
 	}
 	return suspect, lost, nil
+}
+
+// dispossess releases every lease of a worker that has just been written off, in
+// the same transaction, and tells the runs it was working for.
+//
+// The leases are released at once rather than left to run out. The worker is
+// gone; making its tasks serve out the remainder adds latency for no benefit.
+func (e *Engine) dispossess(ctx context.Context, tx store.Conn, workerID uuid.UUID) error {
+	// The worker's row is locked, so it takes no more tasks. The runs are taken
+	// in the order of their ids: another worker may be leaving some of the same.
+	if _, err := tx.Exec(ctx, `
+		SELECT 1 FROM runs
+		WHERE id IN (SELECT run_id FROM tasks WHERE worker_id = $1 AND status IN ('LEASED', 'RUNNING'))
+		ORDER BY id
+		FOR NO KEY UPDATE`, workerID); err != nil {
+		return fmt.Errorf("lock the runs of worker %s: %w", workerID, err)
+	}
+	now, err := e.timeIn(ctx, tx)
+	if err != nil {
+		return err
+	}
+	released, err := e.releaseLeasesOf(ctx, tx, workerID, now)
+	if err != nil || released == 0 {
+		return err
+	}
+	return e.announceWorkerLost(ctx, tx, workerID, released, now)
 }
 
 // releaseLeasesOf expires every lease held by a worker by moving the deadline
@@ -350,16 +407,6 @@ func (e *Engine) announceWorkerLost(ctx context.Context, tx store.Conn, workerID
 		}
 	}
 	return nil
-}
-
-// runIsTerminal reports whether a run has already finished, so the reaper does
-// not restart work belonging to one that was cancelled or closed.
-func (e *Engine) runIsTerminal(ctx context.Context, tx store.Conn, runID uuid.UUID) (bool, error) {
-	var status RunStatus
-	if err := tx.QueryRow(ctx, `SELECT status FROM runs WHERE id = $1`, runID).Scan(&status); err != nil {
-		return false, fmt.Errorf("read run %s: %w", runID, store.Classify(err))
-	}
-	return status.Terminal(), nil
 }
 
 // releaseAbandoned ends a task whose run has already closed.
