@@ -310,6 +310,17 @@ F.6 clean-checkout recording workflow; process, web and   | opus | done | .githu
 F.7 README rewritten; reference moved to docs             | opus | done | (docs)
 ```
 
+## Every crash point
+
+```
+G.1 replay audits a journal and names the first bad event | opus | done | internal/replay, internal/cli
+G.2 scenarios prove their faults fired; plans validated   | opus | done | internal/fault, internal/assert
+G.3 experiments own their run and workers, migration 004  | opus | done | internal/engine, internal/lab
+G.4 relab explore: points, pairs, minimisation            | opus | done | internal/explore, internal/cli
+G.5 relabtest, and a separate module that uses it         | opus | done | relabtest, examples/bring-your-own
+G.6 crash-point matrix from recorded explorations         | opus | done | web, scripts, .github/workflows
+```
+
 **Not done:** the public recording and the README's GIF still have to be made by
 the `record demo` workflow and `npm --prefix web run capture`. The steps are in
 `docs/deployment.md` §4.

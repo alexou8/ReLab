@@ -29,6 +29,8 @@ relab runs list [--status] [--workflow]
 
 relab replay <run-id> [--diff]               # reconstruct state; --diff exits non-zero on divergence
 relab demo                                   # the whole story in one command
+relab explore <workflow>                     # crash it at every point a clean run has; exit 0/1/2
+relab explore <workflow> --minimize <file>   # reduce a failing scenario to the faults that matter
 relab test <workflow> --scenario <file>      # exit 0/1, for CI
 relab bench <workflow> --workers N --fault-rate P --runs M
 
@@ -50,6 +52,9 @@ PASS worker-crash-during-analyze
   faults injected    1
   final state        SUCCEEDED
 ```
+
+`relab explore` and `relabtest`, which does the same for your own handlers from
+`go test`, are described in [`explore.md`](explore.md).
 
 ## Reading a run
 
@@ -168,7 +173,10 @@ assert:
 
 Assertions are answered from the event journal, never from counters the runtime
 kept as it went: a counter records what the code that increments it noticed.
-`faults_injected` exists so a scenario cannot pass because nothing happened.
+`faults_injected` exists so a scenario cannot pass because nothing happened, and
+every fault with an explicit `at:` has to be found on the task and attempt it
+names or the scenario fails. The trigger points, and which faults work at each,
+are in [`reliability.md`](reliability.md#fault-injection).
 
 `duplicate_effects` is the one that cannot be answered from the journal, because
 an effect nobody suppressed leaves no event behind. It is measured instead: every

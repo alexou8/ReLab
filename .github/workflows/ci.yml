@@ -159,6 +159,71 @@ jobs:
       - name: Run the process-level crash suite
         run: go test -v -timeout 15m ./test/process/
 
+  # The two ways of exploring: the command on the shipped examples, and the
+  # public test package from a module that has nothing else of ReLab's. Each step
+  # takes about half a minute; the limits are for a run that hangs.
+  explore:
+    name: crash-point exploration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: relab
+          POSTGRES_PASSWORD: relab
+          POSTGRES_DB: relab
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U relab"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      RELAB_DSN: postgres://relab:relab@localhost:5432/relab?sslmode=disable
+      RELAB_TEST_DSN: postgres://relab:relab@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: "**/go.sum"
+
+      - run: go build -o /tmp/relab ./cmd/relab
+
+      # --strict, because this one is meant to survive the window that is a
+      # hazard for a provider that cannot recognise a repeat.
+      - name: Explore a workflow that should survive
+        timeout-minutes: 5
+        run: /tmp/relab explore examples/effectful-keyed.yaml --strict
+
+      # Exit 1 is "it broke". Any other status, success included, fails this.
+      - name: Explore a workflow that should not
+        timeout-minutes: 5
+        run: |
+          code=0
+          /tmp/relab explore examples/effectful-unprotected.yaml --no-pairs || code=$?
+          test "$code" = 1
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: relab-failures
+          path: relab-failures/
+          if-no-files-found: ignore
+
+      - name: Explore the handlers of another module
+        timeout-minutes: 5
+        working-directory: examples/bring-your-own
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+          go vet ./...
+          go test -v -timeout 4m ./...
+
   web:
     name: dashboard
     runs-on: ubuntu-latest

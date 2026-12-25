@@ -24,6 +24,10 @@ each such change is listed here:
   still cause it, and written as a scenario `relab test` runs. Exits 0, 1 or 2
   for clean, broken and incomplete. See `docs/explore.md`.
 
+- The landing page shows a crash-point matrix from recorded explorations, once
+  the recording has them. The `record demo` workflow makes both. An old run link
+  leads to the run that shows the same scenario now.
+
 - **`relabtest`, a public package** for exploring and testing your own handlers
   from `go test` in your own module. Workers are the test binary started again,
   so the kills are real. `examples/bring-your-own` is a separate module that

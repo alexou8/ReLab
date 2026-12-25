@@ -109,8 +109,8 @@ services:
         condition: service_healthy
 
   # `relab demo` starts its own two workers and stages both crashes itself. It has
-  # a database of its own because worker-1 to worker-3 claim from the shared one:
-  # they would take the demo's tasks and never inject the crash.
+  # a database of its own so that it runs without the rest of the stack, and
+  # starts from nothing every time.
   demo:
     profiles: ["demo"]
     build:

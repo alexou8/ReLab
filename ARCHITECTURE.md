@@ -263,18 +263,20 @@ whole picture and the parts of it that are not reassuring.
 
 ## CI/CD
 
-Five GitHub Actions jobs on every push:
+Six GitHub Actions jobs on every push:
 
 1. **check** — gofmt, `go mod tidy` cleanliness, `go vet`, golangci-lint, and
    `go test -race ./...` against a real PostgreSQL service.
 2. **scenarios** — every file in `examples/scenarios/` as a regression suite,
    discovered from the directory so adding a file adds a CI case.
 3. **process** — the suite that spawns real worker binaries and SIGKILLs them.
-4. **web** — the dashboard's typecheck, build and Playwright tests, against the
+4. **explore** — `relab explore` on a workflow that should survive and on one
+   that should not, and `examples/bring-your-own` as a separate module.
+5. **web** — the dashboard's typecheck, build and Playwright tests, against the
    committed recording and a synthetic fixture.
-5. **windows** — `go build` and `go vet`. It runs no tests.
+6. **windows** — `go build` and `go vet`. It runs no tests.
 
-`record-demo.yml` makes the public recording from a clean checkout and uploads
+`record-demo.yml` makes the public recording, explorations included, from a clean checkout and uploads
 it as an artifact; `docs/deployment.md` §4 says how it gets into the repository.
 
 ## Scalability
