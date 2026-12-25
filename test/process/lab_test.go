@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -258,6 +259,9 @@ steps:
 				run.CompletedAt.Sub(run.CreatedAt), out.TimedOut, out.Report.Passed)
 		}
 		if run.Status == engine.RunSucceeded {
+			if !slices.Equal(out.Unfinished, []string{"crunch"}) {
+				t.Errorf("%v were unfinished when the time was up, want what the workers finished after it", out.Unfinished)
+			}
 			return // it did finish late, which is the case this is about
 		}
 	}

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,6 +17,7 @@ import (
 	"github.com/alexou8/relab/internal/config"
 	"github.com/alexou8/relab/internal/effect"
 	"github.com/alexou8/relab/internal/engine"
+	"github.com/alexou8/relab/internal/event"
 	"github.com/alexou8/relab/internal/fault"
 	"github.com/alexou8/relab/internal/faultengine"
 	"github.com/alexou8/relab/internal/replay"
@@ -57,12 +59,18 @@ type Outcome struct {
 	Report *assert.Report
 	Audit  *replay.Report
 	State  *replay.RunState
+	// Events is the journal State was replayed from.
+	Events []event.Event
 	// Effects is every measured effect execution, oldest first.
 	Effects []effect.Execution
 	// TimedOut reports that the run had not finished in time. Everything else
 	// describes it as it stood once its workers had stopped, which may be
 	// finished: too late is not in time. A run still open is then cancelled.
 	TimedOut bool
+	// Unfinished is the tasks that had not succeeded when the time was up,
+	// sorted. It is not what State says, which includes what the workers still
+	// got done while they were leaving.
+	Unfinished []string
 }
 
 // cleanupTimeout bounds what is written after the caller has given up.
@@ -138,9 +146,29 @@ func (l *Lab) Run(ctx context.Context, e Experiment) (*Outcome, error) {
 	// given a moment to leave after the time is up, and may finish it in that.
 	if final.CompletedAt == nil || final.CompletedAt.After(deadline) {
 		outcome.TimedOut = true
+		outcome.Unfinished = unfinishedAt(outcome.Events, e.Definition, deadline)
 		outcome.Report.FailLate(e.Timeout)
 	}
 	return outcome, nil
+}
+
+// unfinishedAt returns the tasks a journal does not have succeeding by a given
+// time.
+func unfinishedAt(events []event.Event, def *workflow.Definition, at time.Time) []string {
+	done := map[string]bool{}
+	for _, e := range events {
+		if e.Type == event.TaskSucceeded && !e.OccurredAt.After(at) {
+			done[e.TaskName] = true
+		}
+	}
+	var names []string
+	for _, step := range def.Steps {
+		if !done[step.Name] {
+			names = append(names, step.Name)
+		}
+	}
+	slices.Sort(names)
+	return names
 }
 
 // abandon closes a run that did not finish and marks its workers gone.
@@ -261,7 +289,7 @@ func (l *Lab) Evaluate(ctx context.Context, scenario *fault.Scenario, runID uuid
 		return nil, err
 	}
 	return &Outcome{
-		RunID: runID, State: state, Audit: audit, Effects: effects,
+		RunID: runID, State: state, Events: events, Audit: audit, Effects: effects,
 		Report: assert.EvaluateAudited(scenario, state, events, summary, audit),
 	}, nil
 }

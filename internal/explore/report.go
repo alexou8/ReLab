@@ -293,8 +293,11 @@ var unsafeName = regexp.MustCompile(`[^a-z0-9-]+`)
 
 // Write puts a failure into a scenario file and records where. The file is an
 // ordinary scenario: it fails while the bug is there and passes once it is
-// fixed, so it can be kept as a regression test. A file that has been edited
-// since it was written is left alone, and that is an error.
+// fixed, so it can be kept as a regression test.
+//
+// A file that is already there is never written to. If it holds the same
+// scenario it is the one to use, whatever notes have been added to it; if it no
+// longer does, that is an error.
 func (t Target) Write(workflow string, f *Failure) error {
 	parts := []string{workflow}
 	for _, one := range f.Faults {
@@ -331,14 +334,6 @@ func (t Target) Write(workflow string, f *Failure) error {
 		return fmt.Errorf("explore: make a directory for failures: %w", err)
 	}
 	path := filepath.Join(t.Dir, scenario.Name+".yaml")
-	switch existing, err := fault.LoadScenario(path); {
-	case errors.Is(err, fs.ErrNotExist):
-	case err != nil:
-		return fmt.Errorf("explore: %s is in the way of a failure's scenario: %w", path, err)
-	case existing.Hash != scenario.Hash:
-		return fmt.Errorf("explore: %s has been edited since it was written, "+
-			"so this failure was not written over it", path)
-	}
 	var command string
 	if t.Command != nil {
 		command = t.Command(path)
@@ -361,10 +356,41 @@ func (t Target) Write(workflow string, f *Failure) error {
 	if command != "" {
 		fmt.Fprintf(&b, "#   %s\n", command)
 	}
-	if err := os.WriteFile(path, append([]byte(b.String()), raw...), 0o600); err != nil {
-		return fmt.Errorf("explore: write a failure: %w", err)
+	if err := createScenario(path, append([]byte(b.String()), raw...), scenario.Hash); err != nil {
+		return err
 	}
 	f.Scenario, f.Command = path, command
+	return nil
+}
+
+// createScenario writes a new file, or accepts one that is there with the same
+// scenario in it. Creating it exclusively is what decides which of the two this
+// is, so that nothing saved in between is lost.
+func createScenario(path string, content []byte, hash string) error {
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) //nolint:gosec // named by the caller's --out
+	if errors.Is(err, fs.ErrExist) {
+		existing, err := fault.LoadScenario(path)
+		if err != nil {
+			return fmt.Errorf("explore: %s is in the way of a failure's scenario: %w", path, err)
+		}
+		if existing.Hash != hash {
+			return fmt.Errorf("explore: %s has been edited since it was written, "+
+				"so this failure was not written over it", path)
+		}
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("explore: write a failure: %w", err)
+	}
+	_, err = file.Write(content)
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		// Half a scenario would be in the way of the next one.
+		_ = os.Remove(path)
+		return fmt.Errorf("explore: write a failure: %w", err)
+	}
 	return nil
 }
 

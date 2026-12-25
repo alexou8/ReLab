@@ -207,7 +207,9 @@ func recoveryPairs(points []Point, maxAttempts int) pairGroup {
 	}
 	// Second faults, and those of them that can follow a crash once every
 	// effect is recorded: the next attempt will not perform a protected one.
-	var crashes, seconds, afterAck []Point
+	crashes := make([]Point, 0, len(points))
+	seconds := make([]Point, 0, len(points))
+	afterAck := make([]Point, 0, len(points))
 	for _, p := range points {
 		if p.Attempt != last {
 			continue

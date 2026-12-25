@@ -1,10 +1,12 @@
 package explore
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/alexou8/relab/internal/assert"
@@ -66,7 +68,11 @@ func (r *LabRunner) trial(out *lab.Outcome, faults []fault.Fault) *Trial {
 	}
 	switch {
 	case out.TimedOut:
-		add(RunCompletes, "time limit", "not finished after %s; it was %s when its workers had stopped", r.Timeout, out.State.Status)
+		// Running out of time over one task is not the same failure as running
+		// out of it over another.
+		waiting := strings.Join(out.Unfinished, ", ")
+		add(RunCompletes, "time limit: "+waiting, "not finished after %s, waiting for %s; it was %s when its workers had stopped",
+			r.Timeout, cmp.Or(waiting, "its last record"), out.State.Status)
 	case out.State.Status != replay.StatusSucceeded:
 		reason, subject := out.State.FailureReason, out.State.Status
 		for _, step := range r.Definition.Steps {
@@ -79,7 +85,15 @@ func (r *LabRunner) trial(out *lab.Outcome, faults []fault.Fault) *Trial {
 		add(RunCompletes, subject, "the run ended %s: %s", out.State.Status, reason)
 	}
 	if lost := out.State.LostTasks(); lost > 0 && !out.TimedOut {
-		add(NoLostTasks, "", "%d tasks were accepted and never completed", lost)
+		var names []string
+		for _, step := range r.Definition.Steps {
+			if task := out.State.Tasks[step.Name]; task != nil && task.Status == replay.TaskDead {
+				names = append(names, step.Name)
+			}
+		}
+		slices.Sort(names)
+		subject := strings.Join(names, ", ")
+		add(NoLostTasks, subject, "%d tasks were accepted and never completed: %s", lost, subject)
 	}
 
 	performed := map[EffectID][]int{}

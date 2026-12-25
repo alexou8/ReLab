@@ -131,7 +131,7 @@ func TestALimitedListOfPairsIsTheStartOfTheWholeOne(t *testing.T) {
 // quarter of a billion pairs. Listing them to keep ten took the memory of the
 // machine.
 func TestAPairBudgetIsAppliedBeforeThePairsAreBuilt(t *testing.T) {
-	var attempts []explore.Attempt
+	attempts := make([]explore.Attempt, 0, 5000)
 	for i := range 5000 {
 		attempts = append(attempts, explore.Attempt{Task: fmt.Sprintf("step-%d", i), Number: 1,
 			Effects: []explore.Effect{{Op: "x", Protected: true}}})
@@ -465,6 +465,18 @@ func TestFailuresDoNotOverwriteEachOther(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Notes change nothing about what it reproduces, and are the owner's.
+	annotated := "# Seen in staging too; ask payments.\n" + string(raw)
+	if err := os.WriteFile(one.Scenario, []byte(annotated), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if again = failing("Pay It"); target.Write("w", again) != nil || again.Scenario != one.Scenario {
+		t.Errorf("an annotated scenario was not used: %q", again.Scenario)
+	}
+	if now, _ := os.ReadFile(one.Scenario); string(now) != annotated {
+		t.Error("the notes in a scenario were erased by finding the same failure again")
+	}
+
 	edited := strings.Replace(string(raw), "lost_tasks: 0", "lost_tasks: 0\n  max_retries_per_task: 1", 1)
 	if edited == string(raw) {
 		t.Fatalf("nothing to edit in\n%s", raw)
