@@ -1,15 +1,15 @@
 [
 {
-  "recorded_at": "2026-12-25T22:45:38.108161106Z",
-  "relab_version": "35e41ab",
-  "commit": "35e41ab0706e83f7e037800afa16c04b5807922f",
+  "recorded_at": "2026-12-25T23:39:00.832292385Z",
+  "relab_version": "e48707d",
+  "commit": "e48707d9e504f1fbf42f00e19a0e10b23e66dd4b",
   "platform": "linux/amd64",
   "kill_method": "SIGKILL",
   "workflow": "effectful-unprotected",
   "version": 1,
   "seed": 1,
   "baseline": {
-    "run_id": "7adad4ee-ff69-4953-9a18-49f1f8302d83"
+    "run_id": "38eee417-4d8f-4241-8143-cf3e6b01f021"
   },
   "points": [
     {
@@ -23,7 +23,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "0c9b904b-bf61-405d-91e0-1f4ff1fcec86"
+          "run_id": "750707ee-2b78-4aab-8fdf-ada21131f37a"
         }
       ]
     },
@@ -38,7 +38,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "d2a7b884-c2a7-4b6a-bfc9-b40cc3cb0d8e"
+          "run_id": "07f0e15b-eb16-4d8c-9098-5bdb02a03979"
         }
       ]
     },
@@ -53,7 +53,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "6c58d347-0473-4d15-bdba-b3b81b7475e7"
+          "run_id": "72efdfb2-ac88-403a-a0dc-a0289f122003"
         }
       ]
     },
@@ -68,7 +68,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "fb142dde-f059-4274-9b96-a56c3edd5c0f"
+          "run_id": "783b6632-377a-439d-a1eb-6fd092c3ae5a"
         }
       ]
     },
@@ -83,7 +83,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "3811da63-2f8e-42e9-8ac6-a1db0be7ffce"
+          "run_id": "2a2c216a-a1f6-4fab-8e2b-fc94db57596e"
         }
       ]
     },
@@ -98,7 +98,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "9aaa83c8-d30c-4de2-b249-49045fe0fab2"
+          "run_id": "5cdddc69-fade-4241-86df-a17d10a321c4"
         }
       ]
     },
@@ -114,7 +114,7 @@
       "verdict": "fail",
       "trials": [
         {
-          "run_id": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "run_id": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "violations": [
             {
               "invariant": "no_duplicate_effects",
@@ -123,7 +123,7 @@
           ]
         },
         {
-          "run_id": "755eed32-9344-440b-99f0-01d3d5624a59",
+          "run_id": "ce46ae83-9c1a-4a45-9ee3-2de8c714153b",
           "violations": [
             {
               "invariant": "no_duplicate_effects",
@@ -132,7 +132,7 @@
           ]
         },
         {
-          "run_id": "7ba407c8-e579-4a63-a0b4-3b4f19b9f401",
+          "run_id": "514177a0-cd36-451e-8cce-d16f3b2c171a",
           "violations": [
             {
               "invariant": "no_duplicate_effects",
@@ -153,7 +153,7 @@
       "verdict": "fail",
       "trials": [
         {
-          "run_id": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "run_id": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "violations": [
             {
               "invariant": "no_duplicate_effects",
@@ -162,7 +162,7 @@
           ]
         },
         {
-          "run_id": "a08051a7-c678-4074-9472-c1adb9b0f968",
+          "run_id": "991d7e45-507d-4d84-8a95-ff7283f560ad",
           "violations": [
             {
               "invariant": "no_duplicate_effects",
@@ -171,7 +171,7 @@
           ]
         },
         {
-          "run_id": "f647e872-d80d-4bf4-83e9-4c8dad453d7b",
+          "run_id": "2f383542-7f17-4f13-93f2-a671a0a4862c",
           "violations": [
             {
               "invariant": "no_duplicate_effects",
@@ -192,7 +192,7 @@
       "verdict": "fail",
       "trials": [
         {
-          "run_id": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "run_id": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "violations": [
             {
               "invariant": "no_duplicate_effects",
@@ -201,7 +201,7 @@
           ]
         },
         {
-          "run_id": "d988d54c-0202-49ef-9c01-85c6017cbf64",
+          "run_id": "d9ce6a96-8992-40c5-b2a9-2aa9be143ea5",
           "violations": [
             {
               "invariant": "no_duplicate_effects",
@@ -210,7 +210,7 @@
           ]
         },
         {
-          "run_id": "db794708-7f6b-4b95-8dc5-66d8d63681fc",
+          "run_id": "3f267943-3ff7-4599-8874-7fcdfc93739c",
           "violations": [
             {
               "invariant": "no_duplicate_effects",
@@ -231,7 +231,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "86cdd3b8-efa7-4e82-81b0-b429c68fb5cc"
+          "run_id": "a9100ce1-7c19-476c-b3f0-5dec8904e192"
         }
       ]
     },
@@ -246,7 +246,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "c0f1b8c9-326c-431e-acd6-a617c2f9d0a5"
+          "run_id": "583c1216-202b-4e82-b7e0-d9216374db61"
         }
       ]
     },
@@ -261,7 +261,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "70c56eba-8a23-4a82-b42f-6dc86c2f66c7"
+          "run_id": "8574cf42-fb56-424c-b9fa-5559e797e5c8"
         }
       ]
     },
@@ -276,7 +276,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "f4f7123b-a428-406a-98ea-d3d267d35aa2"
+          "run_id": "23845a6d-b9af-4349-bfa7-6fd4f96c7722"
         }
       ]
     }
@@ -298,7 +298,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "9f53aa49-8940-4094-bed8-824a6f348dbf"
+          "run_id": "b6edfac3-1e24-49dd-bd12-5adff98082e1"
         }
       ]
     },
@@ -318,7 +318,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "e77db0be-4786-460e-8774-a8522123439f"
+          "run_id": "b5306efc-faac-481e-9395-6a02e04166dd"
         }
       ]
     },
@@ -338,7 +338,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "87911d26-7d23-416f-92e0-4403c044044d"
+          "run_id": "963a508f-6bd9-4f04-85a3-5330b1bd38ef"
         }
       ]
     },
@@ -358,7 +358,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "44a65f02-86ff-4afd-ae61-becf56cd6ae3"
+          "run_id": "53edd7a6-6c1e-4e5d-b27b-c54d04165884"
         }
       ]
     },
@@ -378,7 +378,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "8c568915-dcf6-4b60-b604-d13845a21a41"
+          "run_id": "438288ef-2a9b-4e68-81fa-60ca80a4c5ee"
         }
       ]
     },
@@ -398,7 +398,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "a1fdfad5-f3da-4b09-b1d2-0ebcc5edc768"
+          "run_id": "6ff8cae3-1618-4e6b-a8ca-1351ec7f4a00"
         }
       ]
     },
@@ -418,7 +418,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "467908b4-b2b3-4ab5-b054-53b5d7d7f805"
+          "run_id": "e4a4a900-d95f-4752-b686-03292591242c"
         }
       ]
     },
@@ -438,7 +438,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "c2c68ad1-5b98-4367-881c-e365eb61bb0c"
+          "run_id": "68843db0-eff2-45af-a9b3-3aa603a5c382"
         }
       ]
     },
@@ -458,7 +458,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "fc36d66a-b0d3-4d6c-8d2b-92257fe20ed8"
+          "run_id": "1647186c-e519-488f-9f24-eacbc70f89c6"
         }
       ]
     },
@@ -478,7 +478,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "17ad5540-e3df-4890-a7cb-c7eb28943ba2"
+          "run_id": "270aadac-4c8c-4bee-a38e-470b7643792d"
         }
       ]
     },
@@ -498,7 +498,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "c5589cd7-3a76-4690-b0e7-b2895d4d5b20"
+          "run_id": "0ef673e9-ca38-4014-8f0c-23a0dce24a3c"
         }
       ]
     },
@@ -518,7 +518,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "d7ba6aca-7472-44e9-a0a4-8044727ec31e"
+          "run_id": "99b4611f-a1a9-4df8-be27-a7e40a421925"
         }
       ]
     },
@@ -538,7 +538,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "07be0dcb-537a-4d0b-bf41-842e3b0a931f"
+          "run_id": "9b88c0db-1964-46c4-818f-ef248fe1a8fc"
         }
       ]
     },
@@ -558,7 +558,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "b6b3b0d8-1b20-43ee-a195-f429a8fb4096"
+          "run_id": "03ca220a-635d-4501-b2e1-9c58fe9cfaa3"
         }
       ]
     },
@@ -578,7 +578,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "15216aea-a853-4e4b-88af-5136300ad0d3"
+          "run_id": "8f7a625b-10bd-4978-bfa7-9fc6f2706b43"
         }
       ]
     },
@@ -598,7 +598,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "7b2cd791-06ec-4cb3-b411-353fdb2af9cd"
+          "run_id": "f2983aec-8161-4abd-b482-83a88eca5b5d"
         }
       ]
     },
@@ -618,7 +618,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "0de36970-56a0-4c0f-9d1c-da9a4ed05d14"
+          "run_id": "53a8af2e-fc09-48f2-b652-995f60518452"
         }
       ]
     },
@@ -638,7 +638,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "e123e820-24da-4352-bf99-337acf99c5d1"
+          "run_id": "25ec5741-f472-461a-9140-e644dd0b11aa"
         }
       ]
     },
@@ -658,7 +658,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "110fcc6b-85e7-4753-a6f2-ecf846e6feaf"
+          "run_id": "3920a2b4-9c11-4139-b1bb-923b44bb443b"
         }
       ]
     },
@@ -678,7 +678,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "631cfacf-caa8-4e92-a12a-c4b0708a7161"
+          "run_id": "df2fa5ac-028e-4dde-8a7e-3b00529fbb20"
         }
       ]
     },
@@ -698,7 +698,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "f32e6cc1-b09f-4a8c-bfb2-0e835d11471b"
+          "run_id": "08dc3478-94c2-459a-a7b0-35bb6f2f8566"
         }
       ]
     },
@@ -718,7 +718,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "0858c3d1-01b0-45ac-a822-5da6fbd25345"
+          "run_id": "064c134a-ef8d-494b-9630-f7a12fa3968a"
         }
       ]
     },
@@ -738,7 +738,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "c632bb34-2253-473f-aee4-22a4f0458485"
+          "run_id": "20d9255e-b20f-4567-a1d2-a3e5aef17c8f"
         }
       ]
     },
@@ -758,7 +758,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "8857fa07-43f8-43f9-99ae-0c1b788e7841"
+          "run_id": "fc34b0f8-dbc3-4d6d-95d2-c09c710936fe"
         }
       ]
     },
@@ -778,7 +778,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "4a4aedc5-68d8-4c65-adb6-b4fca025bbba"
+          "run_id": "b86adf7b-7206-479d-9f92-2cc1d686f061"
         }
       ]
     },
@@ -798,7 +798,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "b8b126fc-5343-489e-9bae-529842651492"
+          "run_id": "ed0f1c20-7eb4-48b8-96b8-fdb95a75617c"
         }
       ]
     },
@@ -818,7 +818,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "211b0987-e073-4975-b2b2-749d77042079"
+          "run_id": "4c192f3f-1bae-44d2-9da5-1003ac563762"
         }
       ]
     },
@@ -838,7 +838,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "e861a670-a7b8-4db2-8959-36e11301222e"
+          "run_id": "8b0abf43-df30-4408-8789-46131237d320"
         }
       ]
     },
@@ -858,7 +858,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "b04de9f7-34ac-4be4-afdd-4097bb67f822"
+          "run_id": "72fec7cf-8b86-4e03-9c88-84cd3c9876af"
         }
       ]
     },
@@ -878,7 +878,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "676de892-24bf-4a55-b18d-0581b3a7d75a"
+          "run_id": "987e7588-ef92-4fcc-a2a6-e1aa403365b9"
         }
       ]
     },
@@ -898,7 +898,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "612a5fe7-6ae7-433b-9741-f4f41b31e048"
+          "run_id": "92d9a849-c68d-4d8f-9902-d8b2670f58fe"
         }
       ]
     },
@@ -918,7 +918,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "6da59262-9712-49c9-b82f-e312dc85fccc"
+          "run_id": "0cc3a799-cc5f-4a28-a2db-658a99264a82"
         }
       ]
     },
@@ -938,7 +938,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "7682a9ec-ba61-4a88-95f4-2f139da3fdab"
+          "run_id": "44cf6407-335e-4595-b9e0-dcd6b642de22"
         }
       ]
     },
@@ -958,7 +958,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "d4fabf41-31ca-41be-95c9-faa3ff914fdc"
+          "run_id": "c61922f7-519d-446b-9e75-ab5f222f05e6"
         }
       ]
     },
@@ -978,7 +978,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "90be1746-0ec7-464b-aa2f-747fc6fbedb9"
+          "run_id": "faf9700b-b703-4976-9f94-730803b79f13"
         }
       ]
     }
@@ -1003,10 +1003,10 @@
       ],
       "reproduced": 2,
       "repeats": 2,
-      "run_id": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+      "run_id": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
       "scenario": "relab-failures/effectful-unprotected-charge-worker-crash-at-after-effect-external-charge-af466fc4.yaml",
-      "command": "relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-worker-crash-at-after-effect-external-charge-af466fc4.yaml",
-      "scenario_yaml": "# Found by relab explore. With these faults the workflow broke:\n#   no_duplicate_effects: external-charge of charge happened 2 times, in attempts [1 2]\n# It broke the same way in all 2 repeats.\n# It fails until that is fixed, and is a regression test after.\n#   relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-worker-crash-at-after-effect-external-charge-af466fc4.yaml\nname: effectful-unprotected-charge-worker-crash-at-after-effect-external-charge-af466fc4\nseed: 1\nworkflow: examples/effectful-unprotected.yaml\nfaults:\n    - type: worker-crash\n      target:\n        task: charge\n        attempt: 1\n        effect: external-charge\n      at: after-effect\nassert:\n    run_status: SUCCEEDED\n    lost_tasks: 0\n    duplicate_effects: 0\n",
+      "command": "relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-worker-crash-at-after-effect-external-charge-af466fc4.yaml --workers 2 --timeout 1m0s",
+      "scenario_yaml": "# Found by relab explore. With these faults the workflow broke:\n#   no_duplicate_effects: external-charge of charge happened 2 times, in attempts [1 2]\n# It broke the same way in all 2 repeats.\n# It fails until that is fixed, and is a regression test after.\n#   relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-worker-crash-at-after-effect-external-charge-af466fc4.yaml --workers 2 --timeout 1m0s\nname: effectful-unprotected-charge-worker-crash-at-after-effect-external-charge-af466fc4\nseed: 1\nworkflow: examples/effectful-unprotected.yaml\nfaults:\n    - type: worker-crash\n      target:\n        task: charge\n        attempt: 1\n        effect: external-charge\n      at: after-effect\nassert:\n    run_status: SUCCEEDED\n    lost_tasks: 0\n    duplicate_effects: 0\n",
       "faults": [
         "worker-crash on charge attempt 1 at after-effect of external-charge"
       ]
@@ -1028,10 +1028,10 @@
       ],
       "reproduced": 2,
       "repeats": 2,
-      "run_id": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+      "run_id": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
       "scenario": "relab-failures/effectful-unprotected-charge-worker-crash-at-before-task-ack-5d18bfb3.yaml",
-      "command": "relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-worker-crash-at-before-task-ack-5d18bfb3.yaml",
-      "scenario_yaml": "# Found by relab explore. With these faults the workflow broke:\n#   no_duplicate_effects: external-charge of charge happened 2 times, in attempts [1 2]\n# It broke the same way in all 2 repeats.\n# It fails until that is fixed, and is a regression test after.\n#   relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-worker-crash-at-before-task-ack-5d18bfb3.yaml\nname: effectful-unprotected-charge-worker-crash-at-before-task-ack-5d18bfb3\nseed: 1\nworkflow: examples/effectful-unprotected.yaml\nfaults:\n    - type: worker-crash\n      target:\n        task: charge\n        attempt: 1\n      at: before-task-ack\nassert:\n    run_status: SUCCEEDED\n    lost_tasks: 0\n    duplicate_effects: 0\n",
+      "command": "relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-worker-crash-at-before-task-ack-5d18bfb3.yaml --workers 2 --timeout 1m0s",
+      "scenario_yaml": "# Found by relab explore. With these faults the workflow broke:\n#   no_duplicate_effects: external-charge of charge happened 2 times, in attempts [1 2]\n# It broke the same way in all 2 repeats.\n# It fails until that is fixed, and is a regression test after.\n#   relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-worker-crash-at-before-task-ack-5d18bfb3.yaml --workers 2 --timeout 1m0s\nname: effectful-unprotected-charge-worker-crash-at-before-task-ack-5d18bfb3\nseed: 1\nworkflow: examples/effectful-unprotected.yaml\nfaults:\n    - type: worker-crash\n      target:\n        task: charge\n        attempt: 1\n      at: before-task-ack\nassert:\n    run_status: SUCCEEDED\n    lost_tasks: 0\n    duplicate_effects: 0\n",
       "faults": [
         "worker-crash on charge attempt 1 at before-task-ack"
       ]
@@ -1053,10 +1053,10 @@
       ],
       "reproduced": 2,
       "repeats": 2,
-      "run_id": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+      "run_id": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
       "scenario": "relab-failures/effectful-unprotected-charge-duplicate-delivery-at-before-task-ack-c9ee8741.yaml",
-      "command": "relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-duplicate-delivery-at-before-task-ack-c9ee8741.yaml",
-      "scenario_yaml": "# Found by relab explore. With these faults the workflow broke:\n#   no_duplicate_effects: external-charge of charge happened 2 times, in attempts [1 1]\n# It broke the same way in all 2 repeats.\n# It fails until that is fixed, and is a regression test after.\n#   relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-duplicate-delivery-at-before-task-ack-c9ee8741.yaml\nname: effectful-unprotected-charge-duplicate-delivery-at-before-task-ack-c9ee8741\nseed: 1\nworkflow: examples/effectful-unprotected.yaml\nfaults:\n    - type: duplicate-delivery\n      target:\n        task: charge\n        attempt: 1\n      at: before-task-ack\nassert:\n    run_status: SUCCEEDED\n    lost_tasks: 0\n    duplicate_effects: 0\n",
+      "command": "relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-duplicate-delivery-at-before-task-ack-c9ee8741.yaml --workers 2 --timeout 1m0s",
+      "scenario_yaml": "# Found by relab explore. With these faults the workflow broke:\n#   no_duplicate_effects: external-charge of charge happened 2 times, in attempts [1 1]\n# It broke the same way in all 2 repeats.\n# It fails until that is fixed, and is a regression test after.\n#   relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-duplicate-delivery-at-before-task-ack-c9ee8741.yaml --workers 2 --timeout 1m0s\nname: effectful-unprotected-charge-duplicate-delivery-at-before-task-ack-c9ee8741\nseed: 1\nworkflow: examples/effectful-unprotected.yaml\nfaults:\n    - type: duplicate-delivery\n      target:\n        task: charge\n        attempt: 1\n      at: before-task-ack\nassert:\n    run_status: SUCCEEDED\n    lost_tasks: 0\n    duplicate_effects: 0\n",
       "faults": [
         "duplicate-delivery on charge attempt 1 at before-task-ack"
       ]
@@ -1073,7 +1073,7 @@
       "pass": 10
     }
   },
-  "duration_ms": 40419,
+  "duration_ms": 38846,
   "not_covered": [
     "crashes at any other instant, such as halfway through an effect or between two effects",
     "effects performed outside TaskContext.Do and DoUnprotected, which ReLab never sees",
@@ -1084,16 +1084,16 @@
 }
 ,
 {
-  "recorded_at": "2026-12-25T22:46:16.308169585Z",
-  "relab_version": "35e41ab",
-  "commit": "35e41ab0706e83f7e037800afa16c04b5807922f",
+  "recorded_at": "2026-12-25T23:39:35.968361853Z",
+  "relab_version": "e48707d",
+  "commit": "e48707d9e504f1fbf42f00e19a0e10b23e66dd4b",
   "platform": "linux/amd64",
   "kill_method": "SIGKILL",
   "workflow": "effectful",
   "version": 1,
   "seed": 1,
   "baseline": {
-    "run_id": "3be91c38-60c0-4a48-b1f7-251c792d83bc"
+    "run_id": "0f9ec8e5-2fba-4ee5-9c58-e3e378b1007e"
   },
   "points": [
     {
@@ -1107,7 +1107,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "add7f555-3bac-4604-8b12-4ded59fa732c"
+          "run_id": "8806ca0d-7e01-494a-8d9d-0347acae76df"
         }
       ]
     },
@@ -1122,7 +1122,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "cb1ab296-284b-4131-af76-065a33e89f68"
+          "run_id": "3a7bcacf-90a2-4705-b26f-9acbb70c90c7"
         }
       ]
     },
@@ -1137,7 +1137,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "05847d02-d1ed-48b0-90dc-e996e5679b9d"
+          "run_id": "c1366776-be34-4749-b8e4-5dfefd5cf886"
         }
       ]
     },
@@ -1152,7 +1152,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "1f20fd40-f160-4a8d-8579-7ce830757063"
+          "run_id": "c15239f9-3b36-4bc0-8f03-fae3e235b264"
         }
       ]
     },
@@ -1167,7 +1167,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "cee7b862-0ed2-44ba-8154-e171863d2385"
+          "run_id": "2f1324cf-1ba3-41a8-b8a3-e25c89ae1780"
         }
       ]
     },
@@ -1182,7 +1182,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "9a4a93af-2fce-4e10-9979-9ab4a68af237"
+          "run_id": "cc996449-0b8d-4c06-850c-1a23565bf25f"
         }
       ]
     },
@@ -1199,7 +1199,7 @@
       "verdict": "hazard",
       "trials": [
         {
-          "run_id": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "run_id": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "violations": [
             {
               "invariant": "no_duplicate_effects",
@@ -1220,7 +1220,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "1facb656-4eeb-4192-9db4-cd69c1c26961"
+          "run_id": "da5f44d5-ca5d-4161-b92d-d632ec8affce"
         }
       ]
     },
@@ -1235,7 +1235,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "457ee494-eee6-4046-8d45-9bf04caa9126"
+          "run_id": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4"
         }
       ]
     },
@@ -1250,7 +1250,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "66fcdd65-826b-4ddf-8139-fa54941a5ff9"
+          "run_id": "e5725ce2-92c9-446e-8ee8-f5840baebe26"
         }
       ]
     },
@@ -1265,7 +1265,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "0c088218-8d0e-4b58-bcf0-41cd88e619bf"
+          "run_id": "b2a175a5-89f5-410d-b9f9-37b7558845b0"
         }
       ]
     },
@@ -1280,7 +1280,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "f8caf2e0-cbf0-4489-9a88-ea1dadbabb4e"
+          "run_id": "63fb263e-2e51-4892-a7ef-ec853bee3bd2"
         }
       ]
     },
@@ -1295,7 +1295,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "6ba4832e-bf5c-4ed8-9f18-243b6c257048"
+          "run_id": "4f3880c3-f931-46d1-a17e-e642a14b7b03"
         }
       ]
     }
@@ -1317,7 +1317,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "e898f2ff-7ea2-431b-978c-0f0f08fedae9"
+          "run_id": "c85d49ca-344e-4d28-a5fb-45e013a3d0f2"
         }
       ]
     },
@@ -1337,7 +1337,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "1f2fc2df-e50e-4955-ae29-368968f1ec95"
+          "run_id": "248edb6c-c488-4e0b-8611-8e81dee70179"
         }
       ]
     },
@@ -1357,7 +1357,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "72d61cd9-126b-40dc-bcef-153ccc81f87e"
+          "run_id": "6b3844f0-3d9c-464a-99a6-0ec7f8b2bdf1"
         }
       ]
     },
@@ -1377,7 +1377,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "14b6e1ba-3a00-4f1b-801e-446e1395fb6b"
+          "run_id": "9354f88f-38e1-4805-bb79-6d5fe5d7ba19"
         }
       ]
     },
@@ -1397,7 +1397,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "e2c87bd2-aa83-4e8d-b4a8-447d05269fad"
+          "run_id": "ac706f40-bdf8-4da2-9774-d8a5951892cb"
         }
       ]
     },
@@ -1417,127 +1417,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "7d6099ae-b7e6-4500-92af-3c2dadf01251"
-        }
-      ]
-    },
-    {
-      "points": [
-        {
-          "task": "import",
-          "attempt": 1,
-          "kind": "after-claim"
-        },
-        {
-          "task": "import",
-          "attempt": 2,
-          "kind": "after-start"
-        }
-      ],
-      "verdict": "pass",
-      "trials": [
-        {
-          "run_id": "0ffcf9d0-69b1-483d-b141-fb4a41439174"
-        }
-      ]
-    },
-    {
-      "points": [
-        {
-          "task": "charge",
-          "attempt": 1,
-          "kind": "after-start"
-        },
-        {
-          "task": "charge",
-          "attempt": 2,
-          "kind": "before-ack"
-        }
-      ],
-      "verdict": "pass",
-      "trials": [
-        {
-          "run_id": "72aa0eb6-b993-4436-9aa1-e67b1b522294"
-        }
-      ]
-    },
-    {
-      "points": [
-        {
-          "task": "report",
-          "attempt": 1,
-          "kind": "before-ack"
-        },
-        {
-          "task": "report",
-          "attempt": 2,
-          "kind": "duplicate"
-        }
-      ],
-      "verdict": "pass",
-      "trials": [
-        {
-          "run_id": "862820e5-8953-46a7-9096-a3e2fd36d6e7"
-        }
-      ]
-    },
-    {
-      "points": [
-        {
-          "task": "import",
-          "attempt": 1,
-          "kind": "after-claim"
-        },
-        {
-          "task": "charge",
-          "attempt": 1,
-          "kind": "after-claim"
-        }
-      ],
-      "verdict": "pass",
-      "trials": [
-        {
-          "run_id": "cdc95fde-ec60-4745-b511-f63217a066d9"
-        }
-      ]
-    },
-    {
-      "points": [
-        {
-          "task": "import",
-          "attempt": 1,
-          "kind": "after-start"
-        },
-        {
-          "task": "report",
-          "attempt": 1,
-          "kind": "after-start"
-        }
-      ],
-      "verdict": "pass",
-      "trials": [
-        {
-          "run_id": "889af00d-4bb1-4730-84c1-382685e38b5a"
-        }
-      ]
-    },
-    {
-      "points": [
-        {
-          "task": "charge",
-          "attempt": 1,
-          "kind": "before-ack"
-        },
-        {
-          "task": "report",
-          "attempt": 1,
-          "kind": "before-ack"
-        }
-      ],
-      "verdict": "pass",
-      "trials": [
-        {
-          "run_id": "3c7b5cb3-f7d3-4638-8df7-bfd6776ec9d4"
+          "run_id": "003c4828-3a70-4694-9c32-33a0feca66bf"
         }
       ]
     },
@@ -1551,13 +1431,13 @@
         {
           "task": "import",
           "attempt": 2,
-          "kind": "before-ack"
+          "kind": "after-start"
         }
       ],
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "8c1a2005-86d6-4f9f-9c5f-20ca01b43b44"
+          "run_id": "dcb228bf-ac87-4bd8-b588-c91cdc9a274d"
         }
       ]
     },
@@ -1570,6 +1450,26 @@
         },
         {
           "task": "charge",
+          "attempt": 2,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "ae8b5f27-1f91-4022-a775-0a2f966db35c"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
           "attempt": 2,
           "kind": "duplicate"
         }
@@ -1577,67 +1477,87 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "ea0e09fc-c3a2-417c-9c5a-4b97e1e57472"
+          "run_id": "854e17c4-0f5b-4159-b148-06fa30fd62af"
         }
       ]
     },
     {
       "points": [
         {
-          "task": "report",
+          "task": "import",
           "attempt": 1,
           "kind": "after-claim"
         },
         {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "292813cf-244e-481f-bbdc-5081741ffb29"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
           "task": "report",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "bc096ade-a1d1-44ff-97d9-b69f598f2805"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "e47524ab-1a76-4316-98e9-07b2bbefc7df"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "import",
           "attempt": 2,
-          "kind": "after-claim"
-        }
-      ],
-      "verdict": "pass",
-      "trials": [
-        {
-          "run_id": "0093e6bc-02c0-4c49-a54b-5d2c7bba2915"
-        }
-      ]
-    },
-    {
-      "points": [
-        {
-          "task": "import",
-          "attempt": 1,
-          "kind": "after-claim"
-        },
-        {
-          "task": "charge",
-          "attempt": 1,
-          "kind": "after-start"
-        }
-      ],
-      "verdict": "pass",
-      "trials": [
-        {
-          "run_id": "b33d4150-fa1b-4988-b459-3b806c301ee0"
-        }
-      ]
-    },
-    {
-      "points": [
-        {
-          "task": "import",
-          "attempt": 1,
-          "kind": "after-start"
-        },
-        {
-          "task": "report",
-          "attempt": 1,
           "kind": "before-ack"
         }
       ],
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "89708dc8-d337-4e19-acd3-b47c82f8bdbc"
+          "run_id": "d38346be-988a-4099-9143-4045af2c91f7"
         }
       ]
     },
@@ -1646,58 +1566,18 @@
         {
           "task": "charge",
           "attempt": 1,
-          "kind": "before-ack"
+          "kind": "after-start"
         },
         {
-          "task": "report",
-          "attempt": 1,
+          "task": "charge",
+          "attempt": 2,
           "kind": "duplicate"
         }
       ],
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "c0442ac0-7866-4dee-8af2-478b36562b95"
-        }
-      ]
-    },
-    {
-      "points": [
-        {
-          "task": "import",
-          "attempt": 1,
-          "kind": "after-claim"
-        },
-        {
-          "task": "import",
-          "attempt": 2,
-          "kind": "duplicate"
-        }
-      ],
-      "verdict": "pass",
-      "trials": [
-        {
-          "run_id": "623015b8-ff01-42fd-a396-14d8812a2352"
-        }
-      ]
-    },
-    {
-      "points": [
-        {
-          "task": "charge",
-          "attempt": 1,
-          "kind": "before-ack"
-        },
-        {
-          "task": "charge",
-          "attempt": 2,
-          "kind": "after-claim"
-        }
-      ],
-      "verdict": "pass",
-      "trials": [
-        {
-          "run_id": "8f09bf55-c57e-47cb-bec5-20fd237852db"
+          "run_id": "9ab7a0bd-006b-403a-b3ee-90a6059f97b4"
         }
       ]
     },
@@ -1711,13 +1591,13 @@
         {
           "task": "report",
           "attempt": 2,
-          "kind": "after-start"
+          "kind": "after-claim"
         }
       ],
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "279e4e8c-3468-4a33-90bc-405e1469a6ff"
+          "run_id": "67b4c692-14f2-4fea-b114-b7068ad3bb7e"
         }
       ]
     },
@@ -1731,13 +1611,13 @@
         {
           "task": "charge",
           "attempt": 1,
-          "kind": "before-ack"
+          "kind": "after-start"
         }
       ],
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "3467f630-c9f1-4f73-a414-b78985c57ba6"
+          "run_id": "41e533a2-80de-4cb3-b794-d5786bfc34a0"
         }
       ]
     },
@@ -1747,6 +1627,26 @@
           "task": "import",
           "attempt": 1,
           "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "6c07b68b-0693-4901-a243-542661104396"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-ack"
         },
         {
           "task": "report",
@@ -1757,7 +1657,27 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "8a8183f8-6ada-4a4d-93ee-bbed9a42fa4e"
+          "run_id": "696c6e11-1fcc-48f7-9428-56b8e734fe8d"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "7721f247-d639-43f9-8bec-c0e12b7c6a0a"
         }
       ]
     },
@@ -1766,18 +1686,58 @@
         {
           "task": "charge",
           "attempt": 1,
-          "kind": "duplicate"
+          "kind": "before-ack"
         },
         {
-          "task": "report",
-          "attempt": 1,
+          "task": "charge",
+          "attempt": 2,
           "kind": "after-claim"
         }
       ],
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "7debceaa-b8d9-4b4a-8693-5cc051e0f1b7"
+          "run_id": "9c518bf9-e042-4012-b76e-4bfd6c482f47"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "3e4c3305-41d8-477a-8087-e11cf03bbb88"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "6547faf2-e16d-4b85-ba44-2e81dd6a1818"
         }
       ]
     },
@@ -1789,67 +1749,7 @@
           "kind": "after-start"
         },
         {
-          "task": "import",
-          "attempt": 2,
-          "kind": "after-claim"
-        }
-      ],
-      "verdict": "pass",
-      "trials": [
-        {
-          "run_id": "d850a868-2f6c-459b-b8b6-c71be1f2eed6"
-        }
-      ]
-    },
-    {
-      "points": [
-        {
-          "task": "charge",
-          "attempt": 1,
-          "kind": "before-ack"
-        },
-        {
-          "task": "charge",
-          "attempt": 2,
-          "kind": "after-start"
-        }
-      ],
-      "verdict": "pass",
-      "trials": [
-        {
-          "run_id": "17369b27-b446-4ad3-8f2f-c14ecd23ae4c"
-        }
-      ]
-    },
-    {
-      "points": [
-        {
           "task": "report",
-          "attempt": 1,
-          "kind": "after-claim"
-        },
-        {
-          "task": "report",
-          "attempt": 2,
-          "kind": "before-ack"
-        }
-      ],
-      "verdict": "pass",
-      "trials": [
-        {
-          "run_id": "2d561b32-6cc0-45c5-86d6-c832cf1f01df"
-        }
-      ]
-    },
-    {
-      "points": [
-        {
-          "task": "import",
-          "attempt": 1,
-          "kind": "after-claim"
-        },
-        {
-          "task": "charge",
           "attempt": 1,
           "kind": "duplicate"
         }
@@ -1857,27 +1757,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "b82bc5e4-7c1e-41b2-84b9-eacf08c43b43"
-        }
-      ]
-    },
-    {
-      "points": [
-        {
-          "task": "import",
-          "attempt": 1,
-          "kind": "before-ack"
-        },
-        {
-          "task": "report",
-          "attempt": 1,
-          "kind": "after-claim"
-        }
-      ],
-      "verdict": "pass",
-      "trials": [
-        {
-          "run_id": "7e00090d-9d23-42e3-a27d-164d3b8fc365"
+          "run_id": "2f6a6262-8a76-4e07-bbbf-13b2acebab16"
         }
       ]
     },
@@ -1891,13 +1771,133 @@
         {
           "task": "report",
           "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "e6dfcf3c-8177-440f-8d10-4862a70a2cd5"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "7e9d8824-aceb-4c35-8cba-ce642ef14ee9"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "charge",
+          "attempt": 2,
           "kind": "after-start"
         }
       ],
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "0e84065f-de0c-4e06-b9dd-8a0c74da7616"
+          "run_id": "9b5450e2-778e-42c8-b9ec-efa7c5d11b63"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "8e439828-97f8-4ae7-a678-99d3985e968d"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "eae7b144-dd68-4384-89d9-cbed2c22f275"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "8a963bf6-23b4-4b7d-856a-bf72d7e075a0"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "duplicate"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "688d5f83-f09b-4f5c-bc87-2b4b27dc3c58"
         }
       ]
     },
@@ -1917,7 +1917,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "92c5597b-002b-4ea8-bb5c-86e1142e1f46"
+          "run_id": "1163e2a6-2cd8-4029-bf10-23f39d373770"
         }
       ]
     },
@@ -1937,7 +1937,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "8da3af1d-89e5-47fe-b24d-9a8123a19865"
+          "run_id": "7f5c38b7-e10c-4f5b-b1c4-549b3de87403"
         }
       ]
     },
@@ -1957,7 +1957,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "2ff7fd74-b5d4-40e2-a0f7-dfe99b0b429c"
+          "run_id": "6df0c80b-1327-48ab-8acf-fd828f52dcbb"
         }
       ]
     },
@@ -1977,7 +1977,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "a6bf4ceb-ac46-4ed7-888d-c7b2f8bc03a6"
+          "run_id": "b693ad91-e021-4b43-a144-72a191c942bc"
         }
       ]
     },
@@ -1997,7 +1997,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "d1f80e39-cb45-456e-937d-dbb78a36f725"
+          "run_id": "139cdbfa-47d5-497b-820d-305839c38a8f"
         }
       ]
     }
@@ -2015,7 +2015,7 @@
       "pass": 12
     }
   },
-  "duration_ms": 38180,
+  "duration_ms": 35120,
   "not_covered": [
     "crashes at any other instant, such as halfway through an effect or between two effects",
     "effects performed outside TaskContext.Do and DoUnprotected, which ReLab never sees",
@@ -2026,16 +2026,16 @@
 }
 ,
 {
-  "recorded_at": "2026-12-25T22:46:53.177182229Z",
-  "relab_version": "35e41ab",
-  "commit": "35e41ab0706e83f7e037800afa16c04b5807922f",
+  "recorded_at": "2026-12-25T23:40:10.299330617Z",
+  "relab_version": "e48707d",
+  "commit": "e48707d9e504f1fbf42f00e19a0e10b23e66dd4b",
   "platform": "linux/amd64",
   "kill_method": "SIGKILL",
   "workflow": "effectful-keyed",
   "version": 1,
   "seed": 1,
   "baseline": {
-    "run_id": "ac71f366-c502-409c-9c21-fba19f3faf7a"
+    "run_id": "4af2d09e-feed-4e24-8b49-0f13ccc1c58b"
   },
   "points": [
     {
@@ -2049,7 +2049,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "050be547-1195-403c-86df-3e300c1b9485"
+          "run_id": "deb161a1-72c1-4af8-9b19-c1389203074d"
         }
       ]
     },
@@ -2064,7 +2064,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "1554ba87-75d4-4efb-abd0-6ff408d89475"
+          "run_id": "16cb7f67-1d71-49eb-af75-e54396d90bf5"
         }
       ]
     },
@@ -2079,7 +2079,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "135b063f-cc92-4677-b773-6c056165d323"
+          "run_id": "0d01c4b5-9234-44bf-849b-e7dd052f508a"
         }
       ]
     },
@@ -2094,7 +2094,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "72e573c0-0288-4f34-b62d-890c7d6ef03e"
+          "run_id": "fe4ede57-fdc1-4492-9dd4-0b167f2731eb"
         }
       ]
     },
@@ -2109,7 +2109,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "bc710a1b-d0b7-4d75-9a77-deb76f21fe5b"
+          "run_id": "ec9c57f8-2b48-40fe-85af-fbf8d5386bbc"
         }
       ]
     },
@@ -2124,7 +2124,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "4115412d-4ea1-49ce-9305-eb25a3d13ed7"
+          "run_id": "cf0566e6-36f9-410c-a87e-1b0e5f2fcaf2"
         }
       ]
     },
@@ -2141,7 +2141,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "6e7466a4-bb80-4747-b237-c2094a1930db"
+          "run_id": "8994faf2-6e81-44c7-80e0-eddd19dea6a9"
         }
       ]
     },
@@ -2156,7 +2156,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "69bbbb79-8f53-4e90-b175-2bd229c17e13"
+          "run_id": "dd59f849-8861-46fc-97bb-c3a4f1e31e02"
         }
       ]
     },
@@ -2171,7 +2171,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9"
+          "run_id": "8259ed5b-9e30-49e1-8074-032f24568bf6"
         }
       ]
     },
@@ -2186,7 +2186,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "c2b78c21-7a30-476d-a602-ea4441b38126"
+          "run_id": "fdee21a4-e94c-4389-8108-8d8a2d361c96"
         }
       ]
     },
@@ -2201,7 +2201,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "a3a393d4-5cc9-400f-983b-c38bf7755e30"
+          "run_id": "737fc123-b2ef-4827-abd6-9899abbe803e"
         }
       ]
     },
@@ -2216,7 +2216,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "d6c43670-2c0a-431b-9bf9-ea99c580e84c"
+          "run_id": "ad41afdf-fa92-4135-bce3-eec4dcb87214"
         }
       ]
     },
@@ -2231,7 +2231,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "f21cf934-bc2b-4be9-8ec4-022ae2b938b8"
+          "run_id": "57352aa4-09ee-4072-a81a-721c45b6dd70"
         }
       ]
     }
@@ -2253,7 +2253,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "6088af29-3887-43b1-8486-015229928d99"
+          "run_id": "edf6701a-f38a-4ff1-b7d8-88be43aaf2f4"
         }
       ]
     },
@@ -2273,7 +2273,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "b7ff7d2a-0166-4557-ab2c-7bca86b92f46"
+          "run_id": "c681b9c5-9746-4669-a8de-c2bbcdbc5cca"
         }
       ]
     },
@@ -2293,7 +2293,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "e7f180d2-5eda-47a6-bbfd-9a660ab9a60e"
+          "run_id": "3037680c-249e-417f-99dc-9836cfc9e1c0"
         }
       ]
     },
@@ -2313,7 +2313,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "1a150582-5926-409d-892e-ea18d163cdd1"
+          "run_id": "c3dc54f0-51b3-4fad-9d02-95b77774f66c"
         }
       ]
     },
@@ -2333,7 +2333,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "4d1a9952-5f82-4ac5-be07-cd7e6223f8b0"
+          "run_id": "964007b3-ac20-4b21-a837-47da3121472b"
         }
       ]
     },
@@ -2353,7 +2353,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "a1327816-0fab-4e08-9177-314c45fd7106"
+          "run_id": "6385f771-3df0-4926-b5fd-63b2350b3792"
         }
       ]
     },
@@ -2373,7 +2373,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "2a7e56a6-65e3-428b-a68d-cbc9f6c48769"
+          "run_id": "6aaf4ba8-54eb-41c5-a906-ea0e1e082a50"
         }
       ]
     },
@@ -2393,7 +2393,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "88836e14-c819-4cfd-b7d3-d81a7dedb69b"
+          "run_id": "cf263184-d5d7-4e69-bf57-15f08ed2212d"
         }
       ]
     },
@@ -2413,7 +2413,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "95a97393-ba20-45d5-9c40-50b394ddd678"
+          "run_id": "b557ba1b-2a5a-4c6e-be67-289445952d8a"
         }
       ]
     },
@@ -2433,7 +2433,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "44d85647-dee5-4ef3-b47d-edc8b9924857"
+          "run_id": "67857dd2-d337-468a-bb3b-01003fbaea62"
         }
       ]
     },
@@ -2453,7 +2453,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "578ddd24-2e78-42b9-a679-c30a78462b9b"
+          "run_id": "013c4a3a-929e-493c-8ac6-7a0dafd362eb"
         }
       ]
     },
@@ -2473,7 +2473,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "12a181c7-3272-46b2-90ba-8622d4a7f873"
+          "run_id": "241b1eb6-2175-477c-aac8-e0f3a2ce683e"
         }
       ]
     },
@@ -2493,7 +2493,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "f80d9464-64e2-4b38-9286-625d1347d428"
+          "run_id": "afe9049b-7a96-4320-bcb4-268e5eb09b07"
         }
       ]
     },
@@ -2515,7 +2515,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "d13a8261-a9c7-4ddc-812a-0acabe1d6d34"
+          "run_id": "172a42a4-cd75-430c-8046-981af9883745"
         }
       ]
     },
@@ -2535,7 +2535,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "6d8da6ba-c6e2-4d75-887d-d115b0f42d4b"
+          "run_id": "473b0056-2e36-4958-9f8b-944c1f324988"
         }
       ]
     },
@@ -2557,7 +2557,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "6e4028af-42ab-4877-a1c1-35349f27cddc"
+          "run_id": "ff5f1491-be65-4078-ae13-595dccacdb56"
         }
       ]
     },
@@ -2577,7 +2577,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "78c773e5-82fb-40c8-a3b3-b5acc0a7a4a4"
+          "run_id": "a4a32995-4730-46b6-b766-907288f030d6"
         }
       ]
     },
@@ -2597,7 +2597,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "35addf0e-97f5-4354-a323-5bd2971e3071"
+          "run_id": "d04e8247-a2f5-4b8c-999b-15abdececb28"
         }
       ]
     },
@@ -2617,7 +2617,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "12e55265-af95-406d-ba07-e371f17466cb"
+          "run_id": "b9f2e603-647a-45de-96aa-693c4554e1f0"
         }
       ]
     },
@@ -2637,7 +2637,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "e3bb5483-7ff0-4fd7-a0e1-c89b83d459ae"
+          "run_id": "3383ff82-a65c-4e84-b173-5ad1e2685b4f"
         }
       ]
     },
@@ -2657,7 +2657,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "cf2beb33-83ba-421b-a51f-40568258d91d"
+          "run_id": "f3d6d797-aa84-4f3c-a640-6532412debbb"
         }
       ]
     },
@@ -2677,7 +2677,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "0934dec8-d681-40aa-802b-a47f5dbaddef"
+          "run_id": "e1be1e68-889a-4de5-ad2e-6143e2e9a8b4"
         }
       ]
     },
@@ -2697,7 +2697,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "217cc979-5d00-494c-8ee5-e9451f204d29"
+          "run_id": "06e14870-152f-40ac-bb92-596e10d1df80"
         }
       ]
     },
@@ -2719,7 +2719,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "243dad9f-6684-4f49-8989-48fc8249a585"
+          "run_id": "781f8123-da1d-44c8-be64-30e84f20f579"
         }
       ]
     },
@@ -2739,7 +2739,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "71b49f84-b87a-443e-a60c-f704cccb8821"
+          "run_id": "b652f738-a33a-41af-bcad-2278b6f2e7d8"
         }
       ]
     },
@@ -2759,7 +2759,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "0fcebf92-77f3-48cf-9756-9d2102005bae"
+          "run_id": "b9943f90-62a1-4f45-bc46-fe5ab81b8f54"
         }
       ]
     },
@@ -2779,7 +2779,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "938560b7-7855-4748-8036-33197ba92571"
+          "run_id": "c0751c55-b910-47e5-8a8e-bf0a812dda56"
         }
       ]
     },
@@ -2799,7 +2799,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "e00cf5c0-b68c-47e0-b32e-591685945f84"
+          "run_id": "dd7e4934-3fce-42a4-bd98-9469e7864e78"
         }
       ]
     },
@@ -2819,7 +2819,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "6e598b12-3921-46e4-8137-14bb905e77b2"
+          "run_id": "9806c88d-5011-4871-8b28-3a5d85ef8989"
         }
       ]
     },
@@ -2841,7 +2841,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "ffade989-504d-478a-bf1d-fd1ebf42d6fa"
+          "run_id": "610be0c2-f738-4dd4-bbda-8107bfb4085e"
         }
       ]
     },
@@ -2861,7 +2861,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "d5ef1e6d-cc2f-486e-9288-5282833adb97"
+          "run_id": "352cf010-a03d-406e-9018-2b0cd04cbf33"
         }
       ]
     },
@@ -2883,7 +2883,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "98fc86d5-da7f-4f09-83c7-df77abe85aa4"
+          "run_id": "7b4aa509-af08-4b7b-ad27-30b45002d93f"
         }
       ]
     },
@@ -2903,7 +2903,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "04fe5236-fdd0-4b04-b333-6334a4b8502f"
+          "run_id": "9b7d2ad1-bdb7-4174-a4bc-bb354451580c"
         }
       ]
     },
@@ -2923,7 +2923,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "24f6b03a-6688-4423-b5a1-2e727d09c653"
+          "run_id": "e15a2976-9d99-4845-9d98-9a8d7f701a1e"
         }
       ]
     },
@@ -2943,7 +2943,7 @@
       "verdict": "pass",
       "trials": [
         {
-          "run_id": "edf65940-b53c-41ec-a02a-4fdd4f3fd10b"
+          "run_id": "9bd2e50a-069e-4b22-9130-c389b6b6805f"
         }
       ]
     }
@@ -2960,7 +2960,7 @@
       "pass": 13
     }
   },
-  "duration_ms": 36847,
+  "duration_ms": 34312,
   "not_covered": [
     "crashes at any other instant, such as halfway through an effect or between two effects",
     "effects performed outside TaskContext.Do and DoUnprotected, which ReLab never sees",

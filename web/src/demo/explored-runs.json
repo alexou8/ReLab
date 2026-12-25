@@ -1,15 +1,15 @@
 {
-  "recorded_at": "2026-12-25T22:46:53.609245668Z",
-  "relab_version": "35e41ab",
-  "commit": "35e41ab0706e83f7e037800afa16c04b5807922f",
+  "recorded_at": "2026-12-25T23:40:10.459539666Z",
+  "relab_version": "e48707d",
+  "commit": "e48707d9e504f1fbf42f00e19a0e10b23e66dd4b",
   "platform": "linux/amd64",
   "kill_method": "SIGKILL",
   "note": "The runs behind the crash-point matrix: each one that broke, and the other workflows under the same fault.",
   "runs": [
     {
       "run": {
-        "ID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
-        "WorkflowID": "d1579d60-8a7b-4618-bbf6-f588c3a07ca9",
+        "ID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
+        "WorkflowID": "edaa85b6-31e3-4feb-8539-353fbbdb0b61",
         "WorkflowName": "effectful-unprotected",
         "WorkflowVer": 1,
         "Status": "SUCCEEDED",
@@ -20,23 +20,23 @@
         "EventSeq": 22,
         "CorrelationID": "explore",
         "FailureReason": "",
-        "CreatedAt": "2026-12-25T22:44:59.926086Z",
-        "StartedAt": "2026-12-25T22:44:59.967508Z",
-        "CompletedAt": "2026-12-25T22:45:01.797211Z"
+        "CreatedAt": "2026-12-25T23:38:24.243318Z",
+        "StartedAt": "2026-12-25T23:38:24.292941Z",
+        "CompletedAt": "2026-12-25T23:38:26.420792Z"
       },
       "tasks": [
         {
-          "ID": "48bc1989-f06a-4f32-ade2-0a8d44af20d1",
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "ID": "c6708c85-6225-4a32-89b5-e5d2364f18fc",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Name": "charge",
           "Attempt": 2,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "f58c61c5-de1d-44d9-a86c-c03a9223e570",
+          "WorkerID": "bc8192e7-38de-4dd8-be62-12a8603f3d1f",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:45:01.733532Z",
-          "StartedAt": "2026-12-25T22:45:01.777058Z",
-          "CompletedAt": "2026-12-25T22:45:01.78314Z",
+          "ScheduledAt": "2026-12-25T23:38:26.052235Z",
+          "StartedAt": "2026-12-25T23:38:26.17128Z",
+          "CompletedAt": "2026-12-25T23:38:26.284743Z",
           "Output": {
             "effect": {
               "charged": true,
@@ -45,48 +45,48 @@
             "attempt": 2
           },
           "Error": "",
-          "IdempotencyKey": "64a6c670-71e5-4645-a99e-bba17899bbb1:charge"
+          "IdempotencyKey": "dce0b80f-6936-4b42-9550-26fbd3bba74c:charge"
         },
         {
-          "ID": "d0366d82-ac52-4292-9460-1d145029331f",
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "ID": "fd6aebec-8a7c-4d89-93e4-507553932167",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Name": "import",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "f8a05ce6-a5d3-449f-a457-226a44469002",
+          "WorkerID": "c401b1c9-5603-4dac-93cf-306c1cb847f5",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:44:59.926086Z",
-          "StartedAt": "2026-12-25T22:44:59.967508Z",
-          "CompletedAt": "2026-12-25T22:44:59.971572Z",
+          "ScheduledAt": "2026-12-25T23:38:24.243318Z",
+          "StartedAt": "2026-12-25T23:38:24.292941Z",
+          "CompletedAt": "2026-12-25T23:38:24.300446Z",
           "Output": {
             "rows": 1000
           },
           "Error": "",
-          "IdempotencyKey": "64a6c670-71e5-4645-a99e-bba17899bbb1:import"
+          "IdempotencyKey": "dce0b80f-6936-4b42-9550-26fbd3bba74c:import"
         },
         {
-          "ID": "2d5fb491-3d5d-42f7-956c-9c2fe871d449",
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "ID": "29fdf584-8975-4d57-ba64-e69a49670e0e",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Name": "report",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "f8a05ce6-a5d3-449f-a457-226a44469002",
+          "WorkerID": "bc8192e7-38de-4dd8-be62-12a8603f3d1f",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:45:01.78314Z",
-          "StartedAt": "2026-12-25T22:45:01.793607Z",
-          "CompletedAt": "2026-12-25T22:45:01.795125Z",
+          "ScheduledAt": "2026-12-25T23:38:26.284743Z",
+          "StartedAt": "2026-12-25T23:38:26.362977Z",
+          "CompletedAt": "2026-12-25T23:38:26.418475Z",
           "Output": {
             "inputs": 1
           },
           "Error": "",
-          "IdempotencyKey": "64a6c670-71e5-4645-a99e-bba17899bbb1:report"
+          "IdempotencyKey": "dce0b80f-6936-4b42-9550-26fbd3bba74c:report"
         }
       ],
       "events": [
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 1,
           "Type": "RUN_CREATED",
           "TaskName": "",
@@ -101,10 +101,10 @@
             "definition_hash": "b7cf2d9750480fedcc1ceda21018c1b9622bde8e7d906793fe0a2ac42fdab69b",
             "workflow_version": 1
           },
-          "OccurredAt": "2026-12-25T22:44:59.926086Z"
+          "OccurredAt": "2026-12-25T23:38:24.243318Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 2,
           "Type": "TASK_SCHEDULED",
           "TaskName": "import",
@@ -112,12 +112,12 @@
           "Payload": {
             "v": 1,
             "attempt": 0,
-            "scheduled_at": "2026-12-25T22:44:59.926086688Z"
+            "scheduled_at": "2026-12-25T23:38:24.243318Z"
           },
-          "OccurredAt": "2026-12-25T22:44:59.926086Z"
+          "OccurredAt": "2026-12-25T23:38:24.243318Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 3,
           "Type": "RUN_QUEUED",
           "TaskName": "",
@@ -126,36 +126,36 @@
             "v": 1,
             "task_count": 3
           },
-          "OccurredAt": "2026-12-25T22:44:59.926086Z"
+          "OccurredAt": "2026-12-25T23:38:24.243318Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 4,
           "Type": "TASK_LEASED",
           "TaskName": "import",
-          "WorkerID": "f8a05ce6-a5d3-449f-a457-226a44469002",
+          "WorkerID": "c401b1c9-5603-4dac-93cf-306c1cb847f5",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:01.951627421Z"
+            "lease_expires_at": "2026-12-25T23:38:26.279223Z"
           },
-          "OccurredAt": "2026-12-25T22:44:59.951627Z"
+          "OccurredAt": "2026-12-25T23:38:24.279223Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 5,
           "Type": "TASK_STARTED",
           "TaskName": "import",
-          "WorkerID": "f8a05ce6-a5d3-449f-a457-226a44469002",
+          "WorkerID": "c401b1c9-5603-4dac-93cf-306c1cb847f5",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "import_csv"
           },
-          "OccurredAt": "2026-12-25T22:44:59.967508Z"
+          "OccurredAt": "2026-12-25T23:38:24.292941Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 6,
           "Type": "RUN_STARTED",
           "TaskName": "",
@@ -163,14 +163,14 @@
           "Payload": {
             "v": 1
           },
-          "OccurredAt": "2026-12-25T22:44:59.967508Z"
+          "OccurredAt": "2026-12-25T23:38:24.292941Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 7,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "import",
-          "WorkerID": "f8a05ce6-a5d3-449f-a457-226a44469002",
+          "WorkerID": "c401b1c9-5603-4dac-93cf-306c1cb847f5",
           "Payload": {
             "v": 1,
             "output": {
@@ -187,10 +187,10 @@
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:44:59.971572Z"
+          "OccurredAt": "2026-12-25T23:38:24.300446Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 8,
           "Type": "TASK_SCHEDULED",
           "TaskName": "charge",
@@ -201,38 +201,38 @@
             "depends_on": [
               "import"
             ],
-            "scheduled_at": "2026-12-25T22:44:59.971572637Z"
+            "scheduled_at": "2026-12-25T23:38:24.300446Z"
           },
-          "OccurredAt": "2026-12-25T22:44:59.971572Z"
+          "OccurredAt": "2026-12-25T23:38:24.300446Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 9,
           "Type": "TASK_LEASED",
           "TaskName": "charge",
-          "WorkerID": "1c080831-c749-46c2-93ce-a289058857b4",
+          "WorkerID": "c401b1c9-5603-4dac-93cf-306c1cb847f5",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:02.014668551Z"
+            "lease_expires_at": "2026-12-25T23:38:26.337481Z"
           },
-          "OccurredAt": "2026-12-25T22:45:00.014668Z"
+          "OccurredAt": "2026-12-25T23:38:24.337481Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 10,
           "Type": "TASK_STARTED",
           "TaskName": "charge",
-          "WorkerID": "1c080831-c749-46c2-93ce-a289058857b4",
+          "WorkerID": "c401b1c9-5603-4dac-93cf-306c1cb847f5",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "charge_direct"
           },
-          "OccurredAt": "2026-12-25T22:45:00.025094Z"
+          "OccurredAt": "2026-12-25T23:38:24.344078Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 11,
           "Type": "FAULT_INJECTED",
           "TaskName": "charge",
@@ -248,36 +248,36 @@
             "fault_type": "worker-crash",
             "fault_point": "after-effect"
           },
-          "OccurredAt": "2026-12-25T22:45:00.030694Z"
+          "OccurredAt": "2026-12-25T23:38:24.357917Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 12,
           "Type": "WORKER_LOST",
           "TaskName": "",
-          "WorkerID": "1c080831-c749-46c2-93ce-a289058857b4",
+          "WorkerID": "c401b1c9-5603-4dac-93cf-306c1cb847f5",
           "Payload": {
             "v": 1,
             "missed_beats": 5,
             "leases_released": 1
           },
-          "OccurredAt": "2026-12-25T22:45:01.534119Z"
+          "OccurredAt": "2026-12-25T23:38:25.853247Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 13,
           "Type": "TASK_LEASE_EXPIRED",
           "TaskName": "charge",
-          "WorkerID": "1c080831-c749-46c2-93ce-a289058857b4",
+          "WorkerID": "c401b1c9-5603-4dac-93cf-306c1cb847f5",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expired_at": "2026-12-25T22:45:01.534119Z"
+            "lease_expired_at": "2026-12-25T23:38:25.853247Z"
           },
-          "OccurredAt": "2026-12-25T22:45:01.733532Z"
+          "OccurredAt": "2026-12-25T23:38:26.052235Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 14,
           "Type": "TASK_REQUEUED",
           "TaskName": "charge",
@@ -288,40 +288,40 @@
             "attempt": 1,
             "next_attempt": 2
           },
-          "OccurredAt": "2026-12-25T22:45:01.733532Z"
+          "OccurredAt": "2026-12-25T23:38:26.052235Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 15,
           "Type": "TASK_LEASED",
           "TaskName": "charge",
-          "WorkerID": "f58c61c5-de1d-44d9-a86c-c03a9223e570",
+          "WorkerID": "bc8192e7-38de-4dd8-be62-12a8603f3d1f",
           "Payload": {
             "v": 1,
             "attempt": 2,
-            "lease_expires_at": "2026-12-25T22:45:03.765516243Z"
+            "lease_expires_at": "2026-12-25T23:38:28.129989Z"
           },
-          "OccurredAt": "2026-12-25T22:45:01.765516Z"
+          "OccurredAt": "2026-12-25T23:38:26.129989Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 16,
           "Type": "TASK_STARTED",
           "TaskName": "charge",
-          "WorkerID": "f58c61c5-de1d-44d9-a86c-c03a9223e570",
+          "WorkerID": "bc8192e7-38de-4dd8-be62-12a8603f3d1f",
           "Payload": {
             "v": 1,
             "attempt": 2,
             "handler": "charge_direct"
           },
-          "OccurredAt": "2026-12-25T22:45:01.777058Z"
+          "OccurredAt": "2026-12-25T23:38:26.17128Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 17,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "charge",
-          "WorkerID": "f58c61c5-de1d-44d9-a86c-c03a9223e570",
+          "WorkerID": "bc8192e7-38de-4dd8-be62-12a8603f3d1f",
           "Payload": {
             "v": 1,
             "output": {
@@ -332,12 +332,12 @@
               "attempt": 2
             },
             "attempt": 2,
-            "duration_ms": 2
+            "duration_ms": 33
           },
-          "OccurredAt": "2026-12-25T22:45:01.78314Z"
+          "OccurredAt": "2026-12-25T23:38:26.284743Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 18,
           "Type": "TASK_SCHEDULED",
           "TaskName": "report",
@@ -348,42 +348,42 @@
             "depends_on": [
               "charge"
             ],
-            "scheduled_at": "2026-12-25T22:45:01.783140178Z"
+            "scheduled_at": "2026-12-25T23:38:26.284743Z"
           },
-          "OccurredAt": "2026-12-25T22:45:01.78314Z"
+          "OccurredAt": "2026-12-25T23:38:26.284743Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 19,
           "Type": "TASK_LEASED",
           "TaskName": "report",
-          "WorkerID": "f8a05ce6-a5d3-449f-a457-226a44469002",
+          "WorkerID": "bc8192e7-38de-4dd8-be62-12a8603f3d1f",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:03.791210602Z"
+            "lease_expires_at": "2026-12-25T23:38:28.342279Z"
           },
-          "OccurredAt": "2026-12-25T22:45:01.79121Z"
+          "OccurredAt": "2026-12-25T23:38:26.342279Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 20,
           "Type": "TASK_STARTED",
           "TaskName": "report",
-          "WorkerID": "f8a05ce6-a5d3-449f-a457-226a44469002",
+          "WorkerID": "bc8192e7-38de-4dd8-be62-12a8603f3d1f",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "summarize"
           },
-          "OccurredAt": "2026-12-25T22:45:01.793607Z"
+          "OccurredAt": "2026-12-25T23:38:26.362977Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 21,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "report",
-          "WorkerID": "f8a05ce6-a5d3-449f-a457-226a44469002",
+          "WorkerID": "bc8192e7-38de-4dd8-be62-12a8603f3d1f",
           "Payload": {
             "v": 1,
             "output": {
@@ -400,10 +400,10 @@
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:45:01.795125Z"
+          "OccurredAt": "2026-12-25T23:38:26.418475Z"
         },
         {
-          "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+          "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
           "Seq": 22,
           "Type": "RUN_SUCCEEDED",
           "TaskName": "",
@@ -412,7 +412,7 @@
             "v": 1,
             "tasks_succeeded": 3
           },
-          "OccurredAt": "2026-12-25T22:45:01.797211Z"
+          "OccurredAt": "2026-12-25T23:38:26.420792Z"
         }
       ],
       "effects": {
@@ -423,46 +423,46 @@
         },
         "executions": [
           {
-            "ID": "97a3ec35-1e4e-428f-b408-f42192d9e07c",
-            "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+            "ID": "726cd173-e6b7-497f-94e6-2ed9babe0b25",
+            "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
             "TaskName": "charge",
-            "EffectKey": "64a6c670-71e5-4645-a99e-bba17899bbb1:charge:external-charge",
+            "EffectKey": "dce0b80f-6936-4b42-9550-26fbd3bba74c:charge:external-charge",
             "Attempt": 1,
-            "WorkerID": "1c080831-c749-46c2-93ce-a289058857b4",
+            "WorkerID": "c401b1c9-5603-4dac-93cf-306c1cb847f5",
             "Protected": false,
             "Status": "PERFORMED",
-            "StartedAt": "2026-12-25T22:45:00.027801Z",
-            "FinishedAt": "2026-12-25T22:45:00.0303Z"
+            "StartedAt": "2026-12-25T23:38:24.345625Z",
+            "FinishedAt": "2026-12-25T23:38:24.356732Z"
           },
           {
-            "ID": "49de726b-5944-43dd-b398-538c66272227",
-            "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+            "ID": "79cc1705-33ac-497d-a6e3-d65705d09957",
+            "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
             "TaskName": "charge",
-            "EffectKey": "64a6c670-71e5-4645-a99e-bba17899bbb1:charge:external-charge",
+            "EffectKey": "dce0b80f-6936-4b42-9550-26fbd3bba74c:charge:external-charge",
             "Attempt": 2,
-            "WorkerID": "f58c61c5-de1d-44d9-a86c-c03a9223e570",
+            "WorkerID": "bc8192e7-38de-4dd8-be62-12a8603f3d1f",
             "Protected": false,
             "Status": "PERFORMED",
-            "StartedAt": "2026-12-25T22:45:01.780403Z",
-            "FinishedAt": "2026-12-25T22:45:01.782702Z"
+            "StartedAt": "2026-12-25T23:38:26.233209Z",
+            "FinishedAt": "2026-12-25T23:38:26.266799Z"
           }
         ],
         "charges": [
           {
-            "ID": "1010585a-d112-4f37-96b2-bda8d31fb7f1",
-            "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+            "ID": "9873c808-7624-4797-850e-609f78a7adc4",
+            "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
             "TaskName": "charge",
-            "EffectKey": "64a6c670-71e5-4645-a99e-bba17899bbb1:charge:external-charge",
+            "EffectKey": "dce0b80f-6936-4b42-9550-26fbd3bba74c:charge:external-charge",
             "Attempt": 1,
-            "ChargedAt": "2026-12-25T22:45:00.029579Z"
+            "ChargedAt": "2026-12-25T23:38:24.35604Z"
           },
           {
-            "ID": "0be507fd-2e1d-4723-90a9-34facb2701f6",
-            "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1",
+            "ID": "358091d7-0dc6-42dd-bc83-0c25f45085d9",
+            "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c",
             "TaskName": "charge",
-            "EffectKey": "64a6c670-71e5-4645-a99e-bba17899bbb1:charge:external-charge",
+            "EffectKey": "dce0b80f-6936-4b42-9550-26fbd3bba74c:charge:external-charge",
             "Attempt": 2,
-            "ChargedAt": "2026-12-25T22:45:01.782081Z"
+            "ChargedAt": "2026-12-25T23:38:26.254181Z"
           }
         ],
         "has_more": false
@@ -470,8 +470,8 @@
     },
     {
       "run": {
-        "ID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
-        "WorkflowID": "d1579d60-8a7b-4618-bbf6-f588c3a07ca9",
+        "ID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
+        "WorkflowID": "edaa85b6-31e3-4feb-8539-353fbbdb0b61",
         "WorkflowName": "effectful-unprotected",
         "WorkflowVer": 1,
         "Status": "SUCCEEDED",
@@ -482,23 +482,23 @@
         "EventSeq": 22,
         "CorrelationID": "explore",
         "FailureReason": "",
-        "CreatedAt": "2026-12-25T22:44:59.969498Z",
-        "StartedAt": "2026-12-25T22:44:59.999343Z",
-        "CompletedAt": "2026-12-25T22:45:01.879377Z"
+        "CreatedAt": "2026-12-25T23:38:24.248227Z",
+        "StartedAt": "2026-12-25T23:38:24.30547Z",
+        "CompletedAt": "2026-12-25T23:38:26.316303Z"
       },
       "tasks": [
         {
-          "ID": "5c1c0041-9d20-4394-ae30-831483ffbac8",
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "ID": "53170731-7f79-42b5-82c8-34063452d54b",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Name": "charge",
           "Attempt": 2,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "0601d595-96b3-44f3-9212-86de73f4542c",
+          "WorkerID": "f5bad6c9-138d-480e-b6b3-984aa9889035",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:45:01.774903Z",
-          "StartedAt": "2026-12-25T22:45:01.820664Z",
-          "CompletedAt": "2026-12-25T22:45:01.82534Z",
+          "ScheduledAt": "2026-12-25T23:38:26.060671Z",
+          "StartedAt": "2026-12-25T23:38:26.141333Z",
+          "CompletedAt": "2026-12-25T23:38:26.260992Z",
           "Output": {
             "effect": {
               "charged": true,
@@ -507,48 +507,48 @@
             "attempt": 2
           },
           "Error": "",
-          "IdempotencyKey": "81c33934-aaa6-45e7-931f-c934b74c61b7:charge"
+          "IdempotencyKey": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f:charge"
         },
         {
-          "ID": "a04cee70-d6d7-4d1a-b3b4-f31cc68d59f5",
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "ID": "7bb67700-2f68-45af-844e-0eeb2b19bc3f",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Name": "import",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "e032cbc2-264d-491f-8116-128f60bf9b27",
+          "WorkerID": "90072b0e-47e0-4b43-bd45-27cb7a8a7fbf",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:44:59.969498Z",
-          "StartedAt": "2026-12-25T22:44:59.999343Z",
-          "CompletedAt": "2026-12-25T22:45:00.00243Z",
+          "ScheduledAt": "2026-12-25T23:38:24.248227Z",
+          "StartedAt": "2026-12-25T23:38:24.30547Z",
+          "CompletedAt": "2026-12-25T23:38:24.309495Z",
           "Output": {
             "rows": 1000
           },
           "Error": "",
-          "IdempotencyKey": "81c33934-aaa6-45e7-931f-c934b74c61b7:import"
+          "IdempotencyKey": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f:import"
         },
         {
-          "ID": "f5bd751e-dee2-43df-8fec-f7888744b12d",
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "ID": "a407bb76-99a2-4aab-87c2-a4690194be1a",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Name": "report",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "e032cbc2-264d-491f-8116-128f60bf9b27",
+          "WorkerID": "51fe0099-7639-46da-8ec3-06fbfa23167c",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:45:01.82534Z",
-          "StartedAt": "2026-12-25T22:45:01.874833Z",
-          "CompletedAt": "2026-12-25T22:45:01.876758Z",
+          "ScheduledAt": "2026-12-25T23:38:26.260992Z",
+          "StartedAt": "2026-12-25T23:38:26.297131Z",
+          "CompletedAt": "2026-12-25T23:38:26.31342Z",
           "Output": {
             "inputs": 1
           },
           "Error": "",
-          "IdempotencyKey": "81c33934-aaa6-45e7-931f-c934b74c61b7:report"
+          "IdempotencyKey": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f:report"
         }
       ],
       "events": [
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 1,
           "Type": "RUN_CREATED",
           "TaskName": "",
@@ -563,10 +563,10 @@
             "definition_hash": "b7cf2d9750480fedcc1ceda21018c1b9622bde8e7d906793fe0a2ac42fdab69b",
             "workflow_version": 1
           },
-          "OccurredAt": "2026-12-25T22:44:59.969498Z"
+          "OccurredAt": "2026-12-25T23:38:24.248227Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 2,
           "Type": "TASK_SCHEDULED",
           "TaskName": "import",
@@ -574,12 +574,12 @@
           "Payload": {
             "v": 1,
             "attempt": 0,
-            "scheduled_at": "2026-12-25T22:44:59.969498569Z"
+            "scheduled_at": "2026-12-25T23:38:24.248227Z"
           },
-          "OccurredAt": "2026-12-25T22:44:59.969498Z"
+          "OccurredAt": "2026-12-25T23:38:24.248227Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 3,
           "Type": "RUN_QUEUED",
           "TaskName": "",
@@ -588,36 +588,36 @@
             "v": 1,
             "task_count": 3
           },
-          "OccurredAt": "2026-12-25T22:44:59.969498Z"
+          "OccurredAt": "2026-12-25T23:38:24.248227Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 4,
           "Type": "TASK_LEASED",
           "TaskName": "import",
-          "WorkerID": "e032cbc2-264d-491f-8116-128f60bf9b27",
+          "WorkerID": "90072b0e-47e0-4b43-bd45-27cb7a8a7fbf",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:01.988116386Z"
+            "lease_expires_at": "2026-12-25T23:38:26.288731Z"
           },
-          "OccurredAt": "2026-12-25T22:44:59.988116Z"
+          "OccurredAt": "2026-12-25T23:38:24.288731Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 5,
           "Type": "TASK_STARTED",
           "TaskName": "import",
-          "WorkerID": "e032cbc2-264d-491f-8116-128f60bf9b27",
+          "WorkerID": "90072b0e-47e0-4b43-bd45-27cb7a8a7fbf",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "import_csv"
           },
-          "OccurredAt": "2026-12-25T22:44:59.999343Z"
+          "OccurredAt": "2026-12-25T23:38:24.30547Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 6,
           "Type": "RUN_STARTED",
           "TaskName": "",
@@ -625,14 +625,14 @@
           "Payload": {
             "v": 1
           },
-          "OccurredAt": "2026-12-25T22:44:59.999343Z"
+          "OccurredAt": "2026-12-25T23:38:24.30547Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 7,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "import",
-          "WorkerID": "e032cbc2-264d-491f-8116-128f60bf9b27",
+          "WorkerID": "90072b0e-47e0-4b43-bd45-27cb7a8a7fbf",
           "Payload": {
             "v": 1,
             "output": {
@@ -649,10 +649,10 @@
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:45:00.00243Z"
+          "OccurredAt": "2026-12-25T23:38:24.309495Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 8,
           "Type": "TASK_SCHEDULED",
           "TaskName": "charge",
@@ -663,38 +663,38 @@
             "depends_on": [
               "import"
             ],
-            "scheduled_at": "2026-12-25T22:45:00.002430912Z"
+            "scheduled_at": "2026-12-25T23:38:24.309495Z"
           },
-          "OccurredAt": "2026-12-25T22:45:00.00243Z"
+          "OccurredAt": "2026-12-25T23:38:24.309495Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 9,
           "Type": "TASK_LEASED",
           "TaskName": "charge",
-          "WorkerID": "fe20c0c6-80bd-4551-a15c-12e956ba04e0",
+          "WorkerID": "90072b0e-47e0-4b43-bd45-27cb7a8a7fbf",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:02.042601783Z"
+            "lease_expires_at": "2026-12-25T23:38:26.350372Z"
           },
-          "OccurredAt": "2026-12-25T22:45:00.042601Z"
+          "OccurredAt": "2026-12-25T23:38:24.350372Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 10,
           "Type": "TASK_STARTED",
           "TaskName": "charge",
-          "WorkerID": "fe20c0c6-80bd-4551-a15c-12e956ba04e0",
+          "WorkerID": "90072b0e-47e0-4b43-bd45-27cb7a8a7fbf",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "charge_direct"
           },
-          "OccurredAt": "2026-12-25T22:45:00.056133Z"
+          "OccurredAt": "2026-12-25T23:38:24.356899Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 11,
           "Type": "FAULT_INJECTED",
           "TaskName": "charge",
@@ -709,36 +709,36 @@
             "fault_type": "worker-crash",
             "fault_point": "before-task-ack"
           },
-          "OccurredAt": "2026-12-25T22:45:00.064208Z"
+          "OccurredAt": "2026-12-25T23:38:24.364407Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 12,
           "Type": "WORKER_LOST",
           "TaskName": "",
-          "WorkerID": "fe20c0c6-80bd-4551-a15c-12e956ba04e0",
+          "WorkerID": "90072b0e-47e0-4b43-bd45-27cb7a8a7fbf",
           "Payload": {
             "v": 1,
             "missed_beats": 5,
             "leases_released": 1
           },
-          "OccurredAt": "2026-12-25T22:45:01.57418Z"
+          "OccurredAt": "2026-12-25T23:38:25.862868Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 13,
           "Type": "TASK_LEASE_EXPIRED",
           "TaskName": "charge",
-          "WorkerID": "fe20c0c6-80bd-4551-a15c-12e956ba04e0",
+          "WorkerID": "90072b0e-47e0-4b43-bd45-27cb7a8a7fbf",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expired_at": "2026-12-25T22:45:01.57418Z"
+            "lease_expired_at": "2026-12-25T23:38:25.862868Z"
           },
-          "OccurredAt": "2026-12-25T22:45:01.774903Z"
+          "OccurredAt": "2026-12-25T23:38:26.060671Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 14,
           "Type": "TASK_REQUEUED",
           "TaskName": "charge",
@@ -749,40 +749,40 @@
             "attempt": 1,
             "next_attempt": 2
           },
-          "OccurredAt": "2026-12-25T22:45:01.774903Z"
+          "OccurredAt": "2026-12-25T23:38:26.060671Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 15,
           "Type": "TASK_LEASED",
           "TaskName": "charge",
-          "WorkerID": "0601d595-96b3-44f3-9212-86de73f4542c",
+          "WorkerID": "f5bad6c9-138d-480e-b6b3-984aa9889035",
           "Payload": {
             "v": 1,
             "attempt": 2,
-            "lease_expires_at": "2026-12-25T22:45:03.817056406Z"
+            "lease_expires_at": "2026-12-25T23:38:28.130224Z"
           },
-          "OccurredAt": "2026-12-25T22:45:01.817056Z"
+          "OccurredAt": "2026-12-25T23:38:26.130224Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 16,
           "Type": "TASK_STARTED",
           "TaskName": "charge",
-          "WorkerID": "0601d595-96b3-44f3-9212-86de73f4542c",
+          "WorkerID": "f5bad6c9-138d-480e-b6b3-984aa9889035",
           "Payload": {
             "v": 1,
             "attempt": 2,
             "handler": "charge_direct"
           },
-          "OccurredAt": "2026-12-25T22:45:01.820664Z"
+          "OccurredAt": "2026-12-25T23:38:26.141333Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 17,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "charge",
-          "WorkerID": "0601d595-96b3-44f3-9212-86de73f4542c",
+          "WorkerID": "f5bad6c9-138d-480e-b6b3-984aa9889035",
           "Payload": {
             "v": 1,
             "output": {
@@ -793,12 +793,12 @@
               "attempt": 2
             },
             "attempt": 2,
-            "duration_ms": 1
+            "duration_ms": 74
           },
-          "OccurredAt": "2026-12-25T22:45:01.82534Z"
+          "OccurredAt": "2026-12-25T23:38:26.260992Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 18,
           "Type": "TASK_SCHEDULED",
           "TaskName": "report",
@@ -809,42 +809,42 @@
             "depends_on": [
               "charge"
             ],
-            "scheduled_at": "2026-12-25T22:45:01.825340285Z"
+            "scheduled_at": "2026-12-25T23:38:26.260992Z"
           },
-          "OccurredAt": "2026-12-25T22:45:01.82534Z"
+          "OccurredAt": "2026-12-25T23:38:26.260992Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 19,
           "Type": "TASK_LEASED",
           "TaskName": "report",
-          "WorkerID": "e032cbc2-264d-491f-8116-128f60bf9b27",
+          "WorkerID": "51fe0099-7639-46da-8ec3-06fbfa23167c",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:03.869953456Z"
+            "lease_expires_at": "2026-12-25T23:38:28.284536Z"
           },
-          "OccurredAt": "2026-12-25T22:45:01.869953Z"
+          "OccurredAt": "2026-12-25T23:38:26.284536Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 20,
           "Type": "TASK_STARTED",
           "TaskName": "report",
-          "WorkerID": "e032cbc2-264d-491f-8116-128f60bf9b27",
+          "WorkerID": "51fe0099-7639-46da-8ec3-06fbfa23167c",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "summarize"
           },
-          "OccurredAt": "2026-12-25T22:45:01.874833Z"
+          "OccurredAt": "2026-12-25T23:38:26.297131Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 21,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "report",
-          "WorkerID": "e032cbc2-264d-491f-8116-128f60bf9b27",
+          "WorkerID": "51fe0099-7639-46da-8ec3-06fbfa23167c",
           "Payload": {
             "v": 1,
             "output": {
@@ -861,10 +861,10 @@
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:45:01.876758Z"
+          "OccurredAt": "2026-12-25T23:38:26.31342Z"
         },
         {
-          "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+          "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
           "Seq": 22,
           "Type": "RUN_SUCCEEDED",
           "TaskName": "",
@@ -873,7 +873,7 @@
             "v": 1,
             "tasks_succeeded": 3
           },
-          "OccurredAt": "2026-12-25T22:45:01.879377Z"
+          "OccurredAt": "2026-12-25T23:38:26.316303Z"
         }
       ],
       "effects": {
@@ -884,46 +884,46 @@
         },
         "executions": [
           {
-            "ID": "c8acbbcf-ec95-4cb2-9bd7-29ed505b471b",
-            "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+            "ID": "7d33bfa4-ff06-40c7-bbbd-1868028e80ef",
+            "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
             "TaskName": "charge",
-            "EffectKey": "81c33934-aaa6-45e7-931f-c934b74c61b7:charge:external-charge",
+            "EffectKey": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f:charge:external-charge",
             "Attempt": 1,
-            "WorkerID": "fe20c0c6-80bd-4551-a15c-12e956ba04e0",
+            "WorkerID": "90072b0e-47e0-4b43-bd45-27cb7a8a7fbf",
             "Protected": false,
             "Status": "PERFORMED",
-            "StartedAt": "2026-12-25T22:45:00.059171Z",
-            "FinishedAt": "2026-12-25T22:45:00.062966Z"
+            "StartedAt": "2026-12-25T23:38:24.358353Z",
+            "FinishedAt": "2026-12-25T23:38:24.363099Z"
           },
           {
-            "ID": "0d9e4e7a-6f7a-4d03-bdc4-63502f74b8bf",
-            "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+            "ID": "b30d418a-16a2-47fa-9d79-91459a8a2c8e",
+            "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
             "TaskName": "charge",
-            "EffectKey": "81c33934-aaa6-45e7-931f-c934b74c61b7:charge:external-charge",
+            "EffectKey": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f:charge:external-charge",
             "Attempt": 2,
-            "WorkerID": "0601d595-96b3-44f3-9212-86de73f4542c",
+            "WorkerID": "f5bad6c9-138d-480e-b6b3-984aa9889035",
             "Protected": false,
             "Status": "PERFORMED",
-            "StartedAt": "2026-12-25T22:45:01.822839Z",
-            "FinishedAt": "2026-12-25T22:45:01.824933Z"
+            "StartedAt": "2026-12-25T23:38:26.170337Z",
+            "FinishedAt": "2026-12-25T23:38:26.24547Z"
           }
         ],
         "charges": [
           {
-            "ID": "6dbc9054-eb29-466a-8cdb-f427d9ed1d4d",
-            "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+            "ID": "d2bc7e07-6078-4826-ba3a-eb0dd98a8b5d",
+            "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
             "TaskName": "charge",
-            "EffectKey": "81c33934-aaa6-45e7-931f-c934b74c61b7:charge:external-charge",
+            "EffectKey": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f:charge:external-charge",
             "Attempt": 1,
-            "ChargedAt": "2026-12-25T22:45:00.062038Z"
+            "ChargedAt": "2026-12-25T23:38:24.362203Z"
           },
           {
-            "ID": "7dbae18b-efd0-435c-9b9b-5de467174844",
-            "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7",
+            "ID": "a6c4a947-fe8c-4d0c-9ed0-e1e0f96328d1",
+            "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f",
             "TaskName": "charge",
-            "EffectKey": "81c33934-aaa6-45e7-931f-c934b74c61b7:charge:external-charge",
+            "EffectKey": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f:charge:external-charge",
             "Attempt": 2,
-            "ChargedAt": "2026-12-25T22:45:01.824354Z"
+            "ChargedAt": "2026-12-25T23:38:26.224944Z"
           }
         ],
         "has_more": false
@@ -931,8 +931,8 @@
     },
     {
       "run": {
-        "ID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
-        "WorkflowID": "d1579d60-8a7b-4618-bbf6-f588c3a07ca9",
+        "ID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
+        "WorkflowID": "edaa85b6-31e3-4feb-8539-353fbbdb0b61",
         "WorkflowName": "effectful-unprotected",
         "WorkflowVer": 1,
         "Status": "SUCCEEDED",
@@ -943,23 +943,23 @@
         "EventSeq": 17,
         "CorrelationID": "explore",
         "FailureReason": "",
-        "CreatedAt": "2026-12-25T22:45:00.055602Z",
-        "StartedAt": "2026-12-25T22:45:00.085815Z",
-        "CompletedAt": "2026-12-25T22:45:00.196026Z"
+        "CreatedAt": "2026-12-25T23:38:24.396635Z",
+        "StartedAt": "2026-12-25T23:38:24.441338Z",
+        "CompletedAt": "2026-12-25T23:38:24.617942Z"
       },
       "tasks": [
         {
-          "ID": "54f037d2-8bd1-4ce4-a9c3-1385cca6fd2e",
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "ID": "9414f73d-c7fc-4644-83f3-7eabebdd33df",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Name": "charge",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "e27972fd-0c34-43b2-bff2-e8515edff887",
+          "WorkerID": "6aee51bc-0587-4bb8-a5d0-141dba37711f",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:45:00.088631Z",
-          "StartedAt": "2026-12-25T22:45:00.141286Z",
-          "CompletedAt": "2026-12-25T22:45:00.150049Z",
+          "ScheduledAt": "2026-12-25T23:38:24.446017Z",
+          "StartedAt": "2026-12-25T23:38:24.501109Z",
+          "CompletedAt": "2026-12-25T23:38:24.557813Z",
           "Output": {
             "effect": {
               "charged": true,
@@ -968,48 +968,48 @@
             "attempt": 1
           },
           "Error": "",
-          "IdempotencyKey": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c:charge"
+          "IdempotencyKey": "241a5604-0a0a-4393-815f-1b34ff8aa45e:charge"
         },
         {
-          "ID": "7826ba9f-b6e5-4df6-a279-8b7e092435c6",
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "ID": "09c83cf5-34e6-424c-bdee-efb5ddb648bf",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Name": "import",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "10a54f34-d1dc-4adf-bced-1df635ca7b7d",
+          "WorkerID": "6aee51bc-0587-4bb8-a5d0-141dba37711f",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:45:00.055602Z",
-          "StartedAt": "2026-12-25T22:45:00.085815Z",
-          "CompletedAt": "2026-12-25T22:45:00.088631Z",
+          "ScheduledAt": "2026-12-25T23:38:24.396635Z",
+          "StartedAt": "2026-12-25T23:38:24.441338Z",
+          "CompletedAt": "2026-12-25T23:38:24.446017Z",
           "Output": {
             "rows": 1000
           },
           "Error": "",
-          "IdempotencyKey": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c:import"
+          "IdempotencyKey": "241a5604-0a0a-4393-815f-1b34ff8aa45e:import"
         },
         {
-          "ID": "ca7185e9-4983-42bf-9a66-557d940c8d85",
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "ID": "b17041a4-afe9-4045-95b7-a90a3b23d1f5",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Name": "report",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "10a54f34-d1dc-4adf-bced-1df635ca7b7d",
+          "WorkerID": "6aee51bc-0587-4bb8-a5d0-141dba37711f",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:45:00.150049Z",
-          "StartedAt": "2026-12-25T22:45:00.191544Z",
-          "CompletedAt": "2026-12-25T22:45:00.193912Z",
+          "ScheduledAt": "2026-12-25T23:38:24.557813Z",
+          "StartedAt": "2026-12-25T23:38:24.613357Z",
+          "CompletedAt": "2026-12-25T23:38:24.615839Z",
           "Output": {
             "inputs": 1
           },
           "Error": "",
-          "IdempotencyKey": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c:report"
+          "IdempotencyKey": "241a5604-0a0a-4393-815f-1b34ff8aa45e:report"
         }
       ],
       "events": [
         {
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Seq": 1,
           "Type": "RUN_CREATED",
           "TaskName": "",
@@ -1024,10 +1024,10 @@
             "definition_hash": "b7cf2d9750480fedcc1ceda21018c1b9622bde8e7d906793fe0a2ac42fdab69b",
             "workflow_version": 1
           },
-          "OccurredAt": "2026-12-25T22:45:00.055602Z"
+          "OccurredAt": "2026-12-25T23:38:24.396635Z"
         },
         {
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Seq": 2,
           "Type": "TASK_SCHEDULED",
           "TaskName": "import",
@@ -1035,12 +1035,12 @@
           "Payload": {
             "v": 1,
             "attempt": 0,
-            "scheduled_at": "2026-12-25T22:45:00.055602596Z"
+            "scheduled_at": "2026-12-25T23:38:24.396635Z"
           },
-          "OccurredAt": "2026-12-25T22:45:00.055602Z"
+          "OccurredAt": "2026-12-25T23:38:24.396635Z"
         },
         {
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Seq": 3,
           "Type": "RUN_QUEUED",
           "TaskName": "",
@@ -1049,36 +1049,36 @@
             "v": 1,
             "task_count": 3
           },
-          "OccurredAt": "2026-12-25T22:45:00.055602Z"
+          "OccurredAt": "2026-12-25T23:38:24.396635Z"
         },
         {
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Seq": 4,
           "Type": "TASK_LEASED",
           "TaskName": "import",
-          "WorkerID": "10a54f34-d1dc-4adf-bced-1df635ca7b7d",
+          "WorkerID": "6aee51bc-0587-4bb8-a5d0-141dba37711f",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:02.076386873Z"
+            "lease_expires_at": "2026-12-25T23:38:26.432054Z"
           },
-          "OccurredAt": "2026-12-25T22:45:00.076386Z"
+          "OccurredAt": "2026-12-25T23:38:24.432054Z"
         },
         {
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Seq": 5,
           "Type": "TASK_STARTED",
           "TaskName": "import",
-          "WorkerID": "10a54f34-d1dc-4adf-bced-1df635ca7b7d",
+          "WorkerID": "6aee51bc-0587-4bb8-a5d0-141dba37711f",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "import_csv"
           },
-          "OccurredAt": "2026-12-25T22:45:00.085815Z"
+          "OccurredAt": "2026-12-25T23:38:24.441338Z"
         },
         {
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Seq": 6,
           "Type": "RUN_STARTED",
           "TaskName": "",
@@ -1086,14 +1086,14 @@
           "Payload": {
             "v": 1
           },
-          "OccurredAt": "2026-12-25T22:45:00.085815Z"
+          "OccurredAt": "2026-12-25T23:38:24.441338Z"
         },
         {
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Seq": 7,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "import",
-          "WorkerID": "10a54f34-d1dc-4adf-bced-1df635ca7b7d",
+          "WorkerID": "6aee51bc-0587-4bb8-a5d0-141dba37711f",
           "Payload": {
             "v": 1,
             "output": {
@@ -1110,10 +1110,10 @@
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:45:00.088631Z"
+          "OccurredAt": "2026-12-25T23:38:24.446017Z"
         },
         {
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Seq": 8,
           "Type": "TASK_SCHEDULED",
           "TaskName": "charge",
@@ -1124,38 +1124,38 @@
             "depends_on": [
               "import"
             ],
-            "scheduled_at": "2026-12-25T22:45:00.088631492Z"
+            "scheduled_at": "2026-12-25T23:38:24.446017Z"
           },
-          "OccurredAt": "2026-12-25T22:45:00.088631Z"
+          "OccurredAt": "2026-12-25T23:38:24.446017Z"
         },
         {
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Seq": 9,
           "Type": "TASK_LEASED",
           "TaskName": "charge",
-          "WorkerID": "e27972fd-0c34-43b2-bff2-e8515edff887",
+          "WorkerID": "6aee51bc-0587-4bb8-a5d0-141dba37711f",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:02.131144719Z"
+            "lease_expires_at": "2026-12-25T23:38:26.489966Z"
           },
-          "OccurredAt": "2026-12-25T22:45:00.131144Z"
+          "OccurredAt": "2026-12-25T23:38:24.489966Z"
         },
         {
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Seq": 10,
           "Type": "TASK_STARTED",
           "TaskName": "charge",
-          "WorkerID": "e27972fd-0c34-43b2-bff2-e8515edff887",
+          "WorkerID": "6aee51bc-0587-4bb8-a5d0-141dba37711f",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "charge_direct"
           },
-          "OccurredAt": "2026-12-25T22:45:00.141286Z"
+          "OccurredAt": "2026-12-25T23:38:24.501109Z"
         },
         {
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Seq": 11,
           "Type": "FAULT_INJECTED",
           "TaskName": "charge",
@@ -1170,14 +1170,14 @@
             "fault_type": "duplicate-delivery",
             "fault_point": "before-task-ack"
           },
-          "OccurredAt": "2026-12-25T22:45:00.14739Z"
+          "OccurredAt": "2026-12-25T23:38:24.545253Z"
         },
         {
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Seq": 12,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "charge",
-          "WorkerID": "e27972fd-0c34-43b2-bff2-e8515edff887",
+          "WorkerID": "6aee51bc-0587-4bb8-a5d0-141dba37711f",
           "Payload": {
             "v": 1,
             "output": {
@@ -1188,12 +1188,12 @@
               "attempt": 1
             },
             "attempt": 1,
-            "duration_ms": 2
+            "duration_ms": 32
           },
-          "OccurredAt": "2026-12-25T22:45:00.150049Z"
+          "OccurredAt": "2026-12-25T23:38:24.557813Z"
         },
         {
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Seq": 13,
           "Type": "TASK_SCHEDULED",
           "TaskName": "report",
@@ -1204,42 +1204,42 @@
             "depends_on": [
               "charge"
             ],
-            "scheduled_at": "2026-12-25T22:45:00.150049826Z"
+            "scheduled_at": "2026-12-25T23:38:24.557813Z"
           },
-          "OccurredAt": "2026-12-25T22:45:00.150049Z"
+          "OccurredAt": "2026-12-25T23:38:24.557813Z"
         },
         {
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Seq": 14,
           "Type": "TASK_LEASED",
           "TaskName": "report",
-          "WorkerID": "10a54f34-d1dc-4adf-bced-1df635ca7b7d",
+          "WorkerID": "6aee51bc-0587-4bb8-a5d0-141dba37711f",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:02.188811678Z"
+            "lease_expires_at": "2026-12-25T23:38:26.600141Z"
           },
-          "OccurredAt": "2026-12-25T22:45:00.188811Z"
+          "OccurredAt": "2026-12-25T23:38:24.600141Z"
         },
         {
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Seq": 15,
           "Type": "TASK_STARTED",
           "TaskName": "report",
-          "WorkerID": "10a54f34-d1dc-4adf-bced-1df635ca7b7d",
+          "WorkerID": "6aee51bc-0587-4bb8-a5d0-141dba37711f",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "summarize"
           },
-          "OccurredAt": "2026-12-25T22:45:00.191544Z"
+          "OccurredAt": "2026-12-25T23:38:24.613357Z"
         },
         {
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Seq": 16,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "report",
-          "WorkerID": "10a54f34-d1dc-4adf-bced-1df635ca7b7d",
+          "WorkerID": "6aee51bc-0587-4bb8-a5d0-141dba37711f",
           "Payload": {
             "v": 1,
             "output": {
@@ -1256,10 +1256,10 @@
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:45:00.193912Z"
+          "OccurredAt": "2026-12-25T23:38:24.615839Z"
         },
         {
-          "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+          "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
           "Seq": 17,
           "Type": "RUN_SUCCEEDED",
           "TaskName": "",
@@ -1268,7 +1268,7 @@
             "v": 1,
             "tasks_succeeded": 3
           },
-          "OccurredAt": "2026-12-25T22:45:00.196026Z"
+          "OccurredAt": "2026-12-25T23:38:24.617942Z"
         }
       ],
       "effects": {
@@ -1279,46 +1279,46 @@
         },
         "executions": [
           {
-            "ID": "397a95a4-4ada-4788-bc61-9234e2a32c2d",
-            "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+            "ID": "95213850-70a2-4414-a59d-c2f0c6a4b077",
+            "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
             "TaskName": "charge",
-            "EffectKey": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c:charge:external-charge",
+            "EffectKey": "241a5604-0a0a-4393-815f-1b34ff8aa45e:charge:external-charge",
             "Attempt": 1,
-            "WorkerID": "e27972fd-0c34-43b2-bff2-e8515edff887",
+            "WorkerID": "6aee51bc-0587-4bb8-a5d0-141dba37711f",
             "Protected": false,
             "Status": "PERFORMED",
-            "StartedAt": "2026-12-25T22:45:00.144302Z",
-            "FinishedAt": "2026-12-25T22:45:00.14694Z"
+            "StartedAt": "2026-12-25T23:38:24.511505Z",
+            "FinishedAt": "2026-12-25T23:38:24.544032Z"
           },
           {
-            "ID": "8c26cd9a-900e-4634-aa8d-d0c1636900a7",
-            "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+            "ID": "c64e30a0-ec0d-487c-abf1-fb38b5071d0e",
+            "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
             "TaskName": "charge",
-            "EffectKey": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c:charge:external-charge",
+            "EffectKey": "241a5604-0a0a-4393-815f-1b34ff8aa45e:charge:external-charge",
             "Attempt": 1,
-            "WorkerID": "e27972fd-0c34-43b2-bff2-e8515edff887",
+            "WorkerID": "6aee51bc-0587-4bb8-a5d0-141dba37711f",
             "Protected": false,
             "Status": "PERFORMED",
-            "StartedAt": "2026-12-25T22:45:00.148345Z",
-            "FinishedAt": "2026-12-25T22:45:00.14976Z"
+            "StartedAt": "2026-12-25T23:38:24.545912Z",
+            "FinishedAt": "2026-12-25T23:38:24.555212Z"
           }
         ],
         "charges": [
           {
-            "ID": "c62d1e5a-113f-43ca-aa00-aa7ef286d7e1",
-            "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+            "ID": "4b0a80a3-3554-4305-ba15-fbb370c83481",
+            "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
             "TaskName": "charge",
-            "EffectKey": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c:charge:external-charge",
+            "EffectKey": "241a5604-0a0a-4393-815f-1b34ff8aa45e:charge:external-charge",
             "Attempt": 1,
-            "ChargedAt": "2026-12-25T22:45:00.146223Z"
+            "ChargedAt": "2026-12-25T23:38:24.543319Z"
           },
           {
-            "ID": "f14601f6-6b7d-4f18-a81e-873945982cb2",
-            "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c",
+            "ID": "518a70ce-fad1-448e-bfb0-03e12c6a5095",
+            "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e",
             "TaskName": "charge",
-            "EffectKey": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c:charge:external-charge",
+            "EffectKey": "241a5604-0a0a-4393-815f-1b34ff8aa45e:charge:external-charge",
             "Attempt": 1,
-            "ChargedAt": "2026-12-25T22:45:00.149377Z"
+            "ChargedAt": "2026-12-25T23:38:24.549946Z"
           }
         ],
         "has_more": false
@@ -1326,8 +1326,8 @@
     },
     {
       "run": {
-        "ID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
-        "WorkflowID": "dff1076a-b584-4967-beb3-49f143e00c27",
+        "ID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
+        "WorkflowID": "310514a5-1011-4c9e-b1d1-3d483806ecbe",
         "WorkflowName": "effectful",
         "WorkflowVer": 1,
         "Status": "SUCCEEDED",
@@ -1338,23 +1338,23 @@
         "EventSeq": 22,
         "CorrelationID": "explore",
         "FailureReason": "",
-        "CreatedAt": "2026-12-25T22:45:40.541946Z",
-        "StartedAt": "2026-12-25T22:45:40.594271Z",
-        "CompletedAt": "2026-12-25T22:45:42.440621Z"
+        "CreatedAt": "2026-12-25T23:39:03.015482Z",
+        "StartedAt": "2026-12-25T23:39:03.055278Z",
+        "CompletedAt": "2026-12-25T23:39:04.918019Z"
       },
       "tasks": [
         {
-          "ID": "05f0ee31-9c44-4195-b156-645c56f43682",
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "ID": "b6342c24-4518-4690-b624-a79b5d864de9",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Name": "charge",
           "Attempt": 2,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "4cf99ecc-559b-4255-8efd-f9e01e13c935",
+          "WorkerID": "16ce5438-8210-4118-8e88-d1db07c198d2",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:45:42.348278Z",
-          "StartedAt": "2026-12-25T22:45:42.380007Z",
-          "CompletedAt": "2026-12-25T22:45:42.403681Z",
+          "ScheduledAt": "2026-12-25T23:39:04.82422Z",
+          "StartedAt": "2026-12-25T23:39:04.856586Z",
+          "CompletedAt": "2026-12-25T23:39:04.866097Z",
           "Output": {
             "effect": {
               "charged": true,
@@ -1363,48 +1363,48 @@
             "attempt": 2
           },
           "Error": "",
-          "IdempotencyKey": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155:charge"
+          "IdempotencyKey": "358d3c52-e501-4d46-9ad1-0b35ac513971:charge"
         },
         {
-          "ID": "05513fcf-52fc-4b53-887e-64189f737975",
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "ID": "94b8ad0e-7e5a-408f-855e-f4c36709861a",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Name": "import",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "6cba4979-5fe5-4c6d-9dfd-8ef814985e5e",
+          "WorkerID": "0242fe9f-5f7b-4680-8f20-7dfb6f2f94b4",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:45:40.541946Z",
-          "StartedAt": "2026-12-25T22:45:40.594271Z",
-          "CompletedAt": "2026-12-25T22:45:40.599965Z",
+          "ScheduledAt": "2026-12-25T23:39:03.015482Z",
+          "StartedAt": "2026-12-25T23:39:03.055278Z",
+          "CompletedAt": "2026-12-25T23:39:03.059571Z",
           "Output": {
             "rows": 1000
           },
           "Error": "",
-          "IdempotencyKey": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155:import"
+          "IdempotencyKey": "358d3c52-e501-4d46-9ad1-0b35ac513971:import"
         },
         {
-          "ID": "053e84e3-1175-46b6-90d4-2cca1f3d54e9",
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "ID": "6478f99d-ef84-422a-b279-60aac158c85a",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Name": "report",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "6cba4979-5fe5-4c6d-9dfd-8ef814985e5e",
+          "WorkerID": "16ce5438-8210-4118-8e88-d1db07c198d2",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:45:42.403681Z",
-          "StartedAt": "2026-12-25T22:45:42.435034Z",
-          "CompletedAt": "2026-12-25T22:45:42.437178Z",
+          "ScheduledAt": "2026-12-25T23:39:04.866097Z",
+          "StartedAt": "2026-12-25T23:39:04.913294Z",
+          "CompletedAt": "2026-12-25T23:39:04.916182Z",
           "Output": {
             "inputs": 1
           },
           "Error": "",
-          "IdempotencyKey": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155:report"
+          "IdempotencyKey": "358d3c52-e501-4d46-9ad1-0b35ac513971:report"
         }
       ],
       "events": [
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 1,
           "Type": "RUN_CREATED",
           "TaskName": "",
@@ -1419,10 +1419,10 @@
             "definition_hash": "480bc5f1f741608e984104b1b9ef0acf5930a5d6622b750a2df5f1fe2f75c7ee",
             "workflow_version": 1
           },
-          "OccurredAt": "2026-12-25T22:45:40.541946Z"
+          "OccurredAt": "2026-12-25T23:39:03.015482Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 2,
           "Type": "TASK_SCHEDULED",
           "TaskName": "import",
@@ -1430,12 +1430,12 @@
           "Payload": {
             "v": 1,
             "attempt": 0,
-            "scheduled_at": "2026-12-25T22:45:40.54194671Z"
+            "scheduled_at": "2026-12-25T23:39:03.015482Z"
           },
-          "OccurredAt": "2026-12-25T22:45:40.541946Z"
+          "OccurredAt": "2026-12-25T23:39:03.015482Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 3,
           "Type": "RUN_QUEUED",
           "TaskName": "",
@@ -1444,36 +1444,36 @@
             "v": 1,
             "task_count": 3
           },
-          "OccurredAt": "2026-12-25T22:45:40.541946Z"
+          "OccurredAt": "2026-12-25T23:39:03.015482Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 4,
           "Type": "TASK_LEASED",
           "TaskName": "import",
-          "WorkerID": "6cba4979-5fe5-4c6d-9dfd-8ef814985e5e",
+          "WorkerID": "0242fe9f-5f7b-4680-8f20-7dfb6f2f94b4",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:42.577256161Z"
+            "lease_expires_at": "2026-12-25T23:39:05.03996Z"
           },
-          "OccurredAt": "2026-12-25T22:45:40.577256Z"
+          "OccurredAt": "2026-12-25T23:39:03.03996Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 5,
           "Type": "TASK_STARTED",
           "TaskName": "import",
-          "WorkerID": "6cba4979-5fe5-4c6d-9dfd-8ef814985e5e",
+          "WorkerID": "0242fe9f-5f7b-4680-8f20-7dfb6f2f94b4",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "import_csv"
           },
-          "OccurredAt": "2026-12-25T22:45:40.594271Z"
+          "OccurredAt": "2026-12-25T23:39:03.055278Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 6,
           "Type": "RUN_STARTED",
           "TaskName": "",
@@ -1481,14 +1481,14 @@
           "Payload": {
             "v": 1
           },
-          "OccurredAt": "2026-12-25T22:45:40.594271Z"
+          "OccurredAt": "2026-12-25T23:39:03.055278Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 7,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "import",
-          "WorkerID": "6cba4979-5fe5-4c6d-9dfd-8ef814985e5e",
+          "WorkerID": "0242fe9f-5f7b-4680-8f20-7dfb6f2f94b4",
           "Payload": {
             "v": 1,
             "output": {
@@ -1505,10 +1505,10 @@
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:45:40.599965Z"
+          "OccurredAt": "2026-12-25T23:39:03.059571Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 8,
           "Type": "TASK_SCHEDULED",
           "TaskName": "charge",
@@ -1519,38 +1519,38 @@
             "depends_on": [
               "import"
             ],
-            "scheduled_at": "2026-12-25T22:45:40.599965886Z"
+            "scheduled_at": "2026-12-25T23:39:03.059571Z"
           },
-          "OccurredAt": "2026-12-25T22:45:40.599965Z"
+          "OccurredAt": "2026-12-25T23:39:03.059571Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 9,
           "Type": "TASK_LEASED",
           "TaskName": "charge",
-          "WorkerID": "d3637ac2-31e7-449f-9f67-da214b8d182b",
+          "WorkerID": "0242fe9f-5f7b-4680-8f20-7dfb6f2f94b4",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:42.638832954Z"
+            "lease_expires_at": "2026-12-25T23:39:05.104287Z"
           },
-          "OccurredAt": "2026-12-25T22:45:40.638832Z"
+          "OccurredAt": "2026-12-25T23:39:03.104287Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 10,
           "Type": "TASK_STARTED",
           "TaskName": "charge",
-          "WorkerID": "d3637ac2-31e7-449f-9f67-da214b8d182b",
+          "WorkerID": "0242fe9f-5f7b-4680-8f20-7dfb6f2f94b4",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "charge_once"
           },
-          "OccurredAt": "2026-12-25T22:45:40.655284Z"
+          "OccurredAt": "2026-12-25T23:39:03.107279Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 11,
           "Type": "FAULT_INJECTED",
           "TaskName": "charge",
@@ -1566,36 +1566,36 @@
             "fault_type": "worker-crash",
             "fault_point": "after-effect"
           },
-          "OccurredAt": "2026-12-25T22:45:40.661301Z"
+          "OccurredAt": "2026-12-25T23:39:03.112983Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 12,
           "Type": "WORKER_LOST",
           "TaskName": "",
-          "WorkerID": "d3637ac2-31e7-449f-9f67-da214b8d182b",
+          "WorkerID": "0242fe9f-5f7b-4680-8f20-7dfb6f2f94b4",
           "Payload": {
             "v": 1,
             "missed_beats": 5,
             "leases_released": 1
           },
-          "OccurredAt": "2026-12-25T22:45:42.148663Z"
+          "OccurredAt": "2026-12-25T23:39:04.625355Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 13,
           "Type": "TASK_LEASE_EXPIRED",
           "TaskName": "charge",
-          "WorkerID": "d3637ac2-31e7-449f-9f67-da214b8d182b",
+          "WorkerID": "0242fe9f-5f7b-4680-8f20-7dfb6f2f94b4",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expired_at": "2026-12-25T22:45:42.148663Z"
+            "lease_expired_at": "2026-12-25T23:39:04.625355Z"
           },
-          "OccurredAt": "2026-12-25T22:45:42.348278Z"
+          "OccurredAt": "2026-12-25T23:39:04.82422Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 14,
           "Type": "TASK_REQUEUED",
           "TaskName": "charge",
@@ -1606,40 +1606,40 @@
             "attempt": 1,
             "next_attempt": 2
           },
-          "OccurredAt": "2026-12-25T22:45:42.348278Z"
+          "OccurredAt": "2026-12-25T23:39:04.82422Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 15,
           "Type": "TASK_LEASED",
           "TaskName": "charge",
-          "WorkerID": "4cf99ecc-559b-4255-8efd-f9e01e13c935",
+          "WorkerID": "16ce5438-8210-4118-8e88-d1db07c198d2",
           "Payload": {
             "v": 1,
             "attempt": 2,
-            "lease_expires_at": "2026-12-25T22:45:44.357913547Z"
+            "lease_expires_at": "2026-12-25T23:39:06.844058Z"
           },
-          "OccurredAt": "2026-12-25T22:45:42.357913Z"
+          "OccurredAt": "2026-12-25T23:39:04.844058Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 16,
           "Type": "TASK_STARTED",
           "TaskName": "charge",
-          "WorkerID": "4cf99ecc-559b-4255-8efd-f9e01e13c935",
+          "WorkerID": "16ce5438-8210-4118-8e88-d1db07c198d2",
           "Payload": {
             "v": 1,
             "attempt": 2,
             "handler": "charge_once"
           },
-          "OccurredAt": "2026-12-25T22:45:42.380007Z"
+          "OccurredAt": "2026-12-25T23:39:04.856586Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 17,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "charge",
-          "WorkerID": "4cf99ecc-559b-4255-8efd-f9e01e13c935",
+          "WorkerID": "16ce5438-8210-4118-8e88-d1db07c198d2",
           "Payload": {
             "v": 1,
             "output": {
@@ -1650,12 +1650,12 @@
               "attempt": 2
             },
             "attempt": 2,
-            "duration_ms": 20
+            "duration_ms": 4
           },
-          "OccurredAt": "2026-12-25T22:45:42.403681Z"
+          "OccurredAt": "2026-12-25T23:39:04.866097Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 18,
           "Type": "TASK_SCHEDULED",
           "TaskName": "report",
@@ -1666,42 +1666,42 @@
             "depends_on": [
               "charge"
             ],
-            "scheduled_at": "2026-12-25T22:45:42.403681007Z"
+            "scheduled_at": "2026-12-25T23:39:04.866097Z"
           },
-          "OccurredAt": "2026-12-25T22:45:42.403681Z"
+          "OccurredAt": "2026-12-25T23:39:04.866097Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 19,
           "Type": "TASK_LEASED",
           "TaskName": "report",
-          "WorkerID": "6cba4979-5fe5-4c6d-9dfd-8ef814985e5e",
+          "WorkerID": "16ce5438-8210-4118-8e88-d1db07c198d2",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:44.429399925Z"
+            "lease_expires_at": "2026-12-25T23:39:06.907916Z"
           },
-          "OccurredAt": "2026-12-25T22:45:42.429399Z"
+          "OccurredAt": "2026-12-25T23:39:04.907916Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 20,
           "Type": "TASK_STARTED",
           "TaskName": "report",
-          "WorkerID": "6cba4979-5fe5-4c6d-9dfd-8ef814985e5e",
+          "WorkerID": "16ce5438-8210-4118-8e88-d1db07c198d2",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "summarize"
           },
-          "OccurredAt": "2026-12-25T22:45:42.435034Z"
+          "OccurredAt": "2026-12-25T23:39:04.913294Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 21,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "report",
-          "WorkerID": "6cba4979-5fe5-4c6d-9dfd-8ef814985e5e",
+          "WorkerID": "16ce5438-8210-4118-8e88-d1db07c198d2",
           "Payload": {
             "v": 1,
             "output": {
@@ -1718,10 +1718,10 @@
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:45:42.437178Z"
+          "OccurredAt": "2026-12-25T23:39:04.916182Z"
         },
         {
-          "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+          "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
           "Seq": 22,
           "Type": "RUN_SUCCEEDED",
           "TaskName": "",
@@ -1730,7 +1730,7 @@
             "v": 1,
             "tasks_succeeded": 3
           },
-          "OccurredAt": "2026-12-25T22:45:42.440621Z"
+          "OccurredAt": "2026-12-25T23:39:04.918019Z"
         }
       ],
       "effects": {
@@ -1741,46 +1741,46 @@
         },
         "executions": [
           {
-            "ID": "f0986743-7aee-4d68-af47-e880ab4713ce",
-            "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+            "ID": "9966f48c-6f9b-44d8-b7fe-7913bd15e955",
+            "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
             "TaskName": "charge",
-            "EffectKey": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155:charge:external-charge",
+            "EffectKey": "358d3c52-e501-4d46-9ad1-0b35ac513971:charge:external-charge",
             "Attempt": 1,
-            "WorkerID": "d3637ac2-31e7-449f-9f67-da214b8d182b",
+            "WorkerID": "0242fe9f-5f7b-4680-8f20-7dfb6f2f94b4",
             "Protected": true,
             "Status": "PERFORMED",
-            "StartedAt": "2026-12-25T22:45:40.658445Z",
-            "FinishedAt": "2026-12-25T22:45:40.660955Z"
+            "StartedAt": "2026-12-25T23:39:03.10914Z",
+            "FinishedAt": "2026-12-25T23:39:03.111839Z"
           },
           {
-            "ID": "bcb2913d-c92d-492c-8758-436a146141d2",
-            "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+            "ID": "1614ce57-446d-45cc-be67-f61ea6ca2177",
+            "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
             "TaskName": "charge",
-            "EffectKey": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155:charge:external-charge",
+            "EffectKey": "358d3c52-e501-4d46-9ad1-0b35ac513971:charge:external-charge",
             "Attempt": 2,
-            "WorkerID": "4cf99ecc-559b-4255-8efd-f9e01e13c935",
+            "WorkerID": "16ce5438-8210-4118-8e88-d1db07c198d2",
             "Protected": true,
             "Status": "PERFORMED",
-            "StartedAt": "2026-12-25T22:45:42.383732Z",
-            "FinishedAt": "2026-12-25T22:45:42.402637Z"
+            "StartedAt": "2026-12-25T23:39:04.859431Z",
+            "FinishedAt": "2026-12-25T23:39:04.862464Z"
           }
         ],
         "charges": [
           {
-            "ID": "bfd1c699-6fc1-457b-bfd9-c1089ffe829c",
-            "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+            "ID": "59658d44-4885-43e1-a19e-e930d2d096a2",
+            "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
             "TaskName": "charge",
-            "EffectKey": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155:charge:external-charge",
+            "EffectKey": "358d3c52-e501-4d46-9ad1-0b35ac513971:charge:external-charge",
             "Attempt": 1,
-            "ChargedAt": "2026-12-25T22:45:40.660131Z"
+            "ChargedAt": "2026-12-25T23:39:03.111131Z"
           },
           {
-            "ID": "11d10fb5-7aa2-4a1b-a42e-755791f6899c",
-            "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155",
+            "ID": "65cb6b97-e31d-4f49-a045-8d0954755bf6",
+            "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971",
             "TaskName": "charge",
-            "EffectKey": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155:charge:external-charge",
+            "EffectKey": "358d3c52-e501-4d46-9ad1-0b35ac513971:charge:external-charge",
             "Attempt": 2,
-            "ChargedAt": "2026-12-25T22:45:42.401436Z"
+            "ChargedAt": "2026-12-25T23:39:04.861634Z"
           }
         ],
         "has_more": false
@@ -1788,8 +1788,8 @@
     },
     {
       "run": {
-        "ID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
-        "WorkflowID": "dff1076a-b584-4967-beb3-49f143e00c27",
+        "ID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
+        "WorkflowID": "310514a5-1011-4c9e-b1d1-3d483806ecbe",
         "WorkflowName": "effectful",
         "WorkflowVer": 1,
         "Status": "SUCCEEDED",
@@ -1800,23 +1800,23 @@
         "EventSeq": 23,
         "CorrelationID": "explore",
         "FailureReason": "",
-        "CreatedAt": "2026-12-25T22:45:40.542649Z",
-        "StartedAt": "2026-12-25T22:45:40.592481Z",
-        "CompletedAt": "2026-12-25T22:45:42.442166Z"
+        "CreatedAt": "2026-12-25T23:39:03.024027Z",
+        "StartedAt": "2026-12-25T23:39:03.064921Z",
+        "CompletedAt": "2026-12-25T23:39:04.885067Z"
       },
       "tasks": [
         {
-          "ID": "62806bb2-c2cb-4e38-b214-c08ae01c7c73",
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "ID": "941ab477-8f4d-4426-b2e6-e47a1fdb6ed0",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Name": "charge",
           "Attempt": 2,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "e4229720-aa66-4bde-bef7-77a1a75f8d7d",
+          "WorkerID": "1d57668b-49af-48cc-9d86-52c6c76a84ed",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:45:42.351335Z",
-          "StartedAt": "2026-12-25T22:45:42.380412Z",
-          "CompletedAt": "2026-12-25T22:45:42.404565Z",
+          "ScheduledAt": "2026-12-25T23:39:04.832169Z",
+          "StartedAt": "2026-12-25T23:39:04.856299Z",
+          "CompletedAt": "2026-12-25T23:39:04.862926Z",
           "Output": {
             "effect": {
               "charged": true,
@@ -1825,48 +1825,48 @@
             "attempt": 2
           },
           "Error": "",
-          "IdempotencyKey": "1facb656-4eeb-4192-9db4-cd69c1c26961:charge"
+          "IdempotencyKey": "da5f44d5-ca5d-4161-b92d-d632ec8affce:charge"
         },
         {
-          "ID": "edbf0c8e-3303-48e3-8752-455cb7bfb87d",
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "ID": "9bbdc573-d8a5-4438-8b8e-6ebce45295ef",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Name": "import",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "ee4eca1e-b7b9-4477-8168-24a005c63b1f",
+          "WorkerID": "aab68c85-7c81-4f70-9599-ea8518d07c03",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:45:40.542649Z",
-          "StartedAt": "2026-12-25T22:45:40.592481Z",
-          "CompletedAt": "2026-12-25T22:45:40.597805Z",
+          "ScheduledAt": "2026-12-25T23:39:03.024027Z",
+          "StartedAt": "2026-12-25T23:39:03.064921Z",
+          "CompletedAt": "2026-12-25T23:39:03.068309Z",
           "Output": {
             "rows": 1000
           },
           "Error": "",
-          "IdempotencyKey": "1facb656-4eeb-4192-9db4-cd69c1c26961:import"
+          "IdempotencyKey": "da5f44d5-ca5d-4161-b92d-d632ec8affce:import"
         },
         {
-          "ID": "61e3633f-1ee8-4ca9-9a6f-e7ac0db42243",
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "ID": "da8f3238-c885-4bf1-996c-d812f17cacf9",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Name": "report",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "e4229720-aa66-4bde-bef7-77a1a75f8d7d",
+          "WorkerID": "1b03c81d-9959-4733-b68f-b5763756a176",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:45:42.404565Z",
-          "StartedAt": "2026-12-25T22:45:42.435052Z",
-          "CompletedAt": "2026-12-25T22:45:42.438219Z",
+          "ScheduledAt": "2026-12-25T23:39:04.862926Z",
+          "StartedAt": "2026-12-25T23:39:04.879437Z",
+          "CompletedAt": "2026-12-25T23:39:04.88249Z",
           "Output": {
             "inputs": 1
           },
           "Error": "",
-          "IdempotencyKey": "1facb656-4eeb-4192-9db4-cd69c1c26961:report"
+          "IdempotencyKey": "da5f44d5-ca5d-4161-b92d-d632ec8affce:report"
         }
       ],
       "events": [
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 1,
           "Type": "RUN_CREATED",
           "TaskName": "",
@@ -1881,10 +1881,10 @@
             "definition_hash": "480bc5f1f741608e984104b1b9ef0acf5930a5d6622b750a2df5f1fe2f75c7ee",
             "workflow_version": 1
           },
-          "OccurredAt": "2026-12-25T22:45:40.542649Z"
+          "OccurredAt": "2026-12-25T23:39:03.024027Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 2,
           "Type": "TASK_SCHEDULED",
           "TaskName": "import",
@@ -1892,12 +1892,12 @@
           "Payload": {
             "v": 1,
             "attempt": 0,
-            "scheduled_at": "2026-12-25T22:45:40.54264954Z"
+            "scheduled_at": "2026-12-25T23:39:03.024027Z"
           },
-          "OccurredAt": "2026-12-25T22:45:40.542649Z"
+          "OccurredAt": "2026-12-25T23:39:03.024027Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 3,
           "Type": "RUN_QUEUED",
           "TaskName": "",
@@ -1906,36 +1906,36 @@
             "v": 1,
             "task_count": 3
           },
-          "OccurredAt": "2026-12-25T22:45:40.542649Z"
+          "OccurredAt": "2026-12-25T23:39:03.024027Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 4,
           "Type": "TASK_LEASED",
           "TaskName": "import",
-          "WorkerID": "ee4eca1e-b7b9-4477-8168-24a005c63b1f",
+          "WorkerID": "aab68c85-7c81-4f70-9599-ea8518d07c03",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:42.571071729Z"
+            "lease_expires_at": "2026-12-25T23:39:05.051904Z"
           },
-          "OccurredAt": "2026-12-25T22:45:40.571071Z"
+          "OccurredAt": "2026-12-25T23:39:03.051904Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 5,
           "Type": "TASK_STARTED",
           "TaskName": "import",
-          "WorkerID": "ee4eca1e-b7b9-4477-8168-24a005c63b1f",
+          "WorkerID": "aab68c85-7c81-4f70-9599-ea8518d07c03",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "import_csv"
           },
-          "OccurredAt": "2026-12-25T22:45:40.592481Z"
+          "OccurredAt": "2026-12-25T23:39:03.064921Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 6,
           "Type": "RUN_STARTED",
           "TaskName": "",
@@ -1943,14 +1943,14 @@
           "Payload": {
             "v": 1
           },
-          "OccurredAt": "2026-12-25T22:45:40.592481Z"
+          "OccurredAt": "2026-12-25T23:39:03.064921Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 7,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "import",
-          "WorkerID": "ee4eca1e-b7b9-4477-8168-24a005c63b1f",
+          "WorkerID": "aab68c85-7c81-4f70-9599-ea8518d07c03",
           "Payload": {
             "v": 1,
             "output": {
@@ -1967,10 +1967,10 @@
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:45:40.597805Z"
+          "OccurredAt": "2026-12-25T23:39:03.068309Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 8,
           "Type": "TASK_SCHEDULED",
           "TaskName": "charge",
@@ -1981,38 +1981,38 @@
             "depends_on": [
               "import"
             ],
-            "scheduled_at": "2026-12-25T22:45:40.597805044Z"
+            "scheduled_at": "2026-12-25T23:39:03.068309Z"
           },
-          "OccurredAt": "2026-12-25T22:45:40.597805Z"
+          "OccurredAt": "2026-12-25T23:39:03.068309Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 9,
           "Type": "TASK_LEASED",
           "TaskName": "charge",
-          "WorkerID": "6cbd6632-63f8-4d39-9441-df1b7ae5fd53",
+          "WorkerID": "aab68c85-7c81-4f70-9599-ea8518d07c03",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:42.637591262Z"
+            "lease_expires_at": "2026-12-25T23:39:05.113925Z"
           },
-          "OccurredAt": "2026-12-25T22:45:40.637591Z"
+          "OccurredAt": "2026-12-25T23:39:03.113925Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 10,
           "Type": "TASK_STARTED",
           "TaskName": "charge",
-          "WorkerID": "6cbd6632-63f8-4d39-9441-df1b7ae5fd53",
+          "WorkerID": "aab68c85-7c81-4f70-9599-ea8518d07c03",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "charge_once"
           },
-          "OccurredAt": "2026-12-25T22:45:40.650454Z"
+          "OccurredAt": "2026-12-25T23:39:03.11997Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 11,
           "Type": "FAULT_INJECTED",
           "TaskName": "charge",
@@ -2027,36 +2027,36 @@
             "fault_type": "worker-crash",
             "fault_point": "before-task-ack"
           },
-          "OccurredAt": "2026-12-25T22:45:40.659881Z"
+          "OccurredAt": "2026-12-25T23:39:03.127867Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 12,
           "Type": "WORKER_LOST",
           "TaskName": "",
-          "WorkerID": "6cbd6632-63f8-4d39-9441-df1b7ae5fd53",
+          "WorkerID": "aab68c85-7c81-4f70-9599-ea8518d07c03",
           "Payload": {
             "v": 1,
             "missed_beats": 5,
             "leases_released": 1
           },
-          "OccurredAt": "2026-12-25T22:45:42.152734Z"
+          "OccurredAt": "2026-12-25T23:39:04.632379Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 13,
           "Type": "TASK_LEASE_EXPIRED",
           "TaskName": "charge",
-          "WorkerID": "6cbd6632-63f8-4d39-9441-df1b7ae5fd53",
+          "WorkerID": "aab68c85-7c81-4f70-9599-ea8518d07c03",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expired_at": "2026-12-25T22:45:42.152734Z"
+            "lease_expired_at": "2026-12-25T23:39:04.632379Z"
           },
-          "OccurredAt": "2026-12-25T22:45:42.351335Z"
+          "OccurredAt": "2026-12-25T23:39:04.832169Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 14,
           "Type": "TASK_REQUEUED",
           "TaskName": "charge",
@@ -2067,36 +2067,36 @@
             "attempt": 1,
             "next_attempt": 2
           },
-          "OccurredAt": "2026-12-25T22:45:42.351335Z"
+          "OccurredAt": "2026-12-25T23:39:04.832169Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 15,
           "Type": "TASK_LEASED",
           "TaskName": "charge",
-          "WorkerID": "e4229720-aa66-4bde-bef7-77a1a75f8d7d",
+          "WorkerID": "1d57668b-49af-48cc-9d86-52c6c76a84ed",
           "Payload": {
             "v": 1,
             "attempt": 2,
-            "lease_expires_at": "2026-12-25T22:45:44.357513355Z"
+            "lease_expires_at": "2026-12-25T23:39:06.844071Z"
           },
-          "OccurredAt": "2026-12-25T22:45:42.357513Z"
+          "OccurredAt": "2026-12-25T23:39:04.844071Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 16,
           "Type": "TASK_STARTED",
           "TaskName": "charge",
-          "WorkerID": "e4229720-aa66-4bde-bef7-77a1a75f8d7d",
+          "WorkerID": "1d57668b-49af-48cc-9d86-52c6c76a84ed",
           "Payload": {
             "v": 1,
             "attempt": 2,
             "handler": "charge_once"
           },
-          "OccurredAt": "2026-12-25T22:45:42.380412Z"
+          "OccurredAt": "2026-12-25T23:39:04.856299Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 17,
           "Type": "SIDE_EFFECT_SKIPPED",
           "TaskName": "charge",
@@ -2105,16 +2105,16 @@
             "v": 1,
             "attempt": 2,
             "first_attempt": 1,
-            "idempotency_key": "1facb656-4eeb-4192-9db4-cd69c1c26961:charge:external-charge"
+            "idempotency_key": "da5f44d5-ca5d-4161-b92d-d632ec8affce:charge:external-charge"
           },
-          "OccurredAt": "2026-12-25T22:45:42.401658Z"
+          "OccurredAt": "2026-12-25T23:39:04.860013Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 18,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "charge",
-          "WorkerID": "e4229720-aa66-4bde-bef7-77a1a75f8d7d",
+          "WorkerID": "1d57668b-49af-48cc-9d86-52c6c76a84ed",
           "Payload": {
             "v": 1,
             "output": {
@@ -2127,10 +2127,10 @@
             "attempt": 2,
             "duration_ms": 3
           },
-          "OccurredAt": "2026-12-25T22:45:42.404565Z"
+          "OccurredAt": "2026-12-25T23:39:04.862926Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 19,
           "Type": "TASK_SCHEDULED",
           "TaskName": "report",
@@ -2141,42 +2141,42 @@
             "depends_on": [
               "charge"
             ],
-            "scheduled_at": "2026-12-25T22:45:42.40456554Z"
+            "scheduled_at": "2026-12-25T23:39:04.862926Z"
           },
-          "OccurredAt": "2026-12-25T22:45:42.404565Z"
+          "OccurredAt": "2026-12-25T23:39:04.862926Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 20,
           "Type": "TASK_LEASED",
           "TaskName": "report",
-          "WorkerID": "e4229720-aa66-4bde-bef7-77a1a75f8d7d",
+          "WorkerID": "1b03c81d-9959-4733-b68f-b5763756a176",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:44.429988887Z"
+            "lease_expires_at": "2026-12-25T23:39:06.870472Z"
           },
-          "OccurredAt": "2026-12-25T22:45:42.429988Z"
+          "OccurredAt": "2026-12-25T23:39:04.870472Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 21,
           "Type": "TASK_STARTED",
           "TaskName": "report",
-          "WorkerID": "e4229720-aa66-4bde-bef7-77a1a75f8d7d",
+          "WorkerID": "1b03c81d-9959-4733-b68f-b5763756a176",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "summarize"
           },
-          "OccurredAt": "2026-12-25T22:45:42.435052Z"
+          "OccurredAt": "2026-12-25T23:39:04.879437Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 22,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "report",
-          "WorkerID": "e4229720-aa66-4bde-bef7-77a1a75f8d7d",
+          "WorkerID": "1b03c81d-9959-4733-b68f-b5763756a176",
           "Payload": {
             "v": 1,
             "output": {
@@ -2193,10 +2193,10 @@
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:45:42.438219Z"
+          "OccurredAt": "2026-12-25T23:39:04.88249Z"
         },
         {
-          "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+          "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
           "Seq": 23,
           "Type": "RUN_SUCCEEDED",
           "TaskName": "",
@@ -2205,7 +2205,7 @@
             "v": 1,
             "tasks_succeeded": 3
           },
-          "OccurredAt": "2026-12-25T22:45:42.442166Z"
+          "OccurredAt": "2026-12-25T23:39:04.885067Z"
         }
       ],
       "effects": {
@@ -2216,26 +2216,26 @@
         },
         "executions": [
           {
-            "ID": "93dde59f-7f69-47b9-8edf-867671922646",
-            "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+            "ID": "80c4db7e-91d3-45f4-94ff-7d73c55171f0",
+            "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
             "TaskName": "charge",
-            "EffectKey": "1facb656-4eeb-4192-9db4-cd69c1c26961:charge:external-charge",
+            "EffectKey": "da5f44d5-ca5d-4161-b92d-d632ec8affce:charge:external-charge",
             "Attempt": 1,
-            "WorkerID": "6cbd6632-63f8-4d39-9441-df1b7ae5fd53",
+            "WorkerID": "aab68c85-7c81-4f70-9599-ea8518d07c03",
             "Protected": true,
             "Status": "PERFORMED",
-            "StartedAt": "2026-12-25T22:45:40.655553Z",
-            "FinishedAt": "2026-12-25T22:45:40.658257Z"
+            "StartedAt": "2026-12-25T23:39:03.121896Z",
+            "FinishedAt": "2026-12-25T23:39:03.124604Z"
           }
         ],
         "charges": [
           {
-            "ID": "aed16850-715c-4e55-94f5-ac8ea5236cc8",
-            "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961",
+            "ID": "3cfe79da-f6f6-4aa5-a956-e3619f67ba07",
+            "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce",
             "TaskName": "charge",
-            "EffectKey": "1facb656-4eeb-4192-9db4-cd69c1c26961:charge:external-charge",
+            "EffectKey": "da5f44d5-ca5d-4161-b92d-d632ec8affce:charge:external-charge",
             "Attempt": 1,
-            "ChargedAt": "2026-12-25T22:45:40.657336Z"
+            "ChargedAt": "2026-12-25T23:39:03.123648Z"
           }
         ],
         "has_more": false
@@ -2243,8 +2243,8 @@
     },
     {
       "run": {
-        "ID": "457ee494-eee6-4046-8d45-9bf04caa9126",
-        "WorkflowID": "dff1076a-b584-4967-beb3-49f143e00c27",
+        "ID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
+        "WorkflowID": "310514a5-1011-4c9e-b1d1-3d483806ecbe",
         "WorkflowName": "effectful",
         "WorkflowVer": 1,
         "Status": "SUCCEEDED",
@@ -2255,23 +2255,23 @@
         "EventSeq": 18,
         "CorrelationID": "explore",
         "FailureReason": "",
-        "CreatedAt": "2026-12-25T22:45:40.589932Z",
-        "StartedAt": "2026-12-25T22:45:40.639338Z",
-        "CompletedAt": "2026-12-25T22:45:40.749146Z"
+        "CreatedAt": "2026-12-25T23:39:03.208428Z",
+        "StartedAt": "2026-12-25T23:39:03.248785Z",
+        "CompletedAt": "2026-12-25T23:39:03.360078Z"
       },
       "tasks": [
         {
-          "ID": "e1aae61a-0c41-47e7-9aa3-a0d45cdd32b4",
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "ID": "487b88fe-c552-4259-ae92-b8687dc3fe1e",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Name": "charge",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "9493ebb7-f6ca-4e7c-b902-00df7b691df8",
+          "WorkerID": "66f0fb80-b181-4313-992f-a9a63072dfae",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:45:40.646074Z",
-          "StartedAt": "2026-12-25T22:45:40.689439Z",
-          "CompletedAt": "2026-12-25T22:45:40.701168Z",
+          "ScheduledAt": "2026-12-25T23:39:03.251638Z",
+          "StartedAt": "2026-12-25T23:39:03.300463Z",
+          "CompletedAt": "2026-12-25T23:39:03.31132Z",
           "Output": {
             "effect": {
               "charged": true,
@@ -2280,48 +2280,48 @@
             "attempt": 1
           },
           "Error": "",
-          "IdempotencyKey": "457ee494-eee6-4046-8d45-9bf04caa9126:charge"
+          "IdempotencyKey": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4:charge"
         },
         {
-          "ID": "2e7dc14e-14cb-48a0-9492-2fe8269db66b",
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "ID": "392e3a58-3480-4f60-ade3-975b8f02d78e",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Name": "import",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "10c1aea8-c2e9-472d-bce8-d440b9a664a4",
+          "WorkerID": "66f0fb80-b181-4313-992f-a9a63072dfae",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:45:40.589932Z",
-          "StartedAt": "2026-12-25T22:45:40.639338Z",
-          "CompletedAt": "2026-12-25T22:45:40.646074Z",
+          "ScheduledAt": "2026-12-25T23:39:03.208428Z",
+          "StartedAt": "2026-12-25T23:39:03.248785Z",
+          "CompletedAt": "2026-12-25T23:39:03.251638Z",
           "Output": {
             "rows": 1000
           },
           "Error": "",
-          "IdempotencyKey": "457ee494-eee6-4046-8d45-9bf04caa9126:import"
+          "IdempotencyKey": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4:import"
         },
         {
-          "ID": "03a33de0-834a-4934-beef-8f3e30252686",
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "ID": "296027cb-9ff2-4e30-b82d-98e2461c03a4",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Name": "report",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "9493ebb7-f6ca-4e7c-b902-00df7b691df8",
+          "WorkerID": "66f0fb80-b181-4313-992f-a9a63072dfae",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:45:40.701168Z",
-          "StartedAt": "2026-12-25T22:45:40.743576Z",
-          "CompletedAt": "2026-12-25T22:45:40.746217Z",
+          "ScheduledAt": "2026-12-25T23:39:03.31132Z",
+          "StartedAt": "2026-12-25T23:39:03.355123Z",
+          "CompletedAt": "2026-12-25T23:39:03.357917Z",
           "Output": {
             "inputs": 1
           },
           "Error": "",
-          "IdempotencyKey": "457ee494-eee6-4046-8d45-9bf04caa9126:report"
+          "IdempotencyKey": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4:report"
         }
       ],
       "events": [
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 1,
           "Type": "RUN_CREATED",
           "TaskName": "",
@@ -2336,10 +2336,10 @@
             "definition_hash": "480bc5f1f741608e984104b1b9ef0acf5930a5d6622b750a2df5f1fe2f75c7ee",
             "workflow_version": 1
           },
-          "OccurredAt": "2026-12-25T22:45:40.589932Z"
+          "OccurredAt": "2026-12-25T23:39:03.208428Z"
         },
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 2,
           "Type": "TASK_SCHEDULED",
           "TaskName": "import",
@@ -2347,12 +2347,12 @@
           "Payload": {
             "v": 1,
             "attempt": 0,
-            "scheduled_at": "2026-12-25T22:45:40.58993211Z"
+            "scheduled_at": "2026-12-25T23:39:03.208428Z"
           },
-          "OccurredAt": "2026-12-25T22:45:40.589932Z"
+          "OccurredAt": "2026-12-25T23:39:03.208428Z"
         },
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 3,
           "Type": "RUN_QUEUED",
           "TaskName": "",
@@ -2361,36 +2361,36 @@
             "v": 1,
             "task_count": 3
           },
-          "OccurredAt": "2026-12-25T22:45:40.589932Z"
+          "OccurredAt": "2026-12-25T23:39:03.208428Z"
         },
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 4,
           "Type": "TASK_LEASED",
           "TaskName": "import",
-          "WorkerID": "10c1aea8-c2e9-472d-bce8-d440b9a664a4",
+          "WorkerID": "66f0fb80-b181-4313-992f-a9a63072dfae",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:42.628009875Z"
+            "lease_expires_at": "2026-12-25T23:39:05.239637Z"
           },
-          "OccurredAt": "2026-12-25T22:45:40.628009Z"
+          "OccurredAt": "2026-12-25T23:39:03.239637Z"
         },
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 5,
           "Type": "TASK_STARTED",
           "TaskName": "import",
-          "WorkerID": "10c1aea8-c2e9-472d-bce8-d440b9a664a4",
+          "WorkerID": "66f0fb80-b181-4313-992f-a9a63072dfae",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "import_csv"
           },
-          "OccurredAt": "2026-12-25T22:45:40.639338Z"
+          "OccurredAt": "2026-12-25T23:39:03.248785Z"
         },
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 6,
           "Type": "RUN_STARTED",
           "TaskName": "",
@@ -2398,14 +2398,14 @@
           "Payload": {
             "v": 1
           },
-          "OccurredAt": "2026-12-25T22:45:40.639338Z"
+          "OccurredAt": "2026-12-25T23:39:03.248785Z"
         },
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 7,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "import",
-          "WorkerID": "10c1aea8-c2e9-472d-bce8-d440b9a664a4",
+          "WorkerID": "66f0fb80-b181-4313-992f-a9a63072dfae",
           "Payload": {
             "v": 1,
             "output": {
@@ -2422,10 +2422,10 @@
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:45:40.646074Z"
+          "OccurredAt": "2026-12-25T23:39:03.251638Z"
         },
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 8,
           "Type": "TASK_SCHEDULED",
           "TaskName": "charge",
@@ -2436,38 +2436,38 @@
             "depends_on": [
               "import"
             ],
-            "scheduled_at": "2026-12-25T22:45:40.646074905Z"
+            "scheduled_at": "2026-12-25T23:39:03.251638Z"
           },
-          "OccurredAt": "2026-12-25T22:45:40.646074Z"
+          "OccurredAt": "2026-12-25T23:39:03.251638Z"
         },
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 9,
           "Type": "TASK_LEASED",
           "TaskName": "charge",
-          "WorkerID": "9493ebb7-f6ca-4e7c-b902-00df7b691df8",
+          "WorkerID": "66f0fb80-b181-4313-992f-a9a63072dfae",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:42.681595263Z"
+            "lease_expires_at": "2026-12-25T23:39:05.297609Z"
           },
-          "OccurredAt": "2026-12-25T22:45:40.681595Z"
+          "OccurredAt": "2026-12-25T23:39:03.297609Z"
         },
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 10,
           "Type": "TASK_STARTED",
           "TaskName": "charge",
-          "WorkerID": "9493ebb7-f6ca-4e7c-b902-00df7b691df8",
+          "WorkerID": "66f0fb80-b181-4313-992f-a9a63072dfae",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "charge_once"
           },
-          "OccurredAt": "2026-12-25T22:45:40.689439Z"
+          "OccurredAt": "2026-12-25T23:39:03.300463Z"
         },
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 11,
           "Type": "FAULT_INJECTED",
           "TaskName": "charge",
@@ -2482,10 +2482,10 @@
             "fault_type": "duplicate-delivery",
             "fault_point": "before-task-ack"
           },
-          "OccurredAt": "2026-12-25T22:45:40.695983Z"
+          "OccurredAt": "2026-12-25T23:39:03.307346Z"
         },
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 12,
           "Type": "SIDE_EFFECT_SKIPPED",
           "TaskName": "charge",
@@ -2494,16 +2494,16 @@
             "v": 1,
             "attempt": 1,
             "first_attempt": 1,
-            "idempotency_key": "457ee494-eee6-4046-8d45-9bf04caa9126:charge:external-charge"
+            "idempotency_key": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4:charge:external-charge"
           },
-          "OccurredAt": "2026-12-25T22:45:40.698724Z"
+          "OccurredAt": "2026-12-25T23:39:03.309745Z"
         },
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 13,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "charge",
-          "WorkerID": "9493ebb7-f6ca-4e7c-b902-00df7b691df8",
+          "WorkerID": "66f0fb80-b181-4313-992f-a9a63072dfae",
           "Payload": {
             "v": 1,
             "output": {
@@ -2514,12 +2514,12 @@
               "attempt": 1
             },
             "attempt": 1,
-            "duration_ms": 2
+            "duration_ms": 3
           },
-          "OccurredAt": "2026-12-25T22:45:40.701168Z"
+          "OccurredAt": "2026-12-25T23:39:03.31132Z"
         },
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 14,
           "Type": "TASK_SCHEDULED",
           "TaskName": "report",
@@ -2530,42 +2530,42 @@
             "depends_on": [
               "charge"
             ],
-            "scheduled_at": "2026-12-25T22:45:40.701168849Z"
+            "scheduled_at": "2026-12-25T23:39:03.31132Z"
           },
-          "OccurredAt": "2026-12-25T22:45:40.701168Z"
+          "OccurredAt": "2026-12-25T23:39:03.31132Z"
         },
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 15,
           "Type": "TASK_LEASED",
           "TaskName": "report",
-          "WorkerID": "9493ebb7-f6ca-4e7c-b902-00df7b691df8",
+          "WorkerID": "66f0fb80-b181-4313-992f-a9a63072dfae",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:45:42.739998551Z"
+            "lease_expires_at": "2026-12-25T23:39:05.351532Z"
           },
-          "OccurredAt": "2026-12-25T22:45:40.739998Z"
+          "OccurredAt": "2026-12-25T23:39:03.351532Z"
         },
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 16,
           "Type": "TASK_STARTED",
           "TaskName": "report",
-          "WorkerID": "9493ebb7-f6ca-4e7c-b902-00df7b691df8",
+          "WorkerID": "66f0fb80-b181-4313-992f-a9a63072dfae",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "summarize"
           },
-          "OccurredAt": "2026-12-25T22:45:40.743576Z"
+          "OccurredAt": "2026-12-25T23:39:03.355123Z"
         },
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 17,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "report",
-          "WorkerID": "9493ebb7-f6ca-4e7c-b902-00df7b691df8",
+          "WorkerID": "66f0fb80-b181-4313-992f-a9a63072dfae",
           "Payload": {
             "v": 1,
             "output": {
@@ -2582,10 +2582,10 @@
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:45:40.746217Z"
+          "OccurredAt": "2026-12-25T23:39:03.357917Z"
         },
         {
-          "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+          "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
           "Seq": 18,
           "Type": "RUN_SUCCEEDED",
           "TaskName": "",
@@ -2594,7 +2594,7 @@
             "v": 1,
             "tasks_succeeded": 3
           },
-          "OccurredAt": "2026-12-25T22:45:40.749146Z"
+          "OccurredAt": "2026-12-25T23:39:03.360078Z"
         }
       ],
       "effects": {
@@ -2605,26 +2605,26 @@
         },
         "executions": [
           {
-            "ID": "1fef165d-db0a-4f61-868d-9d8993c3f330",
-            "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+            "ID": "bd256edc-b9ee-4715-b973-8353f08316c5",
+            "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
             "TaskName": "charge",
-            "EffectKey": "457ee494-eee6-4046-8d45-9bf04caa9126:charge:external-charge",
+            "EffectKey": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4:charge:external-charge",
             "Attempt": 1,
-            "WorkerID": "9493ebb7-f6ca-4e7c-b902-00df7b691df8",
+            "WorkerID": "66f0fb80-b181-4313-992f-a9a63072dfae",
             "Protected": true,
             "Status": "PERFORMED",
-            "StartedAt": "2026-12-25T22:45:40.69303Z",
-            "FinishedAt": "2026-12-25T22:45:40.695272Z"
+            "StartedAt": "2026-12-25T23:39:03.302114Z",
+            "FinishedAt": "2026-12-25T23:39:03.304651Z"
           }
         ],
         "charges": [
           {
-            "ID": "cc786d76-cad3-47e3-993c-46182fd4e0fe",
-            "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126",
+            "ID": "ef015cca-004a-4b37-9193-73ff266b6a31",
+            "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4",
             "TaskName": "charge",
-            "EffectKey": "457ee494-eee6-4046-8d45-9bf04caa9126:charge:external-charge",
+            "EffectKey": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4:charge:external-charge",
             "Attempt": 1,
-            "ChargedAt": "2026-12-25T22:45:40.694489Z"
+            "ChargedAt": "2026-12-25T23:39:03.303858Z"
           }
         ],
         "has_more": false
@@ -2632,8 +2632,8 @@
     },
     {
       "run": {
-        "ID": "6e7466a4-bb80-4747-b237-c2094a1930db",
-        "WorkflowID": "2976b6e6-e7ed-49f5-8e5e-4872664d85c3",
+        "ID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
+        "WorkflowID": "4b196603-6087-498e-afad-971f5d927823",
         "WorkflowName": "effectful-keyed",
         "WorkflowVer": 1,
         "Status": "SUCCEEDED",
@@ -2644,73 +2644,73 @@
         "EventSeq": 22,
         "CorrelationID": "explore",
         "FailureReason": "",
-        "CreatedAt": "2026-12-25T22:46:18.915604Z",
-        "StartedAt": "2026-12-25T22:46:18.963099Z",
-        "CompletedAt": "2026-12-25T22:46:20.989885Z"
+        "CreatedAt": "2026-12-25T23:39:38.239754Z",
+        "StartedAt": "2026-12-25T23:39:38.281843Z",
+        "CompletedAt": "2026-12-25T23:39:40.083239Z"
       },
       "tasks": [
         {
-          "ID": "ab2efe05-f102-4660-9eae-4416f87ea7df",
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "ID": "542d4e71-e012-452a-9ef3-fa011f1bd737",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Name": "charge",
           "Attempt": 2,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "3efc2f86-d45c-49ff-9321-b28f64227980",
+          "WorkerID": "5c0d0120-0605-4fa3-a7ef-b5c0445df95e",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:46:20.724276Z",
-          "StartedAt": "2026-12-25T22:46:20.779776Z",
-          "CompletedAt": "2026-12-25T22:46:20.873916Z",
+          "ScheduledAt": "2026-12-25T23:39:40.045616Z",
+          "StartedAt": "2026-12-25T23:39:40.055505Z",
+          "CompletedAt": "2026-12-25T23:39:40.061601Z",
           "Output": {
             "effect": {
-              "key": "6e7466a4-bb80-4747-b237-c2094a1930db:charge:external-charge",
+              "key": "8994faf2-6e81-44c7-80e0-eddd19dea6a9:charge:external-charge",
               "charged": true
             },
             "attempt": 2
           },
           "Error": "",
-          "IdempotencyKey": "6e7466a4-bb80-4747-b237-c2094a1930db:charge"
+          "IdempotencyKey": "8994faf2-6e81-44c7-80e0-eddd19dea6a9:charge"
         },
         {
-          "ID": "30776122-9dc4-464e-8d30-0dbf6299fec2",
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "ID": "6f0a42a6-310f-4607-98da-a1eb4364b53f",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Name": "import",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "6fb89e4d-0989-4c25-8096-db4b143ae9ea",
+          "WorkerID": "5d22c202-1aaa-4f38-bce7-a2a59b7589cc",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:46:18.915604Z",
-          "StartedAt": "2026-12-25T22:46:18.963099Z",
-          "CompletedAt": "2026-12-25T22:46:18.967646Z",
+          "ScheduledAt": "2026-12-25T23:39:38.239754Z",
+          "StartedAt": "2026-12-25T23:39:38.281843Z",
+          "CompletedAt": "2026-12-25T23:39:38.287389Z",
           "Output": {
             "rows": 1000
           },
           "Error": "",
-          "IdempotencyKey": "6e7466a4-bb80-4747-b237-c2094a1930db:import"
+          "IdempotencyKey": "8994faf2-6e81-44c7-80e0-eddd19dea6a9:import"
         },
         {
-          "ID": "b4209286-385d-4ac7-ad04-199f894d580f",
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "ID": "838d1d07-85b8-4262-a256-7bd5c53bf7b2",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Name": "report",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "3efc2f86-d45c-49ff-9321-b28f64227980",
+          "WorkerID": "095f3b62-dcea-483c-ae94-f267f89740fd",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:46:20.873916Z",
-          "StartedAt": "2026-12-25T22:46:20.983369Z",
-          "CompletedAt": "2026-12-25T22:46:20.986994Z",
+          "ScheduledAt": "2026-12-25T23:39:40.061601Z",
+          "StartedAt": "2026-12-25T23:39:40.077661Z",
+          "CompletedAt": "2026-12-25T23:39:40.080634Z",
           "Output": {
             "inputs": 1
           },
           "Error": "",
-          "IdempotencyKey": "6e7466a4-bb80-4747-b237-c2094a1930db:report"
+          "IdempotencyKey": "8994faf2-6e81-44c7-80e0-eddd19dea6a9:report"
         }
       ],
       "events": [
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 1,
           "Type": "RUN_CREATED",
           "TaskName": "",
@@ -2725,10 +2725,10 @@
             "definition_hash": "072cd85ad4d0fb94bc640bce34054d2f368c9ad4a7998582f5a7dd8983a07af0",
             "workflow_version": 1
           },
-          "OccurredAt": "2026-12-25T22:46:18.915604Z"
+          "OccurredAt": "2026-12-25T23:39:38.239754Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 2,
           "Type": "TASK_SCHEDULED",
           "TaskName": "import",
@@ -2736,12 +2736,12 @@
           "Payload": {
             "v": 1,
             "attempt": 0,
-            "scheduled_at": "2026-12-25T22:46:18.915604929Z"
+            "scheduled_at": "2026-12-25T23:39:38.239754Z"
           },
-          "OccurredAt": "2026-12-25T22:46:18.915604Z"
+          "OccurredAt": "2026-12-25T23:39:38.239754Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 3,
           "Type": "RUN_QUEUED",
           "TaskName": "",
@@ -2750,36 +2750,36 @@
             "v": 1,
             "task_count": 3
           },
-          "OccurredAt": "2026-12-25T22:46:18.915604Z"
+          "OccurredAt": "2026-12-25T23:39:38.239754Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 4,
           "Type": "TASK_LEASED",
           "TaskName": "import",
-          "WorkerID": "6fb89e4d-0989-4c25-8096-db4b143ae9ea",
+          "WorkerID": "5d22c202-1aaa-4f38-bce7-a2a59b7589cc",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:46:20.948343828Z"
+            "lease_expires_at": "2026-12-25T23:39:40.267497Z"
           },
-          "OccurredAt": "2026-12-25T22:46:18.948343Z"
+          "OccurredAt": "2026-12-25T23:39:38.267497Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 5,
           "Type": "TASK_STARTED",
           "TaskName": "import",
-          "WorkerID": "6fb89e4d-0989-4c25-8096-db4b143ae9ea",
+          "WorkerID": "5d22c202-1aaa-4f38-bce7-a2a59b7589cc",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "import_csv"
           },
-          "OccurredAt": "2026-12-25T22:46:18.963099Z"
+          "OccurredAt": "2026-12-25T23:39:38.281843Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 6,
           "Type": "RUN_STARTED",
           "TaskName": "",
@@ -2787,14 +2787,14 @@
           "Payload": {
             "v": 1
           },
-          "OccurredAt": "2026-12-25T22:46:18.963099Z"
+          "OccurredAt": "2026-12-25T23:39:38.281843Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 7,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "import",
-          "WorkerID": "6fb89e4d-0989-4c25-8096-db4b143ae9ea",
+          "WorkerID": "5d22c202-1aaa-4f38-bce7-a2a59b7589cc",
           "Payload": {
             "v": 1,
             "output": {
@@ -2811,10 +2811,10 @@
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:46:18.967646Z"
+          "OccurredAt": "2026-12-25T23:39:38.287389Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 8,
           "Type": "TASK_SCHEDULED",
           "TaskName": "charge",
@@ -2825,38 +2825,38 @@
             "depends_on": [
               "import"
             ],
-            "scheduled_at": "2026-12-25T22:46:18.967646327Z"
+            "scheduled_at": "2026-12-25T23:39:38.287389Z"
           },
-          "OccurredAt": "2026-12-25T22:46:18.967646Z"
+          "OccurredAt": "2026-12-25T23:39:38.287389Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 9,
           "Type": "TASK_LEASED",
           "TaskName": "charge",
-          "WorkerID": "6b78c317-7663-479c-abe7-0ac5be925926",
+          "WorkerID": "5d22c202-1aaa-4f38-bce7-a2a59b7589cc",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:46:21.011972957Z"
+            "lease_expires_at": "2026-12-25T23:39:40.330068Z"
           },
-          "OccurredAt": "2026-12-25T22:46:19.011972Z"
+          "OccurredAt": "2026-12-25T23:39:38.330068Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 10,
           "Type": "TASK_STARTED",
           "TaskName": "charge",
-          "WorkerID": "6b78c317-7663-479c-abe7-0ac5be925926",
+          "WorkerID": "5d22c202-1aaa-4f38-bce7-a2a59b7589cc",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "charge_keyed"
           },
-          "OccurredAt": "2026-12-25T22:46:19.023984Z"
+          "OccurredAt": "2026-12-25T23:39:38.35117Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 11,
           "Type": "FAULT_INJECTED",
           "TaskName": "charge",
@@ -2872,36 +2872,36 @@
             "fault_type": "worker-crash",
             "fault_point": "after-effect"
           },
-          "OccurredAt": "2026-12-25T22:46:19.033287Z"
+          "OccurredAt": "2026-12-25T23:39:38.356522Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 12,
           "Type": "WORKER_LOST",
           "TaskName": "",
-          "WorkerID": "6b78c317-7663-479c-abe7-0ac5be925926",
+          "WorkerID": "5d22c202-1aaa-4f38-bce7-a2a59b7589cc",
           "Payload": {
             "v": 1,
             "missed_beats": 5,
             "leases_released": 1
           },
-          "OccurredAt": "2026-12-25T22:46:20.525362Z"
+          "OccurredAt": "2026-12-25T23:39:39.846233Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 13,
           "Type": "TASK_LEASE_EXPIRED",
           "TaskName": "charge",
-          "WorkerID": "6b78c317-7663-479c-abe7-0ac5be925926",
+          "WorkerID": "5d22c202-1aaa-4f38-bce7-a2a59b7589cc",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expired_at": "2026-12-25T22:46:20.525362Z"
+            "lease_expired_at": "2026-12-25T23:39:39.846233Z"
           },
-          "OccurredAt": "2026-12-25T22:46:20.724276Z"
+          "OccurredAt": "2026-12-25T23:39:40.045616Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 14,
           "Type": "TASK_REQUEUED",
           "TaskName": "charge",
@@ -2912,56 +2912,56 @@
             "attempt": 1,
             "next_attempt": 2
           },
-          "OccurredAt": "2026-12-25T22:46:20.724276Z"
+          "OccurredAt": "2026-12-25T23:39:40.045616Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 15,
           "Type": "TASK_LEASED",
           "TaskName": "charge",
-          "WorkerID": "3efc2f86-d45c-49ff-9321-b28f64227980",
+          "WorkerID": "5c0d0120-0605-4fa3-a7ef-b5c0445df95e",
           "Payload": {
             "v": 1,
             "attempt": 2,
-            "lease_expires_at": "2026-12-25T22:46:22.774164339Z"
+            "lease_expires_at": "2026-12-25T23:39:42.049453Z"
           },
-          "OccurredAt": "2026-12-25T22:46:20.774164Z"
+          "OccurredAt": "2026-12-25T23:39:40.049453Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 16,
           "Type": "TASK_STARTED",
           "TaskName": "charge",
-          "WorkerID": "3efc2f86-d45c-49ff-9321-b28f64227980",
+          "WorkerID": "5c0d0120-0605-4fa3-a7ef-b5c0445df95e",
           "Payload": {
             "v": 1,
             "attempt": 2,
             "handler": "charge_keyed"
           },
-          "OccurredAt": "2026-12-25T22:46:20.779776Z"
+          "OccurredAt": "2026-12-25T23:39:40.055505Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 17,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "charge",
-          "WorkerID": "3efc2f86-d45c-49ff-9321-b28f64227980",
+          "WorkerID": "5c0d0120-0605-4fa3-a7ef-b5c0445df95e",
           "Payload": {
             "v": 1,
             "output": {
               "effect": {
-                "key": "6e7466a4-bb80-4747-b237-c2094a1930db:charge:external-charge",
+                "key": "8994faf2-6e81-44c7-80e0-eddd19dea6a9:charge:external-charge",
                 "charged": true
               },
               "attempt": 2
             },
             "attempt": 2,
-            "duration_ms": 4
+            "duration_ms": 2
           },
-          "OccurredAt": "2026-12-25T22:46:20.873916Z"
+          "OccurredAt": "2026-12-25T23:39:40.061601Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 18,
           "Type": "TASK_SCHEDULED",
           "TaskName": "report",
@@ -2972,42 +2972,42 @@
             "depends_on": [
               "charge"
             ],
-            "scheduled_at": "2026-12-25T22:46:20.873916218Z"
+            "scheduled_at": "2026-12-25T23:39:40.061601Z"
           },
-          "OccurredAt": "2026-12-25T22:46:20.873916Z"
+          "OccurredAt": "2026-12-25T23:39:40.061601Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 19,
           "Type": "TASK_LEASED",
           "TaskName": "report",
-          "WorkerID": "3efc2f86-d45c-49ff-9321-b28f64227980",
+          "WorkerID": "095f3b62-dcea-483c-ae94-f267f89740fd",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:46:22.980391475Z"
+            "lease_expires_at": "2026-12-25T23:39:42.067947Z"
           },
-          "OccurredAt": "2026-12-25T22:46:20.980391Z"
+          "OccurredAt": "2026-12-25T23:39:40.067947Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 20,
           "Type": "TASK_STARTED",
           "TaskName": "report",
-          "WorkerID": "3efc2f86-d45c-49ff-9321-b28f64227980",
+          "WorkerID": "095f3b62-dcea-483c-ae94-f267f89740fd",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "summarize"
           },
-          "OccurredAt": "2026-12-25T22:46:20.983369Z"
+          "OccurredAt": "2026-12-25T23:39:40.077661Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 21,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "report",
-          "WorkerID": "3efc2f86-d45c-49ff-9321-b28f64227980",
+          "WorkerID": "095f3b62-dcea-483c-ae94-f267f89740fd",
           "Payload": {
             "v": 1,
             "output": {
@@ -3018,16 +3018,16 @@
               {
                 "name": "summary.json",
                 "size": 118,
-                "sha256": "34c6676f48ff63ad904bce4b67935a14b7bca48a27c191529848ecdf913c92e5",
+                "sha256": "747a0af982495d5b205068f5db1ce5eba3a245aa69f73649429d83f2fa7aa9f1",
                 "content_type": "application/json"
               }
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:46:20.986994Z"
+          "OccurredAt": "2026-12-25T23:39:40.080634Z"
         },
         {
-          "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+          "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
           "Seq": 22,
           "Type": "RUN_SUCCEEDED",
           "TaskName": "",
@@ -3036,7 +3036,7 @@
             "v": 1,
             "tasks_succeeded": 3
           },
-          "OccurredAt": "2026-12-25T22:46:20.989885Z"
+          "OccurredAt": "2026-12-25T23:39:40.083239Z"
         }
       ],
       "effects": {
@@ -3047,38 +3047,38 @@
         },
         "executions": [
           {
-            "ID": "4efdab18-11be-4515-8c9d-0a2615719a8c",
-            "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+            "ID": "628fde42-8de1-41f1-bbd9-1ac4213fe210",
+            "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
             "TaskName": "charge",
-            "EffectKey": "6e7466a4-bb80-4747-b237-c2094a1930db:charge:external-charge",
+            "EffectKey": "8994faf2-6e81-44c7-80e0-eddd19dea6a9:charge:external-charge",
             "Attempt": 1,
-            "WorkerID": "6b78c317-7663-479c-abe7-0ac5be925926",
+            "WorkerID": "5d22c202-1aaa-4f38-bce7-a2a59b7589cc",
             "Protected": true,
             "Status": "PERFORMED",
-            "StartedAt": "2026-12-25T22:46:19.028697Z",
-            "FinishedAt": "2026-12-25T22:46:19.032642Z"
+            "StartedAt": "2026-12-25T23:39:38.353068Z",
+            "FinishedAt": "2026-12-25T23:39:38.35545Z"
           },
           {
-            "ID": "b4e938ee-a877-4fe4-a8e2-1cf62c51268e",
-            "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+            "ID": "f1492217-fa8d-49f2-8ee9-5c7e4043937c",
+            "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
             "TaskName": "charge",
-            "EffectKey": "6e7466a4-bb80-4747-b237-c2094a1930db:charge:external-charge",
+            "EffectKey": "8994faf2-6e81-44c7-80e0-eddd19dea6a9:charge:external-charge",
             "Attempt": 2,
-            "WorkerID": "3efc2f86-d45c-49ff-9321-b28f64227980",
+            "WorkerID": "5c0d0120-0605-4fa3-a7ef-b5c0445df95e",
             "Protected": true,
             "Status": "DEDUPLICATED",
-            "StartedAt": "2026-12-25T22:46:20.78367Z",
-            "FinishedAt": "2026-12-25T22:46:20.786736Z"
+            "StartedAt": "2026-12-25T23:39:40.05766Z",
+            "FinishedAt": "2026-12-25T23:39:40.0597Z"
           }
         ],
         "charges": [
           {
-            "ID": "294e12f8-4f3e-40e4-af0d-03b478e8160b",
-            "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db",
+            "ID": "c4f35ef5-d51e-4ab2-82b9-063a59e2305c",
+            "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9",
             "TaskName": "charge",
-            "EffectKey": "6e7466a4-bb80-4747-b237-c2094a1930db:charge:external-charge",
+            "EffectKey": "8994faf2-6e81-44c7-80e0-eddd19dea6a9:charge:external-charge",
             "Attempt": 1,
-            "ChargedAt": "2026-12-25T22:46:19.03151Z"
+            "ChargedAt": "2026-12-25T23:39:38.354749Z"
           }
         ],
         "has_more": false
@@ -3086,8 +3086,8 @@
     },
     {
       "run": {
-        "ID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
-        "WorkflowID": "2976b6e6-e7ed-49f5-8e5e-4872664d85c3",
+        "ID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
+        "WorkflowID": "4b196603-6087-498e-afad-971f5d927823",
         "WorkflowName": "effectful-keyed",
         "WorkflowVer": 1,
         "Status": "SUCCEEDED",
@@ -3098,73 +3098,73 @@
         "EventSeq": 23,
         "CorrelationID": "explore",
         "FailureReason": "",
-        "CreatedAt": "2026-12-25T22:46:18.917965Z",
-        "StartedAt": "2026-12-25T22:46:18.968631Z",
-        "CompletedAt": "2026-12-25T22:46:21.016549Z"
+        "CreatedAt": "2026-12-25T23:39:38.24212Z",
+        "StartedAt": "2026-12-25T23:39:38.286186Z",
+        "CompletedAt": "2026-12-25T23:39:40.169203Z"
       },
       "tasks": [
         {
-          "ID": "e6b2f217-de50-4841-9e8b-f35852149713",
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "ID": "a4dfc5ec-f71d-413f-bc11-cd39826d7a65",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Name": "charge",
           "Attempt": 2,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "f4cbbe2f-c01c-46f5-9388-b0b4c900160d",
+          "WorkerID": "a82cdfa8-ae0f-4716-8025-1512321884db",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:46:20.725047Z",
-          "StartedAt": "2026-12-25T22:46:20.781342Z",
-          "CompletedAt": "2026-12-25T22:46:20.874364Z",
+          "ScheduledAt": "2026-12-25T23:39:40.049683Z",
+          "StartedAt": "2026-12-25T23:39:40.10386Z",
+          "CompletedAt": "2026-12-25T23:39:40.110548Z",
           "Output": {
             "effect": {
-              "key": "69bbbb79-8f53-4e90-b175-2bd229c17e13:charge:external-charge",
+              "key": "dd59f849-8861-46fc-97bb-c3a4f1e31e02:charge:external-charge",
               "charged": true
             },
             "attempt": 2
           },
           "Error": "",
-          "IdempotencyKey": "69bbbb79-8f53-4e90-b175-2bd229c17e13:charge"
+          "IdempotencyKey": "dd59f849-8861-46fc-97bb-c3a4f1e31e02:charge"
         },
         {
-          "ID": "c56bfff9-489d-4d4c-80b0-6a3cfa7587a8",
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "ID": "1615a817-f89a-4a36-ac2a-aa40d518769b",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Name": "import",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "82663d5f-66b7-481e-9f77-27b027c19d1a",
+          "WorkerID": "3e712255-4ba0-4013-8efc-619df8f38803",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:46:18.917965Z",
-          "StartedAt": "2026-12-25T22:46:18.968631Z",
-          "CompletedAt": "2026-12-25T22:46:18.971981Z",
+          "ScheduledAt": "2026-12-25T23:39:38.24212Z",
+          "StartedAt": "2026-12-25T23:39:38.286186Z",
+          "CompletedAt": "2026-12-25T23:39:38.290004Z",
           "Output": {
             "rows": 1000
           },
           "Error": "",
-          "IdempotencyKey": "69bbbb79-8f53-4e90-b175-2bd229c17e13:import"
+          "IdempotencyKey": "dd59f849-8861-46fc-97bb-c3a4f1e31e02:import"
         },
         {
-          "ID": "52199c9c-6f26-49ea-9716-a1ce001780c1",
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "ID": "a9e394d3-3ad0-4c97-8319-007af406f3bb",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Name": "report",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "f4cbbe2f-c01c-46f5-9388-b0b4c900160d",
+          "WorkerID": "a82cdfa8-ae0f-4716-8025-1512321884db",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:46:20.874364Z",
-          "StartedAt": "2026-12-25T22:46:20.986587Z",
-          "CompletedAt": "2026-12-25T22:46:21.01199Z",
+          "ScheduledAt": "2026-12-25T23:39:40.110548Z",
+          "StartedAt": "2026-12-25T23:39:40.161327Z",
+          "CompletedAt": "2026-12-25T23:39:40.165445Z",
           "Output": {
             "inputs": 1
           },
           "Error": "",
-          "IdempotencyKey": "69bbbb79-8f53-4e90-b175-2bd229c17e13:report"
+          "IdempotencyKey": "dd59f849-8861-46fc-97bb-c3a4f1e31e02:report"
         }
       ],
       "events": [
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 1,
           "Type": "RUN_CREATED",
           "TaskName": "",
@@ -3179,10 +3179,10 @@
             "definition_hash": "072cd85ad4d0fb94bc640bce34054d2f368c9ad4a7998582f5a7dd8983a07af0",
             "workflow_version": 1
           },
-          "OccurredAt": "2026-12-25T22:46:18.917965Z"
+          "OccurredAt": "2026-12-25T23:39:38.24212Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 2,
           "Type": "TASK_SCHEDULED",
           "TaskName": "import",
@@ -3190,12 +3190,12 @@
           "Payload": {
             "v": 1,
             "attempt": 0,
-            "scheduled_at": "2026-12-25T22:46:18.917965626Z"
+            "scheduled_at": "2026-12-25T23:39:38.24212Z"
           },
-          "OccurredAt": "2026-12-25T22:46:18.917965Z"
+          "OccurredAt": "2026-12-25T23:39:38.24212Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 3,
           "Type": "RUN_QUEUED",
           "TaskName": "",
@@ -3204,36 +3204,36 @@
             "v": 1,
             "task_count": 3
           },
-          "OccurredAt": "2026-12-25T22:46:18.917965Z"
+          "OccurredAt": "2026-12-25T23:39:38.24212Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 4,
           "Type": "TASK_LEASED",
           "TaskName": "import",
-          "WorkerID": "82663d5f-66b7-481e-9f77-27b027c19d1a",
+          "WorkerID": "3e712255-4ba0-4013-8efc-619df8f38803",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:46:20.952088432Z"
+            "lease_expires_at": "2026-12-25T23:39:40.271883Z"
           },
-          "OccurredAt": "2026-12-25T22:46:18.952088Z"
+          "OccurredAt": "2026-12-25T23:39:38.271883Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 5,
           "Type": "TASK_STARTED",
           "TaskName": "import",
-          "WorkerID": "82663d5f-66b7-481e-9f77-27b027c19d1a",
+          "WorkerID": "3e712255-4ba0-4013-8efc-619df8f38803",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "import_csv"
           },
-          "OccurredAt": "2026-12-25T22:46:18.968631Z"
+          "OccurredAt": "2026-12-25T23:39:38.286186Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 6,
           "Type": "RUN_STARTED",
           "TaskName": "",
@@ -3241,14 +3241,14 @@
           "Payload": {
             "v": 1
           },
-          "OccurredAt": "2026-12-25T22:46:18.968631Z"
+          "OccurredAt": "2026-12-25T23:39:38.286186Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 7,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "import",
-          "WorkerID": "82663d5f-66b7-481e-9f77-27b027c19d1a",
+          "WorkerID": "3e712255-4ba0-4013-8efc-619df8f38803",
           "Payload": {
             "v": 1,
             "output": {
@@ -3265,10 +3265,10 @@
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:46:18.971981Z"
+          "OccurredAt": "2026-12-25T23:39:38.290004Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 8,
           "Type": "TASK_SCHEDULED",
           "TaskName": "charge",
@@ -3279,38 +3279,38 @@
             "depends_on": [
               "import"
             ],
-            "scheduled_at": "2026-12-25T22:46:18.971981369Z"
+            "scheduled_at": "2026-12-25T23:39:38.290004Z"
           },
-          "OccurredAt": "2026-12-25T22:46:18.971981Z"
+          "OccurredAt": "2026-12-25T23:39:38.290004Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 9,
           "Type": "TASK_LEASED",
           "TaskName": "charge",
-          "WorkerID": "d8836c4d-6af1-4d7b-a7db-4a32bc830089",
+          "WorkerID": "3e712255-4ba0-4013-8efc-619df8f38803",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:46:21.017563897Z"
+            "lease_expires_at": "2026-12-25T23:39:40.334469Z"
           },
-          "OccurredAt": "2026-12-25T22:46:19.017563Z"
+          "OccurredAt": "2026-12-25T23:39:38.334469Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 10,
           "Type": "TASK_STARTED",
           "TaskName": "charge",
-          "WorkerID": "d8836c4d-6af1-4d7b-a7db-4a32bc830089",
+          "WorkerID": "3e712255-4ba0-4013-8efc-619df8f38803",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "charge_keyed"
           },
-          "OccurredAt": "2026-12-25T22:46:19.030917Z"
+          "OccurredAt": "2026-12-25T23:39:38.350629Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 11,
           "Type": "FAULT_INJECTED",
           "TaskName": "charge",
@@ -3325,36 +3325,36 @@
             "fault_type": "worker-crash",
             "fault_point": "before-task-ack"
           },
-          "OccurredAt": "2026-12-25T22:46:19.042236Z"
+          "OccurredAt": "2026-12-25T23:39:38.35889Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 12,
           "Type": "WORKER_LOST",
           "TaskName": "",
-          "WorkerID": "d8836c4d-6af1-4d7b-a7db-4a32bc830089",
+          "WorkerID": "3e712255-4ba0-4013-8efc-619df8f38803",
           "Payload": {
             "v": 1,
             "missed_beats": 5,
             "leases_released": 1
           },
-          "OccurredAt": "2026-12-25T22:46:20.525381Z"
+          "OccurredAt": "2026-12-25T23:39:39.85034Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 13,
           "Type": "TASK_LEASE_EXPIRED",
           "TaskName": "charge",
-          "WorkerID": "d8836c4d-6af1-4d7b-a7db-4a32bc830089",
+          "WorkerID": "3e712255-4ba0-4013-8efc-619df8f38803",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expired_at": "2026-12-25T22:46:20.525381Z"
+            "lease_expired_at": "2026-12-25T23:39:39.85034Z"
           },
-          "OccurredAt": "2026-12-25T22:46:20.725047Z"
+          "OccurredAt": "2026-12-25T23:39:40.049683Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 14,
           "Type": "TASK_REQUEUED",
           "TaskName": "charge",
@@ -3365,36 +3365,36 @@
             "attempt": 1,
             "next_attempt": 2
           },
-          "OccurredAt": "2026-12-25T22:46:20.725047Z"
+          "OccurredAt": "2026-12-25T23:39:40.049683Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 15,
           "Type": "TASK_LEASED",
           "TaskName": "charge",
-          "WorkerID": "f4cbbe2f-c01c-46f5-9388-b0b4c900160d",
+          "WorkerID": "a82cdfa8-ae0f-4716-8025-1512321884db",
           "Payload": {
             "v": 1,
             "attempt": 2,
-            "lease_expires_at": "2026-12-25T22:46:22.77522324Z"
+            "lease_expires_at": "2026-12-25T23:39:42.094298Z"
           },
-          "OccurredAt": "2026-12-25T22:46:20.775223Z"
+          "OccurredAt": "2026-12-25T23:39:40.094298Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 16,
           "Type": "TASK_STARTED",
           "TaskName": "charge",
-          "WorkerID": "f4cbbe2f-c01c-46f5-9388-b0b4c900160d",
+          "WorkerID": "a82cdfa8-ae0f-4716-8025-1512321884db",
           "Payload": {
             "v": 1,
             "attempt": 2,
             "handler": "charge_keyed"
           },
-          "OccurredAt": "2026-12-25T22:46:20.781342Z"
+          "OccurredAt": "2026-12-25T23:39:40.10386Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 17,
           "Type": "SIDE_EFFECT_SKIPPED",
           "TaskName": "charge",
@@ -3403,32 +3403,32 @@
             "v": 1,
             "attempt": 2,
             "first_attempt": 1,
-            "idempotency_key": "69bbbb79-8f53-4e90-b175-2bd229c17e13:charge:external-charge"
+            "idempotency_key": "dd59f849-8861-46fc-97bb-c3a4f1e31e02:charge:external-charge"
           },
-          "OccurredAt": "2026-12-25T22:46:20.784914Z"
+          "OccurredAt": "2026-12-25T23:39:40.107588Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 18,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "charge",
-          "WorkerID": "f4cbbe2f-c01c-46f5-9388-b0b4c900160d",
+          "WorkerID": "a82cdfa8-ae0f-4716-8025-1512321884db",
           "Payload": {
             "v": 1,
             "output": {
               "effect": {
-                "key": "69bbbb79-8f53-4e90-b175-2bd229c17e13:charge:external-charge",
+                "key": "dd59f849-8861-46fc-97bb-c3a4f1e31e02:charge:external-charge",
                 "charged": true
               },
               "attempt": 2
             },
             "attempt": 2,
-            "duration_ms": 90
+            "duration_ms": 3
           },
-          "OccurredAt": "2026-12-25T22:46:20.874364Z"
+          "OccurredAt": "2026-12-25T23:39:40.110548Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 19,
           "Type": "TASK_SCHEDULED",
           "TaskName": "report",
@@ -3439,42 +3439,42 @@
             "depends_on": [
               "charge"
             ],
-            "scheduled_at": "2026-12-25T22:46:20.874364802Z"
+            "scheduled_at": "2026-12-25T23:39:40.110548Z"
           },
-          "OccurredAt": "2026-12-25T22:46:20.874364Z"
+          "OccurredAt": "2026-12-25T23:39:40.110548Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 20,
           "Type": "TASK_LEASED",
           "TaskName": "report",
-          "WorkerID": "f4cbbe2f-c01c-46f5-9388-b0b4c900160d",
+          "WorkerID": "a82cdfa8-ae0f-4716-8025-1512321884db",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:46:22.983095149Z"
+            "lease_expires_at": "2026-12-25T23:39:42.154628Z"
           },
-          "OccurredAt": "2026-12-25T22:46:20.983095Z"
+          "OccurredAt": "2026-12-25T23:39:40.154628Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 21,
           "Type": "TASK_STARTED",
           "TaskName": "report",
-          "WorkerID": "f4cbbe2f-c01c-46f5-9388-b0b4c900160d",
+          "WorkerID": "a82cdfa8-ae0f-4716-8025-1512321884db",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "summarize"
           },
-          "OccurredAt": "2026-12-25T22:46:20.986587Z"
+          "OccurredAt": "2026-12-25T23:39:40.161327Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 22,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "report",
-          "WorkerID": "f4cbbe2f-c01c-46f5-9388-b0b4c900160d",
+          "WorkerID": "a82cdfa8-ae0f-4716-8025-1512321884db",
           "Payload": {
             "v": 1,
             "output": {
@@ -3485,16 +3485,16 @@
               {
                 "name": "summary.json",
                 "size": 118,
-                "sha256": "ddae6c902fd33b7f7b587fc047da45935a323ee97b10a9b160710a5c0ce4a22f",
+                "sha256": "e58ffe4b5dd5cdaaa8106dffb40e40ca50e0c053a812728ce2db175b5f47083b",
                 "content_type": "application/json"
               }
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:46:21.01199Z"
+          "OccurredAt": "2026-12-25T23:39:40.165445Z"
         },
         {
-          "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+          "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
           "Seq": 23,
           "Type": "RUN_SUCCEEDED",
           "TaskName": "",
@@ -3503,7 +3503,7 @@
             "v": 1,
             "tasks_succeeded": 3
           },
-          "OccurredAt": "2026-12-25T22:46:21.016549Z"
+          "OccurredAt": "2026-12-25T23:39:40.169203Z"
         }
       ],
       "effects": {
@@ -3514,26 +3514,26 @@
         },
         "executions": [
           {
-            "ID": "e3ba27ff-b7da-47b8-9b00-3009bcfa4a88",
-            "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+            "ID": "5d7d9de2-4be6-4b26-9c13-06fb092c9be8",
+            "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
             "TaskName": "charge",
-            "EffectKey": "69bbbb79-8f53-4e90-b175-2bd229c17e13:charge:external-charge",
+            "EffectKey": "dd59f849-8861-46fc-97bb-c3a4f1e31e02:charge:external-charge",
             "Attempt": 1,
-            "WorkerID": "d8836c4d-6af1-4d7b-a7db-4a32bc830089",
+            "WorkerID": "3e712255-4ba0-4013-8efc-619df8f38803",
             "Protected": true,
             "Status": "PERFORMED",
-            "StartedAt": "2026-12-25T22:46:19.036877Z",
-            "FinishedAt": "2026-12-25T22:46:19.040028Z"
+            "StartedAt": "2026-12-25T23:39:38.352903Z",
+            "FinishedAt": "2026-12-25T23:39:38.355386Z"
           }
         ],
         "charges": [
           {
-            "ID": "176845ec-f0b0-4aff-b73e-acd27db71540",
-            "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13",
+            "ID": "f06d04ba-d235-461f-b3fe-f53e15d23c32",
+            "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02",
             "TaskName": "charge",
-            "EffectKey": "69bbbb79-8f53-4e90-b175-2bd229c17e13:charge:external-charge",
+            "EffectKey": "dd59f849-8861-46fc-97bb-c3a4f1e31e02:charge:external-charge",
             "Attempt": 1,
-            "ChargedAt": "2026-12-25T22:46:19.038838Z"
+            "ChargedAt": "2026-12-25T23:39:38.354552Z"
           }
         ],
         "has_more": false
@@ -3541,8 +3541,8 @@
     },
     {
       "run": {
-        "ID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
-        "WorkflowID": "2976b6e6-e7ed-49f5-8e5e-4872664d85c3",
+        "ID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
+        "WorkflowID": "4b196603-6087-498e-afad-971f5d927823",
         "WorkflowName": "effectful-keyed",
         "WorkflowVer": 1,
         "Status": "SUCCEEDED",
@@ -3553,73 +3553,73 @@
         "EventSeq": 18,
         "CorrelationID": "explore",
         "FailureReason": "",
-        "CreatedAt": "2026-12-25T22:46:19.016753Z",
-        "StartedAt": "2026-12-25T22:46:19.053924Z",
-        "CompletedAt": "2026-12-25T22:46:19.167298Z"
+        "CreatedAt": "2026-12-25T23:39:38.374215Z",
+        "StartedAt": "2026-12-25T23:39:38.400163Z",
+        "CompletedAt": "2026-12-25T23:39:38.514827Z"
       },
       "tasks": [
         {
-          "ID": "99234111-e59f-476a-975a-e4cbc172fc18",
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "ID": "59ff4753-3307-41fc-b2f7-786ccdc7c079",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Name": "charge",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "09427260-6aa5-470f-ac80-4b1889e54213",
+          "WorkerID": "7ddf1e7d-784f-4cbd-b9c6-06ab858d135f",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:46:19.056665Z",
-          "StartedAt": "2026-12-25T22:46:19.108593Z",
-          "CompletedAt": "2026-12-25T22:46:19.119447Z",
+          "ScheduledAt": "2026-12-25T23:39:38.403304Z",
+          "StartedAt": "2026-12-25T23:39:38.4536Z",
+          "CompletedAt": "2026-12-25T23:39:38.467192Z",
           "Output": {
             "effect": {
-              "key": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9:charge:external-charge",
+              "key": "8259ed5b-9e30-49e1-8074-032f24568bf6:charge:external-charge",
               "charged": true
             },
             "attempt": 1
           },
           "Error": "",
-          "IdempotencyKey": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9:charge"
+          "IdempotencyKey": "8259ed5b-9e30-49e1-8074-032f24568bf6:charge"
         },
         {
-          "ID": "0c6dcfed-c91c-4123-b309-80523dc7a2f5",
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "ID": "75a90ebb-2dda-4ce9-aa43-7e181ecd1e5b",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Name": "import",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "ce9ea94c-d3d9-425c-838f-91312ee81681",
+          "WorkerID": "7ddf1e7d-784f-4cbd-b9c6-06ab858d135f",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:46:19.016753Z",
-          "StartedAt": "2026-12-25T22:46:19.053924Z",
-          "CompletedAt": "2026-12-25T22:46:19.056665Z",
+          "ScheduledAt": "2026-12-25T23:39:38.374215Z",
+          "StartedAt": "2026-12-25T23:39:38.400163Z",
+          "CompletedAt": "2026-12-25T23:39:38.403304Z",
           "Output": {
             "rows": 1000
           },
           "Error": "",
-          "IdempotencyKey": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9:import"
+          "IdempotencyKey": "8259ed5b-9e30-49e1-8074-032f24568bf6:import"
         },
         {
-          "ID": "9325738f-ff85-49f8-8a4f-7d43094f0fd1",
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "ID": "5a8e7a5a-3ff2-4efb-b3d2-dcd4d1d2cdc0",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Name": "report",
           "Attempt": 1,
           "MaxAttempts": 3,
           "Status": "SUCCEEDED",
-          "WorkerID": "ce9ea94c-d3d9-425c-838f-91312ee81681",
+          "WorkerID": "7ddf1e7d-784f-4cbd-b9c6-06ab858d135f",
           "LeaseExpiresAt": null,
-          "ScheduledAt": "2026-12-25T22:46:19.119447Z",
-          "StartedAt": "2026-12-25T22:46:19.159289Z",
-          "CompletedAt": "2026-12-25T22:46:19.162817Z",
+          "ScheduledAt": "2026-12-25T23:39:38.467192Z",
+          "StartedAt": "2026-12-25T23:39:38.50916Z",
+          "CompletedAt": "2026-12-25T23:39:38.512259Z",
           "Output": {
             "inputs": 1
           },
           "Error": "",
-          "IdempotencyKey": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9:report"
+          "IdempotencyKey": "8259ed5b-9e30-49e1-8074-032f24568bf6:report"
         }
       ],
       "events": [
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 1,
           "Type": "RUN_CREATED",
           "TaskName": "",
@@ -3634,10 +3634,10 @@
             "definition_hash": "072cd85ad4d0fb94bc640bce34054d2f368c9ad4a7998582f5a7dd8983a07af0",
             "workflow_version": 1
           },
-          "OccurredAt": "2026-12-25T22:46:19.016753Z"
+          "OccurredAt": "2026-12-25T23:39:38.374215Z"
         },
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 2,
           "Type": "TASK_SCHEDULED",
           "TaskName": "import",
@@ -3645,12 +3645,12 @@
           "Payload": {
             "v": 1,
             "attempt": 0,
-            "scheduled_at": "2026-12-25T22:46:19.016753368Z"
+            "scheduled_at": "2026-12-25T23:39:38.374215Z"
           },
-          "OccurredAt": "2026-12-25T22:46:19.016753Z"
+          "OccurredAt": "2026-12-25T23:39:38.374215Z"
         },
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 3,
           "Type": "RUN_QUEUED",
           "TaskName": "",
@@ -3659,36 +3659,36 @@
             "v": 1,
             "task_count": 3
           },
-          "OccurredAt": "2026-12-25T22:46:19.016753Z"
+          "OccurredAt": "2026-12-25T23:39:38.374215Z"
         },
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 4,
           "Type": "TASK_LEASED",
           "TaskName": "import",
-          "WorkerID": "ce9ea94c-d3d9-425c-838f-91312ee81681",
+          "WorkerID": "7ddf1e7d-784f-4cbd-b9c6-06ab858d135f",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:46:21.044148062Z"
+            "lease_expires_at": "2026-12-25T23:39:40.39075Z"
           },
-          "OccurredAt": "2026-12-25T22:46:19.044148Z"
+          "OccurredAt": "2026-12-25T23:39:38.39075Z"
         },
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 5,
           "Type": "TASK_STARTED",
           "TaskName": "import",
-          "WorkerID": "ce9ea94c-d3d9-425c-838f-91312ee81681",
+          "WorkerID": "7ddf1e7d-784f-4cbd-b9c6-06ab858d135f",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "import_csv"
           },
-          "OccurredAt": "2026-12-25T22:46:19.053924Z"
+          "OccurredAt": "2026-12-25T23:39:38.400163Z"
         },
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 6,
           "Type": "RUN_STARTED",
           "TaskName": "",
@@ -3696,14 +3696,14 @@
           "Payload": {
             "v": 1
           },
-          "OccurredAt": "2026-12-25T22:46:19.053924Z"
+          "OccurredAt": "2026-12-25T23:39:38.400163Z"
         },
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 7,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "import",
-          "WorkerID": "ce9ea94c-d3d9-425c-838f-91312ee81681",
+          "WorkerID": "7ddf1e7d-784f-4cbd-b9c6-06ab858d135f",
           "Payload": {
             "v": 1,
             "output": {
@@ -3720,10 +3720,10 @@
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:46:19.056665Z"
+          "OccurredAt": "2026-12-25T23:39:38.403304Z"
         },
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 8,
           "Type": "TASK_SCHEDULED",
           "TaskName": "charge",
@@ -3734,38 +3734,38 @@
             "depends_on": [
               "import"
             ],
-            "scheduled_at": "2026-12-25T22:46:19.056665178Z"
+            "scheduled_at": "2026-12-25T23:39:38.403304Z"
           },
-          "OccurredAt": "2026-12-25T22:46:19.056665Z"
+          "OccurredAt": "2026-12-25T23:39:38.403304Z"
         },
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 9,
           "Type": "TASK_LEASED",
           "TaskName": "charge",
-          "WorkerID": "09427260-6aa5-470f-ac80-4b1889e54213",
+          "WorkerID": "7ddf1e7d-784f-4cbd-b9c6-06ab858d135f",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:46:21.10054639Z"
+            "lease_expires_at": "2026-12-25T23:39:40.450172Z"
           },
-          "OccurredAt": "2026-12-25T22:46:19.100546Z"
+          "OccurredAt": "2026-12-25T23:39:38.450172Z"
         },
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 10,
           "Type": "TASK_STARTED",
           "TaskName": "charge",
-          "WorkerID": "09427260-6aa5-470f-ac80-4b1889e54213",
+          "WorkerID": "7ddf1e7d-784f-4cbd-b9c6-06ab858d135f",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "charge_keyed"
           },
-          "OccurredAt": "2026-12-25T22:46:19.108593Z"
+          "OccurredAt": "2026-12-25T23:39:38.4536Z"
         },
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 11,
           "Type": "FAULT_INJECTED",
           "TaskName": "charge",
@@ -3780,10 +3780,10 @@
             "fault_type": "duplicate-delivery",
             "fault_point": "before-task-ack"
           },
-          "OccurredAt": "2026-12-25T22:46:19.114Z"
+          "OccurredAt": "2026-12-25T23:39:38.461109Z"
         },
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 12,
           "Type": "SIDE_EFFECT_SKIPPED",
           "TaskName": "charge",
@@ -3792,32 +3792,32 @@
             "v": 1,
             "attempt": 1,
             "first_attempt": 1,
-            "idempotency_key": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9:charge:external-charge"
+            "idempotency_key": "8259ed5b-9e30-49e1-8074-032f24568bf6:charge:external-charge"
           },
-          "OccurredAt": "2026-12-25T22:46:19.116158Z"
+          "OccurredAt": "2026-12-25T23:39:38.464197Z"
         },
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 13,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "charge",
-          "WorkerID": "09427260-6aa5-470f-ac80-4b1889e54213",
+          "WorkerID": "7ddf1e7d-784f-4cbd-b9c6-06ab858d135f",
           "Payload": {
             "v": 1,
             "output": {
               "effect": {
-                "key": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9:charge:external-charge",
+                "key": "8259ed5b-9e30-49e1-8074-032f24568bf6:charge:external-charge",
                 "charged": true
               },
               "attempt": 1
             },
             "attempt": 1,
-            "duration_ms": 2
+            "duration_ms": 3
           },
-          "OccurredAt": "2026-12-25T22:46:19.119447Z"
+          "OccurredAt": "2026-12-25T23:39:38.467192Z"
         },
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 14,
           "Type": "TASK_SCHEDULED",
           "TaskName": "report",
@@ -3828,42 +3828,42 @@
             "depends_on": [
               "charge"
             ],
-            "scheduled_at": "2026-12-25T22:46:19.119447359Z"
+            "scheduled_at": "2026-12-25T23:39:38.467192Z"
           },
-          "OccurredAt": "2026-12-25T22:46:19.119447Z"
+          "OccurredAt": "2026-12-25T23:39:38.467192Z"
         },
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 15,
           "Type": "TASK_LEASED",
           "TaskName": "report",
-          "WorkerID": "ce9ea94c-d3d9-425c-838f-91312ee81681",
+          "WorkerID": "7ddf1e7d-784f-4cbd-b9c6-06ab858d135f",
           "Payload": {
             "v": 1,
             "attempt": 1,
-            "lease_expires_at": "2026-12-25T22:46:21.155719405Z"
+            "lease_expires_at": "2026-12-25T23:39:40.504937Z"
           },
-          "OccurredAt": "2026-12-25T22:46:19.155719Z"
+          "OccurredAt": "2026-12-25T23:39:38.504937Z"
         },
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 16,
           "Type": "TASK_STARTED",
           "TaskName": "report",
-          "WorkerID": "ce9ea94c-d3d9-425c-838f-91312ee81681",
+          "WorkerID": "7ddf1e7d-784f-4cbd-b9c6-06ab858d135f",
           "Payload": {
             "v": 1,
             "attempt": 1,
             "handler": "summarize"
           },
-          "OccurredAt": "2026-12-25T22:46:19.159289Z"
+          "OccurredAt": "2026-12-25T23:39:38.50916Z"
         },
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 17,
           "Type": "TASK_SUCCEEDED",
           "TaskName": "report",
-          "WorkerID": "ce9ea94c-d3d9-425c-838f-91312ee81681",
+          "WorkerID": "7ddf1e7d-784f-4cbd-b9c6-06ab858d135f",
           "Payload": {
             "v": 1,
             "output": {
@@ -3874,16 +3874,16 @@
               {
                 "name": "summary.json",
                 "size": 118,
-                "sha256": "6f46aa2bd053bc18d4d1f1760d05f70b66b14ca573e5ec2e0b184efbbf4e253f",
+                "sha256": "17bf55aae75ba73e587c1926679c10bb691b01c4b8c1d730121d10c4b57603ac",
                 "content_type": "application/json"
               }
             ],
             "duration_ms": 0
           },
-          "OccurredAt": "2026-12-25T22:46:19.162817Z"
+          "OccurredAt": "2026-12-25T23:39:38.512259Z"
         },
         {
-          "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+          "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
           "Seq": 18,
           "Type": "RUN_SUCCEEDED",
           "TaskName": "",
@@ -3892,7 +3892,7 @@
             "v": 1,
             "tasks_succeeded": 3
           },
-          "OccurredAt": "2026-12-25T22:46:19.167298Z"
+          "OccurredAt": "2026-12-25T23:39:38.514827Z"
         }
       ],
       "effects": {
@@ -3903,26 +3903,26 @@
         },
         "executions": [
           {
-            "ID": "78823316-326a-4336-8b28-64d41aa700f0",
-            "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+            "ID": "824fb7f2-3214-461d-9902-5659d2b89f18",
+            "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
             "TaskName": "charge",
-            "EffectKey": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9:charge:external-charge",
+            "EffectKey": "8259ed5b-9e30-49e1-8074-032f24568bf6:charge:external-charge",
             "Attempt": 1,
-            "WorkerID": "09427260-6aa5-470f-ac80-4b1889e54213",
+            "WorkerID": "7ddf1e7d-784f-4cbd-b9c6-06ab858d135f",
             "Protected": true,
             "Status": "PERFORMED",
-            "StartedAt": "2026-12-25T22:46:19.111068Z",
-            "FinishedAt": "2026-12-25T22:46:19.113238Z"
+            "StartedAt": "2026-12-25T23:39:38.455428Z",
+            "FinishedAt": "2026-12-25T23:39:38.458269Z"
           }
         ],
         "charges": [
           {
-            "ID": "927cd671-b7bf-4a1a-a895-8fd740e4c01a",
-            "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9",
+            "ID": "2b9dd35a-d07b-42ec-ae04-db78d8000888",
+            "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6",
             "TaskName": "charge",
-            "EffectKey": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9:charge:external-charge",
+            "EffectKey": "8259ed5b-9e30-49e1-8074-032f24568bf6:charge:external-charge",
             "Attempt": 1,
-            "ChargedAt": "2026-12-25T22:46:19.112438Z"
+            "ChargedAt": "2026-12-25T23:39:38.457452Z"
           }
         ],
         "has_more": false
@@ -3931,268 +3931,202 @@
   ],
   "workers": [
     {
-      "ID": "82663d5f-66b7-481e-9f77-27b027c19d1a",
+      "ID": "095f3b62-dcea-483c-ae94-f267f89740fd",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "STOPPED",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:46:21.053008Z",
-      "RegisteredAt": "2026-12-25T22:46:18.950125Z",
-      "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13"
+      "LastHeartbeat": "2026-12-25T23:39:40.065657Z",
+      "RegisteredAt": "2026-12-25T23:39:38.263479Z",
+      "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9"
     },
     {
-      "ID": "f4cbbe2f-c01c-46f5-9388-b0b4c900160d",
+      "ID": "a82cdfa8-ae0f-4716-8025-1512321884db",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "STOPPED",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:46:20.962398Z",
-      "RegisteredAt": "2026-12-25T22:46:19.160879Z",
-      "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13"
+      "LastHeartbeat": "2026-12-25T23:39:39.974776Z",
+      "RegisteredAt": "2026-12-25T23:39:38.473499Z",
+      "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02"
     },
     {
-      "ID": "3efc2f86-d45c-49ff-9321-b28f64227980",
+      "ID": "5c0d0120-0605-4fa3-a7ef-b5c0445df95e",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "STOPPED",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:46:20.951653Z",
-      "RegisteredAt": "2026-12-25T22:46:19.150048Z",
-      "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db"
+      "LastHeartbeat": "2026-12-25T23:39:39.971156Z",
+      "RegisteredAt": "2026-12-25T23:39:38.469295Z",
+      "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9"
     },
     {
-      "ID": "6fb89e4d-0989-4c25-8096-db4b143ae9ea",
+      "ID": "7ddf1e7d-784f-4cbd-b9c6-06ab858d135f",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "STOPPED",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:46:20.749098Z",
-      "RegisteredAt": "2026-12-25T22:46:18.947156Z",
-      "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db"
+      "LastHeartbeat": "2026-12-25T23:39:38.388011Z",
+      "RegisteredAt": "2026-12-25T23:39:38.388011Z",
+      "RunID": "8259ed5b-9e30-49e1-8074-032f24568bf6"
     },
     {
-      "ID": "09427260-6aa5-470f-ac80-4b1889e54213",
+      "ID": "3e712255-4ba0-4013-8efc-619df8f38803",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
-      "Status": "STOPPED",
-      "Capacity": 1,
-      "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:46:19.04479Z",
-      "RegisteredAt": "2026-12-25T22:46:19.04479Z",
-      "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9"
-    },
-    {
-      "ID": "ce9ea94c-d3d9-425c-838f-91312ee81681",
-      "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
-      "Status": "STOPPED",
-      "Capacity": 1,
-      "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:46:19.043191Z",
-      "RegisteredAt": "2026-12-25T22:46:19.043191Z",
-      "RunID": "f1b8b4bc-f46b-4943-8a5d-8c0e20f5c1a9"
-    },
-    {
-      "ID": "d8836c4d-6af1-4d7b-a7db-4a32bc830089",
-      "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "LOST",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:46:18.960012Z",
-      "RegisteredAt": "2026-12-25T22:46:18.960012Z",
-      "RunID": "69bbbb79-8f53-4e90-b175-2bd229c17e13"
+      "LastHeartbeat": "2026-12-25T23:39:38.266139Z",
+      "RegisteredAt": "2026-12-25T23:39:38.266139Z",
+      "RunID": "dd59f849-8861-46fc-97bb-c3a4f1e31e02"
     },
     {
-      "ID": "6b78c317-7663-479c-abe7-0ac5be925926",
+      "ID": "5d22c202-1aaa-4f38-bce7-a2a59b7589cc",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "LOST",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:46:18.954647Z",
-      "RegisteredAt": "2026-12-25T22:46:18.954647Z",
-      "RunID": "6e7466a4-bb80-4747-b237-c2094a1930db"
+      "LastHeartbeat": "2026-12-25T23:39:38.261381Z",
+      "RegisteredAt": "2026-12-25T23:39:38.261381Z",
+      "RunID": "8994faf2-6e81-44c7-80e0-eddd19dea6a9"
     },
     {
-      "ID": "6cba4979-5fe5-4c6d-9dfd-8ef814985e5e",
+      "ID": "1d57668b-49af-48cc-9d86-52c6c76a84ed",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "STOPPED",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:45:42.377667Z",
-      "RegisteredAt": "2026-12-25T22:45:40.575273Z",
-      "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155"
+      "LastHeartbeat": "2026-12-25T23:39:04.85425Z",
+      "RegisteredAt": "2026-12-25T23:39:03.046543Z",
+      "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce"
     },
     {
-      "ID": "ee4eca1e-b7b9-4477-8168-24a005c63b1f",
+      "ID": "16ce5438-8210-4118-8e88-d1db07c198d2",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "STOPPED",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:45:42.371852Z",
-      "RegisteredAt": "2026-12-25T22:45:40.569574Z",
-      "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961"
+      "LastHeartbeat": "2026-12-25T23:39:04.851065Z",
+      "RegisteredAt": "2026-12-25T23:39:03.044233Z",
+      "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971"
     },
     {
-      "ID": "4cf99ecc-559b-4255-8efd-f9e01e13c935",
+      "ID": "1b03c81d-9959-4733-b68f-b5763756a176",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "STOPPED",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:45:42.312349Z",
-      "RegisteredAt": "2026-12-25T22:45:40.810515Z",
-      "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155"
+      "LastHeartbeat": "2026-12-25T23:39:04.747485Z",
+      "RegisteredAt": "2026-12-25T23:39:03.2463Z",
+      "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce"
     },
     {
-      "ID": "e4229720-aa66-4bde-bef7-77a1a75f8d7d",
+      "ID": "66f0fb80-b181-4313-992f-a9a63072dfae",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "STOPPED",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:45:42.275255Z",
-      "RegisteredAt": "2026-12-25T22:45:40.774234Z",
-      "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961"
+      "LastHeartbeat": "2026-12-25T23:39:03.236373Z",
+      "RegisteredAt": "2026-12-25T23:39:03.236373Z",
+      "RunID": "a6a5e0cd-68fb-450e-868c-51733b6a6ec4"
     },
     {
-      "ID": "10c1aea8-c2e9-472d-bce8-d440b9a664a4",
+      "ID": "aab68c85-7c81-4f70-9599-ea8518d07c03",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
-      "Status": "STOPPED",
-      "Capacity": 1,
-      "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:45:40.614221Z",
-      "RegisteredAt": "2026-12-25T22:45:40.614221Z",
-      "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126"
-    },
-    {
-      "ID": "9493ebb7-f6ca-4e7c-b902-00df7b691df8",
-      "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
-      "Status": "STOPPED",
-      "Capacity": 1,
-      "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:45:40.610238Z",
-      "RegisteredAt": "2026-12-25T22:45:40.610238Z",
-      "RunID": "457ee494-eee6-4046-8d45-9bf04caa9126"
-    },
-    {
-      "ID": "d3637ac2-31e7-449f-9f67-da214b8d182b",
-      "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "LOST",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:45:40.58075Z",
-      "RegisteredAt": "2026-12-25T22:45:40.58075Z",
-      "RunID": "a354ba4a-1dd6-41dc-a5f5-63e6b1383155"
+      "LastHeartbeat": "2026-12-25T23:39:03.047134Z",
+      "RegisteredAt": "2026-12-25T23:39:03.047134Z",
+      "RunID": "da5f44d5-ca5d-4161-b92d-d632ec8affce"
     },
     {
-      "ID": "6cbd6632-63f8-4d39-9441-df1b7ae5fd53",
+      "ID": "0242fe9f-5f7b-4680-8f20-7dfb6f2f94b4",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "LOST",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:45:40.578456Z",
-      "RegisteredAt": "2026-12-25T22:45:40.578456Z",
-      "RunID": "1facb656-4eeb-4192-9db4-cd69c1c26961"
+      "LastHeartbeat": "2026-12-25T23:39:03.033293Z",
+      "RegisteredAt": "2026-12-25T23:39:03.033293Z",
+      "RunID": "358d3c52-e501-4d46-9ad1-0b35ac513971"
     },
     {
-      "ID": "e032cbc2-264d-491f-8116-128f60bf9b27",
+      "ID": "f5bad6c9-138d-480e-b6b3-984aa9889035",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "STOPPED",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:45:01.789095Z",
-      "RegisteredAt": "2026-12-25T22:44:59.987087Z",
-      "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7"
+      "LastHeartbeat": "2026-12-25T23:38:26.29972Z",
+      "RegisteredAt": "2026-12-25T23:38:24.476008Z",
+      "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f"
     },
     {
-      "ID": "f8a05ce6-a5d3-449f-a457-226a44469002",
+      "ID": "bc8192e7-38de-4dd8-be62-12a8603f3d1f",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "STOPPED",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:45:01.752583Z",
-      "RegisteredAt": "2026-12-25T22:44:59.950058Z",
-      "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1"
+      "LastHeartbeat": "2026-12-25T23:38:26.29358Z",
+      "RegisteredAt": "2026-12-25T23:38:24.473538Z",
+      "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c"
     },
     {
-      "ID": "0601d595-96b3-44f3-9212-86de73f4542c",
+      "ID": "51fe0099-7639-46da-8ec3-06fbfa23167c",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "STOPPED",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:45:01.681663Z",
-      "RegisteredAt": "2026-12-25T22:45:00.179804Z",
-      "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7"
+      "LastHeartbeat": "2026-12-25T23:38:26.085153Z",
+      "RegisteredAt": "2026-12-25T23:38:24.278616Z",
+      "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f"
     },
     {
-      "ID": "f58c61c5-de1d-44d9-a86c-c03a9223e570",
+      "ID": "6aee51bc-0587-4bb8-a5d0-141dba37711f",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "STOPPED",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:45:01.651573Z",
-      "RegisteredAt": "2026-12-25T22:45:00.14928Z",
-      "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1"
+      "LastHeartbeat": "2026-12-25T23:38:24.411413Z",
+      "RegisteredAt": "2026-12-25T23:38:24.411413Z",
+      "RunID": "241a5604-0a0a-4393-815f-1b34ff8aa45e"
     },
     {
-      "ID": "e27972fd-0c34-43b2-bff2-e8515edff887",
+      "ID": "90072b0e-47e0-4b43-bd45-27cb7a8a7fbf",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
-      "Status": "STOPPED",
-      "Capacity": 1,
-      "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:45:00.076776Z",
-      "RegisteredAt": "2026-12-25T22:45:00.076776Z",
-      "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c"
-    },
-    {
-      "ID": "10a54f34-d1dc-4adf-bced-1df635ca7b7d",
-      "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
-      "Status": "STOPPED",
-      "Capacity": 1,
-      "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:45:00.075463Z",
-      "RegisteredAt": "2026-12-25T22:45:00.075463Z",
-      "RunID": "c4df3193-53af-4e43-b8b9-c0f2d0119c4c"
-    },
-    {
-      "ID": "fe20c0c6-80bd-4551-a15c-12e956ba04e0",
-      "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "LOST",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:44:59.988357Z",
-      "RegisteredAt": "2026-12-25T22:44:59.988357Z",
-      "RunID": "81c33934-aaa6-45e7-931f-c934b74c61b7"
+      "LastHeartbeat": "2026-12-25T23:38:24.27681Z",
+      "RegisteredAt": "2026-12-25T23:38:24.27681Z",
+      "RunID": "fd80fe79-0b0e-4814-b38d-6ffce0a5a12f"
     },
     {
-      "ID": "1c080831-c749-46c2-93ce-a289058857b4",
+      "ID": "c401b1c9-5603-4dac-93cf-306c1cb847f5",
       "Hostname": "runnervmee2he",
-      "Version": "35e41ab",
+      "Version": "e48707d",
       "Status": "LOST",
       "Capacity": 1,
       "ActiveTasks": 0,
-      "LastHeartbeat": "2026-12-25T22:44:59.950811Z",
-      "RegisteredAt": "2026-12-25T22:44:59.950811Z",
-      "RunID": "64a6c670-71e5-4645-a99e-bba17899bbb1"
+      "LastHeartbeat": "2026-12-25T23:38:24.274392Z",
+      "RegisteredAt": "2026-12-25T23:38:24.274392Z",
+      "RunID": "dce0b80f-6936-4b42-9550-26fbd3bba74c"
     }
   ],
   "stats": {
