@@ -161,14 +161,16 @@ func EvaluateAudited(scenario *fault.Scenario, state *replay.RunState, events []
 				"demonstrates what it exists to demonstrate")
 	}
 
-	report.Passed = true
-	for _, r := range report.Results {
-		if !r.Passed {
-			report.Passed = false
-			break
-		}
-	}
+	report.Passed = len(report.Failures()) == 0
 	return report
+}
+
+// FailLate records that the run had not finished within its time limit. That is
+// not something a scenario can declare, so nothing about the failure is as
+// declared any more.
+func (r *Report) FailLate(limit time.Duration) {
+	r.check("time_limit", false, "finished within "+limit.String(), "it had not", "")
+	r.Passed, r.FailedAsDeclared = false, false
 }
 
 func orNone(names []string) string {

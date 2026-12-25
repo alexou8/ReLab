@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -169,7 +170,9 @@ func (g *global) newLab(eng *engine.Engine) (*lab.Lab, error) {
 		Worker: func(runID uuid.UUID, scenarioPath string) *exec.Cmd {
 			cmd := exec.Command(self, "worker", "--concurrency", "1", //nolint:noctx // the lab stops it
 				"--run", runID.String(), "--scenario", scenarioPath)
-			cmd.Env = env
+			// A copy each. Commands are built from several goroutines, and
+			// adding a variable to one must not write into another's.
+			cmd.Env = slices.Clone(env)
 			return cmd
 		},
 	}, nil

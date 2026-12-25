@@ -60,12 +60,10 @@ type Outcome struct {
 	// Effects is every measured effect execution, oldest first.
 	Effects []effect.Execution
 	// TimedOut reports that the run had not finished in time. Everything else
-	// describes it as it stood at that moment; the run was then cancelled.
+	// describes it as it stood once its workers had stopped, which may be
+	// finished: too late is not in time. A run still open is then cancelled.
 	TimedOut bool
 }
-
-// maxEffects bounds how many effect executions are read back from one run.
-const maxEffects = 10_000
 
 // cleanupTimeout bounds what is written after the caller has given up.
 const cleanupTimeout = 10 * time.Second
@@ -114,6 +112,7 @@ func (l *Lab) Run(ctx context.Context, e Experiment) (*Outcome, error) {
 	runCtx, cancel := context.WithTimeout(ctx, e.Timeout)
 	err = execute(runCtx, run.ID, e)
 	timedOut := errors.Is(runCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil
+	deadline, _ := runCtx.Deadline()
 	cancel()
 
 	// Whatever happened, nothing is left running or claimable: the journal is
@@ -131,7 +130,16 @@ func (l *Lab) Run(ctx context.Context, e Experiment) (*Outcome, error) {
 	if err != nil {
 		return nil, err
 	}
-	outcome.TimedOut = !outcome.State.Terminal()
+	final, err := l.Engine.RunByID(cleanup, run.ID)
+	if err != nil {
+		return nil, err
+	}
+	// Decided by when the run ended, not by whether it has by now. Workers are
+	// given a moment to leave after the time is up, and may finish it in that.
+	if final.CompletedAt == nil || final.CompletedAt.After(deadline) {
+		outcome.TimedOut = true
+		outcome.Report.FailLate(e.Timeout)
+	}
 	return outcome, nil
 }
 
@@ -246,7 +254,9 @@ func (l *Lab) Evaluate(ctx context.Context, scenario *fault.Scenario, runID uuid
 	if err != nil {
 		return nil, err
 	}
-	effects, err := executions.ForRun(ctx, runID, maxEffects)
+	// All of them: whoever looks for a repeat in a list that was cut short finds
+	// none after the cut, and has no way of knowing.
+	effects, err := executions.ForRun(ctx, runID, 0)
 	if err != nil {
 		return nil, err
 	}

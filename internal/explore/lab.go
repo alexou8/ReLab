@@ -60,7 +60,7 @@ func (r *LabRunner) trial(out *lab.Outcome) *Trial {
 	}
 	switch {
 	case out.TimedOut:
-		add(RunCompletes, "still %s after %s", out.State.Status, r.Timeout)
+		add(RunCompletes, "not finished after %s; it was %s when its workers had stopped", r.Timeout, out.State.Status)
 	case out.State.Status != replay.StatusSucceeded:
 		reason := out.State.FailureReason
 		for _, step := range r.Definition.Steps {

@@ -131,7 +131,8 @@ func (l *Log) Summarize(ctx context.Context, runID uuid.UUID) (Summary, error) {
 	return s, nil
 }
 
-// ForRun returns a run's executions, oldest first, up to limit.
+// ForRun returns a run's executions, oldest first: at most limit of them, or
+// every one if limit is 0.
 func (l *Log) ForRun(ctx context.Context, runID uuid.UUID, limit int) ([]Execution, error) {
 	rows, err := l.db.Conn().Query(ctx, `
 		SELECT id, run_id, task_name, effect_key, attempt, worker_id, protected, status,
@@ -139,7 +140,7 @@ func (l *Log) ForRun(ctx context.Context, runID uuid.UUID, limit int) ([]Executi
 		FROM effect_executions
 		WHERE run_id = $1
 		ORDER BY started_at, id
-		LIMIT $2`, runID, limit)
+		LIMIT nullif($2, 0)`, runID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("effect: list executions of run %s: %w", runID, store.Classify(err))
 	}

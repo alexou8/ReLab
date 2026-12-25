@@ -217,6 +217,53 @@ func TestAnExperimentThatRunsOutOfTimeIsClosed(t *testing.T) {
 	}
 }
 
+// TestFinishingLateIsNotFinishing lets a worker complete the run in the grace it
+// is given to leave after the time is up. That is after the time was up.
+func TestFinishingLateIsNotFinishing(t *testing.T) {
+	b := newBench(t, `
+name: late
+version: 1
+steps:
+  - {name: crunch, handler: slow_step}
+`)
+	sc, err := fault.Build(fault.Scenario{Name: "late", Seed: 1, Assert: fault.Assertions{RunStatus: "SUCCEEDED"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	// The limit has to fall while the task is running, and how long a worker
+	// takes to get to it depends on the machine, so several are tried.
+	inner := b.Worker
+	b.Worker = func(run uuid.UUID, scenario string) *exec.Cmd {
+		cmd := inner(run, scenario)
+		cmd.Env = append(cmd.Env, "RELAB_SLOW_STEP_DURATION=1500ms")
+		return cmd
+	}
+	for _, limit := range []time.Duration{time.Second, 1500 * time.Millisecond, 2 * time.Second} {
+		out, err := b.Run(ctx, lab.Experiment{
+			Workflow: b.wf, Definition: b.def, Scenario: sc, Workers: 1, Timeout: limit,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		run, err := b.Engine.RunByID(ctx, out.RunID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if took := run.CompletedAt.Sub(run.CreatedAt); took < limit+50*time.Millisecond {
+			continue
+		}
+		if !out.TimedOut || out.Report.Passed {
+			t.Errorf("limit %s: the run ended %s after %s, and timed out=%v passed=%v", limit, run.Status,
+				run.CompletedAt.Sub(run.CreatedAt), out.TimedOut, out.Report.Passed)
+		}
+		if run.Status == engine.RunSucceeded {
+			return // it did finish late, which is the case this is about
+		}
+	}
+	t.Error("no run finished in the grace period; the limits above no longer fit")
+}
+
 // TestWorkersDoNotOutliveWhoeverStartedThem kills the process driving an
 // experiment, which is what `go test -timeout` amounts to. Its workers are in
 // process groups of their own and would otherwise poll for ever.
