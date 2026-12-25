@@ -212,16 +212,22 @@ test.
 ## Releases
 
 Versions are tagged `vMAJOR.MINOR.PATCH` and cut by pushing the tag: the
-[release workflow](../.github/workflows/release.yml) re-runs the full gate against
-the tagged commit — unit, scenario and process-level suites — and only then
-builds `linux/amd64`, `linux/arm64`, `darwin/amd64` and `darwin/arm64` binaries,
-a SHA-256 checksum file, an SPDX SBOM, and a multi-architecture container image
-at `ghcr.io/alexou8/relab`.
+[release workflow](../.github/workflows/release.yml) re-runs the unit, scenario
+and process-level suites against the tagged commit, installs the module at the tag
+and imports it from another one, and only then publishes binaries for
+`linux/amd64`, `linux/arm64`, `darwin/amd64` and `darwin/arm64`, a SHA-256
+checksum file, an SPDX SBOM, and a container image for both Linux architectures at
+`ghcr.io/alexou8/relab`. A pull request that touches any of this rehearses all of
+it but the publishing.
+
+Go's module proxy keeps a version for good once anyone has asked for it. A tag is
+therefore never moved: a broken release is followed by the next patch version, with
+a `retract` directive for the broken one.
 
 ```bash
-sha256sum -c relab_<version>_SHA256SUMS
+sha256sum -c --ignore-missing relab_<version>_SHA256SUMS
 ```
 
 Until `v1.0.0` the API, the CLI, the file formats and the SDK may change in a
 minor release, and every such change is listed in
-[`CHANGELOG.md`](../CHANGELOG.md). What `v1.0.0` waits on is in the roadmap in the [README](../README.md#roadmap).
+[`CHANGELOG.md`](../CHANGELOG.md). It also says what `v1.0.0` waits on.

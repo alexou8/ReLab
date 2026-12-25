@@ -117,9 +117,7 @@ the case the idempotency ledger exists for.
 *Tested by:* `TestThreeWorkersProcessAFanOutWithoutDoubleExecution`,
 `TestConcurrentAttemptIsRefused`, and the `assertNoDuplicateAttempt` check in
 `TestSIGKILLedWorkerLosesItsTaskAndTheRunStillSucceeds` and
-`TestEffectSurvivesACrashBeforeAcknowledgement`. (It was previously described
-here as running in every process-level crash test, which it does not: two of
-the five call it.)
+`TestEffectSurvivesACrashBeforeAcknowledgement`.
 
 ---
 

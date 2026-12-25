@@ -415,7 +415,7 @@ export default async function Overview() {
             </span>
           </li>
           <li>
-            <a href={`${REPO}/blob/main/ARCHITECTURE.md`}>Architecture</a>{" "}
+            <a href={`${REPO}/blob/main/docs/architecture.md`}>Architecture</a>{" "}
             <span className="detail">
               engine, workers, replay, fault injection
             </span>

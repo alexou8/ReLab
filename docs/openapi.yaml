@@ -487,7 +487,7 @@ components:
           description: The event type. An unknown type is an error to a reader, never something to skip.
         TaskName: { type: string }
         WorkerID: { type: [string, "null"], format: uuid }
-        Payload: { description: Versioned payload for this event type. See DATA.md. }
+        Payload: { description: Versioned payload for this event type. See docs/schema.md. }
         OccurredAt: { type: string, format: date-time }
     Worker:
       type: object

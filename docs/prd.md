@@ -220,7 +220,7 @@ they were measured on — not that they hit a particular figure. See
 | Postgres becomes the throughput ceiling | Limits scale | Documented with numbers; `queue.Queue` interface for a broker later |
 | "Deterministic" faults are not, under load | Corpus becomes flaky | Position-derived draws; explicit trigger points required in CI |
 | Handlers do effects outside `Do` | Duplicate effects | Documented in the SDK; `SIDE_EFFECT_SKIPPED` makes the working path visible |
-| The journal grows unbounded | Operational | Named as a v1 gap in `DATA.md` |
+| The journal grows unbounded | Operational | Named as a v1 gap in `docs/schema.md` |
 | Confused with a production engine | Wrong expectations | Stated in the README's first paragraph and in `docs/reliability.md` |
 
 ## Future considerations

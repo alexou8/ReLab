@@ -1,4 +1,4 @@
-# SKILLS.md — engineering capabilities this project needs
+# Skills: engineering capabilities this project needs
 
 The capabilities below are the ones ReLab actually exercises. Each says when it
 applies, what standard to hold, what to prefer, and the mistake that has already
@@ -40,7 +40,7 @@ lease. Found by the process-level suite; see `docs/decisions/0004`.
 **When:** any schema change, any new query, anything about concurrency.
 
 **Standard:** every query parameterised. Every index tied to a named query.
-Every constraint justified in `DATA.md`. Transactions short, with locks taken in
+Every constraint justified in `docs/schema.md`. Transactions short, with locks taken in
 a consistent order.
 
 **Prefer:** `pgx` directly, hand-written SQL, partial indexes for hot queries
@@ -102,7 +102,7 @@ to one question a human actually asks.
 
 **Prefer:** a test that would fail if the feature were removed. Deliberately
 break the mechanism and confirm the test goes red — that was done for the reaper
-and is recorded in `PROGRESS.md`.
+and is recorded in `docs/progress.md`.
 
 **Avoid:** a test that can pass for the wrong reason. Two tests here started two
 workers and relied on a particular one winning the claim; both passed whenever
@@ -178,7 +178,7 @@ bug. Every reliability claim names the test that backs it.
 Benchmarks deliberately.
 
 **Avoid:** documentation written from the plan rather than from the code. Two
-things in `DATA.md` deviate from the original design sketch, and both say so.
+things in `docs/schema.md` deviate from the original design sketch, and both say so.
 
 ---
 

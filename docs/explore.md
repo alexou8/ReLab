@@ -104,19 +104,21 @@ touches every combination of tasks before it goes deeper into one.
 ## When something breaks
 
 Each failure is repeated `--confirm` times. If it holds up, faults are left out
-for as long as the workflow still breaks in the same way, and the smallest set is
-repeated again and written to `relab-failures/` as an ordinary scenario. It fails
-until the bug is fixed. Moved to where a project keeps its scenarios, it is a
-regression test after that. One edited in place is not written over.
+for as long as the workflow still breaks in the same way, and the set that is left
+is repeated again and written to `relab-failures/` as an ordinary scenario. It
+fails until the bug is fixed. Moved to where a project keeps its scenarios, it is
+a regression test after that. A file that is already there is never written over:
+with notes added it is used as it is, and with the scenario changed it is an error.
 
 "The same way" is the same invariant broken for the same thing: this effect
-repeated, those tasks unfinished. Another effect repeated is another failure.
+repeated, those tasks unfinished. Another effect repeated is another failure, and
+so is running out of time over another task.
 
 A failure that does not repeat is reported as unstable, with how often it did.
 It still exits 1.
 
-"Smallest" means that none of the remaining faults can be left out. A different,
-smaller set may exist.
+The result is locally minimal: none of the remaining faults can be left out. A
+different, smaller set may exist.
 
 A scenario from elsewhere can be reduced the same way:
 

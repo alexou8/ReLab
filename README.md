@@ -1,6 +1,6 @@
 # ReLab
 
-**Kill a worker at each crash point of your workflow, and get back the smallest case that breaks it.**
+**Kill real workers at the points where your workflow can crash, and get back a short scenario for what breaks.**
 
 [![ci](https://github.com/alexou8/relab/actions/workflows/ci.yml/badge.svg)](https://github.com/alexou8/relab/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
@@ -16,15 +16,15 @@ $ relab explore examples/effectful-unprotected.yaml
   report  pass         pass         -                  pass          pass
 ```
 
-`relab explore` runs a workflow once and reads its crash points from that run.
-Then it kills a real worker process at each of them, in a new run every time, and
-tries pairs of the ones that survive. A run passes if it finishes, loses no task,
-repeats no effect and leaves a history that checks out. A failure is repeated,
-reduced to the fewest faults that still cause it, and written as a scenario file
-you can keep as a regression test. The table is the top of a report that took 36
-seconds on a 16-core machine. A clean one is evidence about the runs that were
-made, not proof, and
-[every report lists what was not looked at](docs/explore.md#what-it-does-not-tell-you).
+`relab explore` runs a workflow once and reads the crash points from that run.
+Then it kills a real worker process at one after the other, in a new run every
+time, and tries pairs of those that survive, until a budget of runs is spent. A
+run passes if it finishes, loses no task, repeats no effect and leaves a history
+that checks out. A failure is repeated, reduced until no fault in it can be left
+out, and written as a scenario file you can keep as a regression test. This is a
+bounded search: a clean report is evidence about the runs that were made, not
+proof, and [says what was not looked at](docs/explore.md#what-it-does-not-tell-you).
+The table is the top of a report that took 36 seconds on a 16-core machine.
 
 **It works on your handlers too**, from `go test` in your own module:
 
@@ -101,20 +101,30 @@ it has no durable timers, no signals, no queries and no versioned workflow code.
 
 The processes coordinate only through the database. There is no message bus and
 no RPC between them; the one HTTP hop is the dashboard reading the API.
-[`ARCHITECTURE.md`](ARCHITECTURE.md) has the full picture.
+[`docs/architecture.md`](docs/architecture.md) has the full picture.
 
 ## Quick start
 
+```bash
+go install github.com/alexou8/relab/cmd/relab@latest   # Go 1.26 or later
+```
+
+`@latest` is the newest release, or the newest commit on `main` while there is
+none. Releases, when there are any, are listed on the
+[releases page](https://github.com/alexou8/relab/releases) with binaries for
+Linux and macOS. The module path is lower case, unlike the repository's name.
+
 Both commands need a PostgreSQL 16 database and nothing else. They start their
-own workers and stage the crashes themselves.
+own workers and stage the crashes themselves. The workflow is a file of this
+repository; the demo carries its own.
 
 ```bash
 export RELAB_DSN='postgres://relab:relab@localhost:5432/relab?sslmode=disable'
-go run ./cmd/relab explore examples/effectful-unprotected.yaml   # exits 1: it broke
-go run ./cmd/relab demo
+relab explore examples/effectful-unprotected.yaml   # exits 1: it broke
+relab demo
 ```
 
-Or, with Docker and no Go: `docker compose run --rm --build demo`.
+Or, from a checkout with Docker and no Go: `docker compose run --rm --build demo`.
 
 **To break something by hand**, the full stack is PostgreSQL, the API, three
 workers and the dashboard at <http://localhost:3000>:
@@ -168,22 +178,20 @@ its test and lists what no test proves.
 make check          # vet, lint, go test -race ./..., and the separate module
 make scenarios      # every file in examples/scenarios/
 make crash-tests    # real worker binaries, killed with SIGKILL
+make stress         # the same at random for a minute, with sub-second leases
 npm --prefix web test   # the dashboard in a browser, after `npm run build`
 ```
 
-Database tests each get a fresh PostgreSQL database and skip when
-`RELAB_TEST_DSN` is unset. No reliability claim rests on a mock: what is being
-tested is PostgreSQL's behaviour and a dead process's, and a mock has neither.
-Measured throughput, with method and hardware, is in
+Database tests get a fresh PostgreSQL database each, and skip when
+`RELAB_TEST_DSN` is unset. No reliability claim rests on a mock. Measured throughput, with method and hardware, is in
 [`docs/benchmarks.md`](docs/benchmarks.md).
 
 ## Roadmap
 
-- A broker in place of the PostgreSQL queue, for throughput beyond one instance.
 - A fixture adapter, so external API responses are reproducible under replay.
-- Conditional edges (`when:`) in workflow definitions.
-- Differential replay across workflow versions.
+- Differential replay across workflow versions, and conditional edges (`when:`).
 - Retention and archival for the journal.
+- A broker in place of the PostgreSQL queue, for throughput beyond one instance.
 
 ## Documentation
 
@@ -191,7 +199,7 @@ Measured throughput, with method and hardware, is in
 |---|---|
 | Use it | [Exploring](docs/explore.md), [reference](docs/reference.md), [deployment](docs/deployment.md), [operations](docs/operations.md), [HTTP API](docs/openapi.yaml) |
 | Trust it | [Reliability](docs/reliability.md), [guarantees and their tests](docs/guarantees.md), [security](SECURITY.md), [benchmarks](docs/benchmarks.md) |
-| Understand it | [Architecture](ARCHITECTURE.md), [schema](DATA.md), [decisions](docs/decisions/), [requirements](PRD.md) |
+| Understand it | [Architecture](docs/architecture.md), [schema](docs/schema.md), [decisions](docs/decisions/), [requirements](docs/prd.md) |
 | Change it | [Contributing](CONTRIBUTING.md), [conventions](CLAUDE.md), [changelog](CHANGELOG.md), [support](SUPPORT.md), [code of conduct](CODE_OF_CONDUCT.md) |
 
 ## License

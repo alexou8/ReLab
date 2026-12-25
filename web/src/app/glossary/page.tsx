@@ -211,7 +211,7 @@ export default function Glossary() {
         <h2>Where these are defined</h2>
         <ul className="links">
           <li>
-            <a href={`${REPO}/blob/main/DATA.md`}>DATA.md</a>{" "}
+            <a href={`${REPO}/blob/main/docs/schema.md`}>docs/schema.md</a>{" "}
             <span className="detail">
               the schema as implemented, including every event type
             </span>
