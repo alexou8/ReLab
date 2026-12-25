@@ -94,8 +94,11 @@ so an untidied module breaks the build.
   rather than waiting for it. Keep the relationships between them (renewal at a
   third of the lease, LOST at five beats), because those are what the behaviour
   depends on.
-- CI has three jobs and all three matter. Do not fold the scenario corpus or the
-  process suite into the main test job where a timeout would hide them.
+- CI has five jobs and all five matter. Do not fold the scenario corpus or the
+  process suite into the main test job, or into each other, where one timeout
+  would hide the rest.
+- Compose ports stay on `127.0.0.1`. The stack has a published password and no
+  API tokens.
 
 ## Testing expectations
 

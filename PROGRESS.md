@@ -290,3 +290,26 @@ the right token is 200, `/healthz` needs none, the configured burst yields
 - **No audit-event log, retention policy, or per-token identity.** State-changing
   endpoints do not exist yet, so an audit trail would record only reads; when
   they arrive, this is the first thing they need.
+
+---
+
+## Same crash, two outcomes
+
+```
+F.1 builds and runs on Windows; process control behind    | opus | done | internal/proc
+    build tags                                            |      |      |
+F.2 test database names cannot collide                    | opus | done | internal/testsupport
+F.3 duplicate effects measured per execution, migration   | opus | done | internal/effect, internal/sink,
+    003, effects endpoint                                 |      |      | internal/api, sdk
+F.4 the unprotected control, expect_failures, and a demo  | opus | done | internal/fault, internal/cli,
+    that shows both outcomes                              |      |      | examples
+F.5 side-by-side experiment on the landing page, strict   | opus | done | web
+    journal reads, Playwright tests                       |      |      |
+F.6 clean-checkout recording workflow; process, web and   | opus | done | .github/workflows, scripts
+    Windows CI jobs                                       |      |      |
+F.7 README rewritten; reference moved to docs             | opus | done | (docs)
+```
+
+**Not done:** the public recording and the README's GIF still have to be made by
+the `record demo` workflow and `npm --prefix web run capture`. The steps are in
+`docs/deployment.md` §4.

@@ -1,8 +1,23 @@
 import Link from "next/link";
-import { fetchEvents, fetchRuns, fetchStats, fetchWorkers, mode } from "@/lib/api";
+import {
+  fetchEffects,
+  fetchEvents,
+  fetchRuns,
+  fetchStats,
+  fetchWorkers,
+  mode,
+  type Run,
+} from "@/lib/api";
 import { evidenceOf, storyOf } from "@/lib/events";
+import {
+  buildExperiment,
+  PROTECTED_SCENARIO,
+  UNPROTECTED_SCENARIO,
+  type RecordedRun,
+} from "@/lib/experiment";
 import { duration, short, time } from "@/lib/format";
 import { ErrorState } from "./error-state";
+import { Experiment } from "./experiment";
 import { Status } from "./status";
 import { RecoveryDiagram } from "./recovery-diagram";
 import { Story } from "./story";
@@ -18,25 +33,34 @@ export default async function Overview() {
   try {
     const [stats, runs, workers] = await Promise.all([
       fetchStats(),
-      fetchRuns(10),
+      fetchRuns(50),
       fetchWorkers(),
     ]);
-    data = { stats, runs, workers };
+    data = { stats, allRuns: runs, runs: runs.slice(0, 10), workers };
   } catch (error) {
     return <ErrorState error={error} />;
   }
 
-  const { stats, runs, workers } = data;
+  const { stats, allRuns, runs, workers } = data;
   const live = workers.filter(
     (w) => w.Status === "HEALTHY" || w.Status === "SUSPECT",
   ).length;
   const running = stats.runs_by_status["RUNNING"] ?? 0;
 
+  const experiment = await loadExperiment(allRuns);
+
   // The run a first-time visitor should open. A run that was disrupted and
   // finished anyway is the whole argument in one page; without one, the newest
-  // run is still better than nothing.
+  // run is still better than nothing. The unprotected control also finishes, and
+  // is never the one to hold up as a recovery.
   const headline =
-    runs.find((r) => r.ScenarioName !== "" && r.Status === "SUCCEEDED") ??
+    allRuns.find((r) => r.ScenarioName === PROTECTED_SCENARIO && r.Status === "SUCCEEDED") ??
+    runs.find(
+      (r) =>
+        r.ScenarioName !== "" &&
+        r.ScenarioName !== UNPROTECTED_SCENARIO &&
+        r.Status === "SUCCEEDED",
+    ) ??
     runs.find((r) => r.ScenarioName !== "") ??
     runs[0];
 
@@ -44,7 +68,7 @@ export default async function Overview() {
   // rest of the dashboard reads. If it cannot be loaded the page still stands;
   // it just makes its argument in prose instead of in evidence.
   let example = null;
-  if (headline) {
+  if (headline && !experiment) {
     try {
       const events = await fetchEvents(headline.ID);
       const steps = storyOf(events);
@@ -67,7 +91,11 @@ export default async function Overview() {
           down, and then records whether the system actually recovered.
         </p>
         <p className="hero-actions">
-          {headline ? (
+          {experiment ? (
+            <a className="cta" href="#experiment">
+              See the same crash twice
+            </a>
+          ) : headline ? (
             <Link className="cta" href={`/runs/${headline.ID}`}>
               Explore a real failure
             </Link>
@@ -83,6 +111,30 @@ export default async function Overview() {
           on the command line.
         </p>
       </section>
+
+      {experiment ? (
+        <section id="experiment">
+          <h2>Same crash, two outcomes</h2>
+          <p className="lead">
+            One workflow, run twice. Both times the worker was killed after it
+            charged the customer and before it could acknowledge the task. The
+            only difference is whether the charge went through ReLab&rsquo;s
+            idempotency ledger. Both workflows report success.
+          </p>
+          <Experiment recorded={experiment} />
+          <p className="note">
+            Recorded, not simulated: <code>#n</code> is a sequence number in
+            that run&rsquo;s journal and <code>sink</code> is a row the payment
+            provider kept. The provider is a stand-in that counts every charge
+            it is sent, separately from the ledger, and no money is involved.
+            Playback is paced for reading; the offsets are the recorded ones.
+            Reproduce it with <code>relab demo</code>.
+          </p>
+        </section>
+      ) : null}
+
+      {/* Slot: the crash-point matrix goes here, directly under the experiment
+          it generalises. */}
 
       {example && headline ? (
         <section>
@@ -191,8 +243,10 @@ export default async function Overview() {
                 — <Link href="/glossary">the glossary says where</Link>.
               </li>
               <li>
-                <b>Authenticated.</b> v1 has no API authentication, so nothing
-                here should be exposed to a network you do not control.
+                <b>Multi-user.</b> The API takes shared bearer tokens in two
+                roles, and refuses a non-loopback address without them unless
+                told to. There are no accounts, no sessions, no expiry and no
+                audit trail.
               </li>
             </ul>
           </div>
@@ -370,6 +424,30 @@ export default async function Overview() {
       </section>
     </>
   );
+}
+
+/**
+ * The newest pair of runs that make up the experiment, or null when there is
+ * not a complete one: a recording that predates it, or a control plane nobody
+ * has run `relab demo` against.
+ */
+async function loadExperiment(runs: Run[]) {
+  const load = async (scenario: string): Promise<RecordedRun | null> => {
+    const run = runs.find((r) => r.ScenarioName === scenario && r.Status === "SUCCEEDED");
+    if (!run) return null;
+    const [events, effects] = await Promise.all([fetchEvents(run.ID), fetchEffects(run.ID)]);
+    return effects ? { run, events, effects } : null;
+  };
+  try {
+    const [guarded, direct] = await Promise.all([
+      load(PROTECTED_SCENARIO),
+      load(UNPROTECTED_SCENARIO),
+    ]);
+    return guarded && direct ? buildExperiment(guarded, direct) : null;
+  } catch {
+    // The rest of the page stands without it.
+    return null;
+  }
 }
 
 /**

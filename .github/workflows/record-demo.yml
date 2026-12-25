@@ -1,0 +1,63 @@
+name: record demo
+
+# Makes the recording the public dashboard serves, from a clean checkout, on the
+# platform where a worker crash is a real SIGKILL. It uploads the result and
+# commits nothing: a person looks at the recording before it is published.
+# docs/deployment.md says how to bring it into the repository.
+on:
+  workflow_dispatch:
+  push:
+    branches: [portfolio/showcase]
+    paths:
+      - scripts/record-demo.sh
+      - .github/workflows/record-demo.yml
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: "1.25"
+
+jobs:
+  record:
+    name: record the demo snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: relab
+          POSTGRES_PASSWORD: relab
+          POSTGRES_DB: relab
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U relab"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      # A database that exists only for this job, so the recording can contain
+      # nothing but what the script put there.
+      RELAB_DSN: postgres://relab:relab@localhost:5432/relab?sslmode=disable
+    steps:
+      # The whole history, because the recording names its build with
+      # `git describe`.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+
+      - name: Record
+        run: bash scripts/record-demo.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-snapshot
+          path: web/src/demo/snapshot.json
+          if-no-files-found: error

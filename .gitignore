@@ -48,3 +48,7 @@ relab-failures/
 !web/**/*.key.ts
 id_rsa*
 *credentials*.json
+
+# Dashboard tests
+/web/test-results/
+/web/playwright-report/

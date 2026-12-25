@@ -124,8 +124,8 @@ into SQL anywhere in the codebase, and no ORM or query builder to hide one.
 
 The two places SQL is assembled as a string are:
 1. Column lists, which are compile-time constants in the package that owns them.
-2. Database names in `internal/testsupport`, which are generated from a counter
-   and a timestamp — never from test input — and quoted with `quoteIdent`.
+2. Database names in `internal/testsupport`, which are generated from a random
+   UUID — never from test input — and quoted with `quoteIdent`.
    Identifiers cannot be parameterised, so DDL that names a database has to
    build a string.
 
@@ -279,7 +279,8 @@ a viewer token on its server side and send it as a bearer credential. The
 browser must never receive that token. See `docs/deployment.md` §7.
 
 The recording is an export of runs from a scratch database created by
-`scripts/record-demo.sh`. It contains workflow definitions, event payloads and
+`scripts/record-demo.sh`; the public one is made in CI, in a database that exists
+only for that job. It contains workflow definitions, event payloads and
 handler output from the shipped examples, and nothing else. Regenerate it
 against a database that holds anything you would not publish, and you will
 publish it.
@@ -290,8 +291,9 @@ publish it.
 - No secrets in the image or in `docker-compose.yml` beyond the local
   development password `relab`, which is a development credential and is
   documented as one. **Change it for anything that is not a laptop.**
-- The compose stack publishes 5432 to the host for convenience. Remove that
-  mapping for anything shared.
+- The compose stack publishes its ports on `127.0.0.1` only. Its database password
+  is public and its API has no tokens, so publishing either more widely means
+  changing both first.
 
 ## Incident response
 

@@ -35,7 +35,11 @@ individually on purpose: `docker compose kill worker-2` is the project's demo.
 The dashboard lives in `web/` and is a separate Node project:
 
 ```bash
-cd web && npm install && npm run dev
+cd web && npm ci && npm run dev
+
+# Its tests run against the built dashboard.
+npx playwright install chromium
+npm run build && npm test
 ```
 
 With no `RELAB_API_URL` set it serves a recording of real runs, so you can work

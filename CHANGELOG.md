@@ -101,8 +101,34 @@ each such change is listed here:
 - `.codex/` orchestration configuration for the agents developing this
   repository, described in `docs/orchestration.md`.
 
+- **Same crash, two outcomes.** `relab demo` runs one workflow twice and kills the
+  worker at the same point both times. Charging through `TaskContext.Do` yields
+  one charge; charging directly yields two, and `duplicate_effects` fails. The
+  dashboard's landing page shows the two recorded runs side by side.
+- `TaskContext.DoUnprotected`: performs an effect outside the ledger and reports
+  that it did, so the duplicates it causes are measured.
+- `expect_failures` in a scenario names the assertions it is supposed to fail.
+  `relab test` still exits non-zero.
+- `GET /api/v1/runs/{id}/effects`: each execution of an effect, and what the
+  payment stand-in counted.
+- Migration 003 adds `effect_executions` and `payment_sink_charges`.
+- `docker compose run --rm --build demo`, against a database of its own.
+- CI jobs for the process suite, the dashboard and a Windows build, and a
+  workflow that records the public demo from a clean checkout.
+- `docs/reference.md`: the CLI, SDK, scenario and release sections, moved out of
+  the README.
+
 ### Fixed
 
+- `duplicate_effects` was inferred by comparing attempts with ledger rows, so it
+  could blame an attempt that never reached its effect and miss a repeat inside
+  one. It now counts effect executions.
+- ReLab builds and runs on Windows, where a crash is `TerminateProcess` rather
+  than SIGKILL.
+- Two test processes could generate the same database name.
+- The dashboard accepted an empty page that said more followed, or a reply
+  without `has_more`, and judged a run from part of its journal. Both are errors.
+- A filtered timeline described the rows it hid as missing history.
 - A malformed reply from a configured control plane took every dashboard page
   down with a 500. Response shapes are now checked at the API boundary, and a
   body the dashboard cannot read renders the error state instead — distinguished
@@ -113,7 +139,11 @@ each such change is listed here:
 - Fault draws and retry jitter no longer mix in the run id, so the same seed
   reproduces them in a new run. A seed gives different draws than it did before.
 - Workers claim runs started under a scenario only when started with it.
-
+- `relab demo --json` is now `{protected, unprotected}`, each with `run_id`,
+  `events`, `charges` and `report`.
+- `relab export` adds the build's commit, platform and kill method, and each
+  run's effects.
+- The compose stack publishes its ports on `127.0.0.1` only.
 - The dashboard sends `RELAB_API_TOKEN` as a bearer token when reading a live
   control plane. It is read on the server during rendering and never reaches the
   browser. A 401 is reported as a configuration problem here rather than as a
