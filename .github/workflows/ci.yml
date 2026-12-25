@@ -265,3 +265,15 @@ jobs:
 
       - run: go build ./...
       - run: go vet ./...
+
+  docker-demo:
+    name: the README's Docker command
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the demo as the README says to
+        run: docker compose run --rm --build demo
+      - name: Clean up
+        if: always()
+        run: docker compose down -v
