@@ -364,9 +364,9 @@ type StoredTask struct {
 // event should have been, or the last thing the journal said about the task.
 func Reconcile(events []event.Event, state *RunState, stored Stored) []Divergence {
 	var out []Divergence
-	terminal := (&RunState{Status: stored.Status}).Terminal()
+	endLost := (&RunState{Status: stored.Status}).Terminal() && !state.Terminal()
 	switch {
-	case terminal && !state.Terminal():
+	case endLost:
 		out = append(out, missingTerminal(state.LastSeq+1,
 			fmt.Sprintf("the run row says %s and the journal ends at %d", stored.Status, state.LastSeq)))
 	case stored.EventSeq != state.LastSeq:
@@ -376,7 +376,8 @@ func Reconcile(events []event.Event, state *RunState, stored Stored) []Divergenc
 			Actual:   fmt.Sprint(state.LastSeq),
 		})
 	}
-	if stored.Status != state.Status && terminal == state.Terminal() {
+	// With the end lost the statuses differ because of it, and that is reported.
+	if stored.Status != state.Status && !endLost {
 		out = append(out, Divergence{
 			Seq: state.LastSeq, Category: CategoryTerminalState, Subject: "run",
 			Expected: stored.Status, Actual: state.Status,
@@ -385,6 +386,7 @@ func Reconcile(events []event.Event, state *RunState, stored Stored) []Divergenc
 	}
 
 	last, started := taskEvidence(events)
+	out = append(out, taskMembership(events, state, stored, last)...)
 	for _, row := range stored.Tasks {
 		t, ok := state.Tasks[row.Name]
 		if !ok {
@@ -422,6 +424,45 @@ func Reconcile(events []event.Event, state *RunState, stored Stored) []Divergenc
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Seq < out[j].Seq })
+	return out
+}
+
+// taskMembership compares which tasks there are. A row that has been deleted
+// cannot disagree with anything, and its attempts are deleted along with it, so
+// comparing the rows that are left would find nothing.
+func taskMembership(events []event.Event, state *RunState, stored Stored, last map[string]int64) []Divergence {
+	var out []Divergence
+	rows := map[string]bool{}
+	for _, row := range stored.Tasks {
+		rows[row.Name] = true
+	}
+	for _, name := range state.TaskNames() {
+		if !rows[name] {
+			out = append(out, Divergence{
+				Seq: last[name], Category: CategoryState, Subject: name,
+				Expected: "no row in the tasks table", Actual: state.Tasks[name].Status,
+				Detail: "the journal has a task the tasks table does not",
+			})
+		}
+	}
+	// A task still waiting for its dependencies has a row and no event, so only
+	// the number declared when the run was queued can show that one is missing
+	// or was added.
+	for _, evt := range events {
+		var p event.RunQueuedPayload
+		if evt.Type != event.RunQueued || event.Decode(evt.Payload, &p) != nil {
+			continue
+		}
+		if have := len(stored.Tasks) + len(out); have != p.TaskCount {
+			out = append(out, Divergence{
+				Seq: state.LastSeq, Category: CategoryState, Subject: "run",
+				Expected: fmt.Sprintf("%d rows in the tasks table", len(stored.Tasks)),
+				Actual:   fmt.Sprintf("%d tasks queued at seq %d", p.TaskCount, evt.Seq),
+				Detail:   "the tasks table and the journal disagree about how many tasks there are",
+			})
+		}
+		break
+	}
 	return out
 }
 

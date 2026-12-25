@@ -169,6 +169,21 @@ func TestAuditRunFindsDamageInTheDatabase(t *testing.T) {
 			`DELETE FROM task_attempts WHERE task_id IN
 			   (SELECT id FROM tasks WHERE run_id = $1 AND task_name = 'consume')`,
 			replay.CategoryAttemptCount, -1},
+		{"a task was deleted, and its attempts with it",
+			`DELETE FROM tasks WHERE run_id = $1 AND task_name = 'consume'`,
+			replay.CategoryState, -1},
+		{"a task was added that was never queued",
+			`INSERT INTO tasks (id, run_id, task_name, status, attempt, max_attempts, scheduled_at, idempotency_key)
+			 SELECT gen_random_uuid(), run_id, 'intruder', 'PENDING', 0, 1, now(), 'intruder'
+			 FROM tasks WHERE run_id = $1 AND task_name = 'consume'`,
+			replay.CategoryState, 0},
+		{"an artifact was added for a task that never ran",
+			`INSERT INTO artifacts (id, run_id, task_name, name, sha256, size, content_type)
+			 VALUES (gen_random_uuid(), $1, 'intruder', 'a', repeat('0', 64), 1, 'text/plain')`,
+			replay.CategoryArtifactHash, 0},
+		{"the run row was reopened",
+			`UPDATE runs SET status = 'RUNNING', completed_at = NULL WHERE id = $1`,
+			replay.CategoryTerminalState, 0},
 	} {
 		run := h.start()
 		h.drive(run)
@@ -190,9 +205,12 @@ func TestAuditRunFindsDamageInTheDatabase(t *testing.T) {
 			t.Errorf("%s: the audit reported a match", tc.name)
 			continue
 		}
-		first := report.Divergences[0]
-		if first.Category != tc.category || first.Seq != end+tc.fromEnd {
-			t.Errorf("%s: first finding is %s, want %s at seq %d", tc.name, first, tc.category, end+tc.fromEnd)
+		first, seq := report.Divergences[0], end+tc.fromEnd
+		if tc.category == replay.CategoryArtifactHash {
+			seq = 0 // no event is about an artifact alone
+		}
+		if first.Category != tc.category || first.Seq != seq {
+			t.Errorf("%s: first finding is %s, want %s at seq %d", tc.name, first, tc.category, seq)
 		}
 	}
 }

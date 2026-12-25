@@ -3,6 +3,7 @@ package replay
 import (
 	"context"
 	"fmt"
+	"sort"
 
 	"github.com/google/uuid"
 
@@ -133,9 +134,20 @@ func StoredArtifacts(ctx context.Context, conn store.Conn, runID uuid.UUID) (map
 // VerifyArtifacts compares the artifacts the journal describes against the rows
 // in the artifacts table, and returns the divergences.
 func VerifyArtifacts(state *RunState, stored map[string][]Artifact) []Divergence {
+	names := state.TaskNames()
+	for name := range stored {
+		if _, known := state.Tasks[name]; !known {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+
 	var out []Divergence
-	for _, name := range state.TaskNames() {
-		fromJournal := &TaskState{Name: name, Artifacts: state.Tasks[name].Artifacts}
+	for _, name := range names {
+		fromJournal := &TaskState{Name: name}
+		if task, known := state.Tasks[name]; known {
+			fromJournal.Artifacts = task.Artifacts
+		}
 		fromTable := &TaskState{Name: name, Artifacts: stored[name]}
 		report := &Report{}
 		compareArtifacts(report, name, fromJournal, fromTable)
