@@ -123,7 +123,7 @@ export interface EffectExecution {
   TaskName: string;
   Attempt: number;
   Protected: boolean;
-  Status: "STARTED" | "PERFORMED" | "FAILED";
+  Status: "STARTED" | "PERFORMED" | "FAILED" | "DEDUPLICATED";
   StartedAt: string;
 }
 

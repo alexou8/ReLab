@@ -210,7 +210,8 @@ export default async function RunDetail({
           <h2>Effects</h2>
           <p className="detail note">
             One row for each time an effect ran. Two rows with the same name in
-            the same task are one effect performed twice.
+            the same task are one effect performed twice, unless one of them is
+            FAILED, or DEDUPLICATED because the receiver recognised the repeat.
           </p>
           <div className="table-scroll">
             <table>
