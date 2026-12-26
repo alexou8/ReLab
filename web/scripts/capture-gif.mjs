@@ -3,9 +3,9 @@
  *
  *   npm --prefix web run capture
  *
- * It builds the dashboard, serves the committed recording, presses "Replay the
- * crash" in Chromium and writes what the browser showed, at the speed it showed
- * it, to docs/media/same-crash-two-outcomes.gif. The first time, it also swaps
+ * It builds the dashboard, serves the committed recording, holds the finished
+ * comparison, presses "Replay the crash" in Chromium and writes what the browser
+ * showed, at the speed it showed it, to docs/media/same-crash-two-outcomes.gif. The first time, it also swaps
  * the placeholder in README.md for the image.
  *
  * Needs ffmpeg on PATH and `npx playwright install chromium`. To try it on a
@@ -58,6 +58,12 @@ try {
     return { x: box.x + scrollX, y: box.y + scrollY, width: box.width, height: box.height };
   });
 
+  // The page opens on the finished comparison, and so does the GIF: its first
+  // frame is all that some readers see.
+  const OPEN_S = 2;
+  const opening = path.join(frames, "opening.png");
+  await page.screenshot({ path: opening, clip, fullPage: true });
+
   await page.getByRole("button", { name: "Replay the crash" }).click();
   const shots = [];
   for (let reached = 0; ; ) {
@@ -71,10 +77,14 @@ try {
 
   // Each frame lasts until the next was taken; the outcome is held to be read.
   const HOLD_S = 3;
-  const list = shots.map(({ file, at }, i) => {
-    const seconds = i + 1 < shots.length ? (shots[i + 1].at - at) / 1000 : 0.1;
-    return `file '${file.replaceAll("\\", "/")}'\nduration ${seconds.toFixed(3)}`;
-  });
+  const lasting = (file, seconds) =>
+    `file '${file.replaceAll("\\", "/")}'\nduration ${seconds.toFixed(3)}`;
+  const list = [
+    lasting(opening, OPEN_S),
+    ...shots.map(({ file, at }, i) =>
+      lasting(file, i + 1 < shots.length ? (shots[i + 1].at - at) / 1000 : 0.1),
+    ),
+  ];
   const listFile = path.join(frames, "frames.txt");
   writeFileSync(listFile, list.join("\n"));
 
@@ -87,7 +97,7 @@ try {
 
   const { size } = statSync(out);
   if (size > MAX_BYTES) throw new Error(`${out} is ${size} bytes, over the 4 MB limit`);
-  const played = (shots.at(-1).at - shots[0].at) / 1000 + HOLD_S;
+  const played = (shots.at(-1).at - shots[0].at) / 1000 + OPEN_S + HOLD_S;
   console.log(`wrote ${out}: ${(size / 1024).toFixed(0)} KB, ${played.toFixed(1)} s, ${Math.round(clip.width)}x${Math.round(clip.height)}`);
 
   if (out === COMMITTED) {
