@@ -408,7 +408,8 @@ simply sweeps again. A run that is busy, or cannot be recovered, does not keep a
 sweep from the others.
 
 *Tested by:* `TestCoordinatorRestartResumesFromTheDatabase`, which discards the
-engine mid-run and builds a new one against the same database.
+engine mid-run and builds a new one against the same database, and
+`TestARunThatCannotBeRecoveredDoesNotStopTheSweep`.
 
 ---
 

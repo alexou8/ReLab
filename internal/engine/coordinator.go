@@ -60,9 +60,9 @@ func (c *Coordinator) Run(ctx context.Context) error {
 				}
 				// A failed sweep is retried on the next tick. Exiting would
 				// stop recovery entirely, which is strictly worse than a sweep
-				// that failed once.
+				// that failed once. What it did get done still counts: one run
+				// that cannot be recovered does not keep the others from it.
 				c.log.ErrorContext(ctx, "reaper sweep failed", "error", err)
-				continue
 			}
 			metrics, _ := telemetry.Meter()
 			metrics.RecordLeaseExpiration(ctx, int64(result.LeasesExpired))

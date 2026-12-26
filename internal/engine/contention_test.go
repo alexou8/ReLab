@@ -420,3 +420,29 @@ func TestAWorkerIsNotWrittenOffInTheMiddleOfAClaim(t *testing.T) {
 		t.Error("a lost worker holds a lease")
 	}
 }
+
+// TestARunThatCannotBeRecoveredDoesNotStopTheSweep: the definition of the oldest
+// run was modified outside ReLab, which is an error each time the run is looked
+// at. The sweep used to end there, and nothing younger was ever recovered.
+func TestARunThatCannotBeRecoveredDoesNotStopTheSweep(t *testing.T) {
+	f := newTimedFixture(t, oneStepYAML, map[string]sdk.Handler{"ok": okHandler}, slowTiming())
+	broken, sound := f.start(engine.CreateRunOptions{}).ID, f.start(engine.CreateRunOptions{}).ID
+	for _, run := range []uuid.UUID{broken, sound} {
+		f.claimOne(mustRegisterWorker(t, f.eng, "gone"), engine.Run{ID: run})
+	}
+	f.exec(`UPDATE tasks SET lease_expires_at = now() - interval '1 minute' WHERE run_id = $1`, broken)
+	f.exec(`UPDATE tasks SET lease_expires_at = now() - interval '1 second' WHERE run_id = $1`, sound)
+	f.exec(`WITH modified AS (
+			INSERT INTO workflows (id, name, version, definition_yaml, definition_hash)
+			SELECT gen_random_uuid(), name || '-modified', version, definition_yaml, reverse(definition_hash)
+			FROM workflows WHERE id = $2 RETURNING id
+		) UPDATE runs SET workflow_id = (SELECT id FROM modified) WHERE id = $1`, broken, f.wf.ID)
+
+	result, err := f.eng.Reap(f.ctx)
+	if err == nil {
+		t.Error("the sweep said nothing about the run it could not recover")
+	}
+	if status := f.taskOf(sound).Status; status != engine.TaskReady || result.TasksRequeued != 1 {
+		t.Errorf("the other run's task is %s and %d were requeued, want READY and 1", status, result.TasksRequeued)
+	}
+}
