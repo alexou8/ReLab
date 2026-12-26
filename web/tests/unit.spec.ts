@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { RunEvent, RunStatus } from "../src/lib/api";
 import { evidenceOf } from "../src/lib/events";
-import { buildExperiment } from "../src/lib/experiment";
+import { buildExperiment, pairOf } from "../src/lib/experiment";
 import { type JournalPage, missingSeqs, readJournal, runThenJournal } from "../src/lib/journal";
 import { describe as inWords, findCase, readExplorations } from "../src/lib/exploration";
 import { invitationFor } from "../src/lib/invitation";
@@ -109,6 +109,25 @@ test.describe("the two-outcome experiment", () => {
       ["#10", "SIDE_EFFECT_SKIPPED"],
       ["sink", "charge 2"],
     ]);
+  });
+
+  test("compares the two runs of one demo, and no others", () => {
+    const run = (half: () => ReturnType<typeof guarded>, ID: string, CorrelationID: string, Status: RunStatus = "SUCCEEDED") =>
+      ({ ...half().run, ID, CorrelationID, Status });
+    const ids = (runs: ReturnType<typeof run>[]) => pairOf(runs)?.map((r) => r.ID) ?? null;
+    // Newest first, as the API lists them. The last demo was interrupted between
+    // its halves, and the one before lost its second.
+    const history = [
+      run(guarded, "g3", "demo-3"),
+      run(direct, "d2", "demo-2", "CANCELLED"),
+      run(guarded, "g2", "demo-2"),
+      run(direct, "d1", "demo-1"),
+      run(guarded, "g1", "demo-1"),
+    ];
+    expect(ids(history)).toEqual(["g1", "d1"]);
+    expect(ids(history.slice(0, 4))).toBeNull();
+    // Two runs that say nothing about where they come from are not a pair.
+    expect(ids([run(direct, "d", ""), run(guarded, "g", "")])).toBeNull();
   });
 
   test("is not shown when either run is missing a piece of it", () => {

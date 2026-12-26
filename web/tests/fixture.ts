@@ -47,6 +47,7 @@ function run(ID: string, ScenarioName: string, EventSeq: number): Run {
     ScenarioName,
     Seed: 1,
     EventSeq,
+    CorrelationID: "demo-fixture",
     FailureReason: "",
     CreatedAt: at(0),
     StartedAt: at(0),

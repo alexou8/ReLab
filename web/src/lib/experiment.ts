@@ -52,6 +52,25 @@ export interface Experiment {
   lanes: [Lane, Lane];
 }
 
+/**
+ * The runs of the newest demo that both of its halves finished, or null.
+ *
+ * `relab demo` gives the two the same correlation id. Without one there is no
+ * telling whether two runs belong together: the newest of each scenario may come
+ * from different days and different builds, and what differs between them would
+ * then not be the one thing the comparison is about.
+ */
+export function pairOf(runs: Run[]): [Run, Run] | null {
+  const finished = (scenario: string) =>
+    runs.filter((r) => r.ScenarioName === scenario && r.Status === "SUCCEEDED" && r.CorrelationID);
+  const direct = finished(UNPROTECTED_SCENARIO);
+  for (const guarded of finished(PROTECTED_SCENARIO)) {
+    const other = direct.find((r) => r.CorrelationID === guarded.CorrelationID);
+    if (other) return [guarded, other];
+  }
+  return null;
+}
+
 export function buildExperiment(
   guarded: RecordedRun,
   direct: RecordedRun,

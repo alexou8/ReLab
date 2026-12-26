@@ -11,6 +11,7 @@ import {
 import { evidenceOf, storyOf } from "@/lib/events";
 import {
   buildExperiment,
+  pairOf,
   PROTECTED_SCENARIO,
   UNPROTECTED_SCENARIO,
   type RecordedRun,
@@ -465,22 +466,19 @@ export default async function Overview({
 }
 
 /**
- * The newest pair of runs that make up the experiment, or null when there is
- * not a complete one: a recording that predates it, or a control plane nobody
- * has run `relab demo` against.
+ * The newest demo's two runs as one experiment, or null when there is not a
+ * complete one: a recording that predates it, or a control plane nobody has run
+ * `relab demo` against.
  */
 async function loadExperiment(runs: Run[]) {
-  const load = async (scenario: string): Promise<RecordedRun | null> => {
-    const run = runs.find((r) => r.ScenarioName === scenario && r.Status === "SUCCEEDED");
-    if (!run) return null;
+  const pair = pairOf(runs);
+  if (!pair) return null;
+  const load = async (run: Run): Promise<RecordedRun | null> => {
     const [events, effects] = await Promise.all([fetchEvents(run.ID), fetchEffects(run.ID)]);
     return effects ? { run, events, effects } : null;
   };
   try {
-    const [guarded, direct] = await Promise.all([
-      load(PROTECTED_SCENARIO),
-      load(UNPROTECTED_SCENARIO),
-    ]);
+    const [guarded, direct] = await Promise.all(pair.map(load));
     return guarded && direct ? buildExperiment(guarded, direct) : null;
   } catch {
     // The rest of the page stands without it.

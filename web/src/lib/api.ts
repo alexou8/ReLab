@@ -84,6 +84,8 @@ export interface Run {
   Seed: number;
   /** How many events the run has written. Its last event has this number. */
   EventSeq: number;
+  /** What the run belongs to outside of itself, or "". */
+  CorrelationID: string;
   FailureReason: string;
   CreatedAt: string;
   StartedAt: string | null;
