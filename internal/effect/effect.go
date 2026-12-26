@@ -122,8 +122,13 @@ func (l *Log) Finish(ctx context.Context, id uuid.UUID, status Status) error {
 
 // Summarize counts a run's executions and duplicates.
 func (l *Log) Summarize(ctx context.Context, runID uuid.UUID) (Summary, error) {
+	return Summarize(ctx, l.db.Conn(), runID)
+}
+
+// Summarize is Log.Summarize as part of a transaction.
+func Summarize(ctx context.Context, conn store.Conn, runID uuid.UUID) (Summary, error) {
 	var s Summary
-	err := l.db.Conn().QueryRow(ctx, `
+	err := conn.QueryRow(ctx, `
 		SELECT coalesce(sum(n), 0), coalesce(sum(unresolved), 0), coalesce(sum(n - 1), 0)
 		FROM (
 			SELECT count(*) AS n, count(*) FILTER (WHERE status = 'STARTED') AS unresolved
@@ -140,7 +145,12 @@ func (l *Log) Summarize(ctx context.Context, runID uuid.UUID) (Summary, error) {
 // ForRun returns a run's executions, oldest first: at most limit of them, or
 // every one if limit is 0.
 func (l *Log) ForRun(ctx context.Context, runID uuid.UUID, limit int) ([]Execution, error) {
-	rows, err := l.db.Conn().Query(ctx, `
+	return ForRun(ctx, l.db.Conn(), runID, limit)
+}
+
+// ForRun is Log.ForRun as part of a transaction.
+func ForRun(ctx context.Context, conn store.Conn, runID uuid.UUID, limit int) ([]Execution, error) {
+	rows, err := conn.Query(ctx, `
 		SELECT id, run_id, task_name, effect_key, attempt, worker_id, protected, status,
 		       started_at, finished_at
 		FROM effect_executions

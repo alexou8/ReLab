@@ -69,7 +69,12 @@ func (p *Provider) ChargeOnce(ctx context.Context, key string, c Charge) (repeat
 
 // ForRun returns the charges a run made, oldest first, up to limit.
 func (p *Provider) ForRun(ctx context.Context, runID uuid.UUID, limit int) ([]Charge, error) {
-	rows, err := p.db.Conn().Query(ctx, `
+	return ForRun(ctx, p.db.Conn(), runID, limit)
+}
+
+// ForRun is Provider.ForRun as part of a transaction.
+func ForRun(ctx context.Context, conn store.Conn, runID uuid.UUID, limit int) ([]Charge, error) {
+	rows, err := conn.Query(ctx, `
 		SELECT id, run_id, task_name, effect_key, attempt, charged_at
 		FROM payment_sink_charges
 		WHERE run_id = $1

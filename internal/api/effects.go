@@ -25,23 +25,26 @@ type RunEffects struct {
 	HasMore bool `json:"has_more"`
 }
 
-// LoadRunEffects reads a run's effects, at most limit of each kind.
+// LoadRunEffects reads a run's effects, at most limit of each kind, all as of one
+// moment. The run may be going on, and an effect counted in the summary and
+// missing from the list, or in one instrument and not yet in the other, looks
+// like the disagreement they are there to show.
 func LoadRunEffects(ctx context.Context, db *store.DB, runID uuid.UUID, limit int) (RunEffects, error) {
-	log := effect.NewLog(db)
-	summary, err := log.Summarize(ctx, runID)
+	var out RunEffects
+	err := db.Snapshot(ctx, func(ctx context.Context, tx store.Conn) (err error) {
+		if out.Summary, err = effect.Summarize(ctx, tx, runID); err != nil {
+			return err
+		}
+		// One past the limit, so a full page and a cut-off one can be told apart.
+		if out.Executions, err = effect.ForRun(ctx, tx, runID, limit+1); err != nil {
+			return err
+		}
+		out.Charges, err = sink.ForRun(ctx, tx, runID, limit+1)
+		return err
+	})
 	if err != nil {
 		return RunEffects{}, err
 	}
-	// One past the limit, so a full page and a cut-off one can be told apart.
-	executions, err := log.ForRun(ctx, runID, limit+1)
-	if err != nil {
-		return RunEffects{}, err
-	}
-	charges, err := sink.New(db).ForRun(ctx, runID, limit+1)
-	if err != nil {
-		return RunEffects{}, err
-	}
-	out := RunEffects{Summary: summary, Executions: executions, Charges: charges}
 	if len(out.Executions) > limit {
 		out.Executions, out.HasMore = out.Executions[:limit], true
 	}
