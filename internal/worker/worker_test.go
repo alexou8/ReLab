@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -114,6 +115,7 @@ type drained struct {
 	ctx     context.Context
 	db      *store.DB
 	eng     *engine.Engine
+	reg     *sdk.Registry
 	run     engine.Run
 	served  chan error
 	sigterm context.CancelFunc
@@ -128,15 +130,25 @@ var drainTiming = config.Timing{
 
 func newDrained(t *testing.T, handler sdk.Handler, limit time.Duration) *drained {
 	t.Helper()
+	d := prepareDrained(t, drainTiming, handler)
+	d.start(limit)
+	return d
+}
+
+// prepareDrained has the run and the coordinator, and leaves it to the test when
+// to start the worker.
+func prepareDrained(t *testing.T, timing config.Timing, handler sdk.Handler) *drained {
+	t.Helper()
 	ctx, stop := context.WithTimeout(context.Background(), 30*time.Second)
 	t.Cleanup(stop)
 	quiet := slog.New(slog.DiscardHandler)
 	d := &drained{t: t, ctx: ctx, db: testsupport.DB(t), served: make(chan error, 1)}
 	var err error
-	if d.eng, err = engine.New(d.db, engine.Options{Timing: drainTiming, Logger: quiet}); err != nil {
+	if d.eng, err = engine.New(d.db, engine.Options{Timing: timing, Logger: quiet}); err != nil {
 		t.Fatal(err)
 	}
 	reg := sdk.NewRegistry()
+	d.reg = reg
 	reg.MustHandle("work", handler)
 	def, err := workflow.Parse([]byte("name: drained\nversion: 1\nsteps:\n"+
 		"  - {name: work, handler: work, retry: {max_attempts: 1}}\n"), reg.Set())
@@ -150,15 +162,73 @@ func newDrained(t *testing.T, handler sdk.Handler, limit time.Duration) *drained
 	if d.run, err = d.eng.CreateRun(ctx, wf, def, engine.CreateRunOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	serving, sigterm := context.WithCancel(ctx)
-	d.sigterm = sigterm
 	go func() { _ = engine.NewCoordinator(d.eng, quiet).Run(ctx) }()
+	return d
+}
+
+func (d *drained) start(limit time.Duration) {
+	var serving context.Context
+	serving, d.sigterm = context.WithCancel(d.ctx)
 	go func() {
-		d.served <- worker.Serve(serving, d.eng, reg, worker.Options{
-			Concurrency: 1, PollInterval: 20 * time.Millisecond, DrainTimeout: limit, Logger: quiet,
+		d.served <- worker.Serve(serving, d.eng, d.reg, worker.Options{
+			Concurrency: 1, PollInterval: 20 * time.Millisecond, DrainTimeout: limit,
+			Logger: slog.New(slog.DiscardHandler),
 		})
 	}()
-	return d
+}
+
+// hold locks the run until release is called.
+func (d *drained) hold() (release func()) {
+	d.t.Helper()
+	held, stop, freed := make(chan error, 1), make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(freed)
+		_ = d.db.InTx(d.ctx, func(ctx context.Context, tx store.Conn) error {
+			_, err := tx.Exec(ctx, `SELECT 1 FROM runs WHERE id = $1 FOR UPDATE`, d.run.ID)
+			held <- err
+			<-stop
+			return err
+		})
+	}()
+	release = sync.OnceFunc(func() { close(stop); <-freed })
+	d.t.Cleanup(release)
+	if err := <-held; err != nil {
+		d.t.Fatal(err)
+	}
+	return release
+}
+
+// waitForAClaim returns once a session is waiting for the lock on a run. Only the
+// claim can be: there is nothing yet to renew, complete or recover.
+func (d *drained) waitForAClaim() {
+	d.t.Helper()
+	for {
+		var waiting bool
+		if err := d.db.Conn().QueryRow(d.ctx, `
+			SELECT EXISTS (
+				SELECT 1 FROM pg_stat_activity
+				WHERE datname = current_database() AND wait_event_type = 'Lock'
+				  AND query LIKE '%FROM runs WHERE id%FOR NO KEY UPDATE%'
+			)`).Scan(&waiting); err != nil {
+			d.t.Fatalf("no claim ever waited: %v", err)
+		}
+		if waiting {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// returned waits for Serve to return and fails the test if it takes too long.
+func (d *drained) returned(limit time.Duration) error {
+	d.t.Helper()
+	select {
+	case err := <-d.served:
+		return err
+	case <-time.After(limit):
+		d.t.Fatalf("the worker had not left %s after it was told to", limit)
+		return nil
+	}
 }
 
 // journal returns what happened in the run, and how it stands.
@@ -218,26 +288,20 @@ func TestAStoppingWorkerKeepsWhatItIsExecuting(t *testing.T) {
 // one that was would have used up the task's only attempt.
 func TestAClaimUnderWayIsExecuted(t *testing.T) {
 	var deliveries atomic.Int32
-	hold, held := make(chan struct{}), make(chan struct{})
-	d := newDrained(t, func(context.Context, *sdk.TaskContext) (any, error) {
+	d := prepareDrained(t, drainTiming, func(context.Context, *sdk.TaskContext) (any, error) {
 		deliveries.Add(1)
 		return "done", nil
-	}, 0)
-	// The worker may have been quicker. Then there is no claim to interrupt, and
-	// the rest holds all the same.
-	go func() {
-		_ = d.db.InTx(d.ctx, func(ctx context.Context, tx store.Conn) error {
-			_, err := tx.Exec(ctx, `SELECT 1 FROM runs WHERE id = $1 FOR UPDATE`, d.run.ID)
-			close(held)
-			<-hold
-			return err
-		})
-	}()
-	<-held
-	time.Sleep(100 * time.Millisecond)
+	})
+	release := d.hold()
+	d.start(0)
+	d.waitForAClaim()
 	d.sigterm()
-	time.Sleep(100 * time.Millisecond)
-	close(hold)
+	// Seen again, so it was not the signal that ended the wait.
+	d.waitForAClaim()
+	if n := deliveries.Load(); n != 0 {
+		t.Fatalf("%d deliveries from a run that is locked", n)
+	}
+	release()
 	if err := <-d.served; err != nil {
 		t.Errorf("Serve returned %v", err)
 	}
@@ -281,5 +345,97 @@ func TestTheDrainTimeoutEndsTheWait(t *testing.T) {
 				t.Errorf("the task was not released: %v", types)
 			}
 		})
+	}
+}
+
+// TestTheDrainTimeoutCountsFromTheRequest has the worker told to stop while it is
+// waiting to be given a task. The wait and the task share one timeout, or the
+// process that was given so long to leave is killed in the middle of it.
+func TestTheDrainTimeoutCountsFromTheRequest(t *testing.T) {
+	const limit = time.Second
+	timing := drainTiming
+	timing.LeaseDuration = 5 * time.Second
+	t.Run("the claim never ends", func(t *testing.T) {
+		d := prepareDrained(t, timing, func(context.Context, *sdk.TaskContext) (any, error) { return "done", nil })
+		d.hold()
+		d.start(limit)
+		d.waitForAClaim()
+		d.sigterm()
+		if err := d.returned(3 * limit); err != nil {
+			t.Errorf("Serve returned %v", err)
+		}
+	})
+	t.Run("the claim takes most of it", func(t *testing.T) {
+		cancelled := make(chan time.Time, 1)
+		d := prepareDrained(t, timing, func(ctx context.Context, _ *sdk.TaskContext) (any, error) {
+			<-ctx.Done()
+			cancelled <- time.Now()
+			return nil, ctx.Err()
+		})
+		release := d.hold()
+		d.start(limit)
+		d.waitForAClaim()
+		d.sigterm()
+		told := time.Now()
+		time.Sleep(limit * 7 / 10)
+		release()
+		select {
+		case at := <-cancelled:
+			if took := at.Sub(told); took > limit*14/10 {
+				t.Errorf("the handler was cancelled %s after the request, want %s", took, limit)
+			}
+		case <-time.After(5 * limit):
+			t.Error("the handler was never cancelled")
+		}
+	})
+}
+
+// TestAStuckHandlerDoesNotKeepAWorkerForever: no drain timeout means that a task
+// has as long as its own timeout allows, not that a handler which ignores that
+// too is waited for, and its lease renewed, until someone kills the process.
+func TestAStuckHandlerDoesNotKeepAWorkerForever(t *testing.T) {
+	timing := drainTiming
+	timing.TaskTimeout = 500 * time.Millisecond
+	started, release := make(chan struct{}), make(chan struct{})
+	defer close(release)
+	d := prepareDrained(t, timing, func(context.Context, *sdk.TaskContext) (any, error) {
+		close(started)
+		<-release
+		return nil, errors.New("too late")
+	})
+	d.start(0)
+	<-started
+	d.sigterm()
+	if err := d.returned(timing.TaskTimeout + 2*timing.LeaseDuration + 3*time.Second); !errors.Is(err, worker.ErrStillExecuting) {
+		t.Errorf("Serve returned %v, want ErrStillExecuting", err)
+	}
+	if types, _ := d.journal(); !slices.Contains(types, event.WorkerLost) {
+		t.Errorf("the task was not released: %v", types)
+	}
+}
+
+// TestALostWorkerDoesNotComeBackWhileItsHandlerRuns: the handler takes no notice of
+// being cancelled. A new worker in the same process could be given the very task it
+// is busy with, and nobody outside would learn that the process has to go.
+func TestALostWorkerDoesNotComeBackWhileItsHandlerRuns(t *testing.T) {
+	started, release := make(chan struct{}, 10), make(chan struct{})
+	defer close(release)
+	d := newDrained(t, func(context.Context, *sdk.TaskContext) (any, error) {
+		started <- struct{}{}
+		<-release
+		return nil, errors.New("too late")
+	}, 0)
+	defer d.sigterm()
+	<-started
+	if _, err := d.db.Conn().Exec(d.ctx, `UPDATE workers SET status = 'LOST'`); err != nil {
+		t.Fatal(err)
+	}
+	err := d.returned(drainTiming.LeaseDuration + 5*time.Second)
+	if !errors.Is(err, worker.ErrStillExecuting) || !errors.Is(err, engine.ErrWorkerLost) {
+		t.Errorf("Serve returned %v, want ErrStillExecuting and ErrWorkerLost", err)
+	}
+	workers, err := d.eng.ListWorkers(d.ctx)
+	if err != nil || len(workers) != 1 {
+		t.Errorf("%d workers were registered (%v), want 1", len(workers), err)
 	}
 }

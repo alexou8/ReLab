@@ -30,8 +30,9 @@ type Options struct {
 	// PollInterval is how long to wait after finding no work. Claiming is a
 	// database round trip, so an idle fleet polling too eagerly is pure load.
 	PollInterval time.Duration
-	// DrainTimeout is how long a worker that has been told to stop lets the
-	// tasks in flight go on. Zero sets no limit but each task's own timeout.
+	// DrainTimeout is how long a worker lets the tasks in flight go on, counted
+	// from when it was told to stop. Zero sets no limit but each task's own
+	// timeout.
 	DrainTimeout time.Duration
 	Logger       *slog.Logger
 	// Faults, when set, injects the scenario a run was started under. A plain
@@ -61,7 +62,7 @@ type Worker struct {
 const retireTimeout = 5 * time.Second
 
 // lastClaimTimeout bounds a claim that was under way when the worker was told to
-// stop.
+// stop, if the drain timeout does not end it earlier.
 const lastClaimTimeout = 5 * time.Second
 
 // New registers a worker and returns it ready to run.
@@ -126,7 +127,9 @@ func Serve(ctx context.Context, eng *engine.Engine, reg *sdk.Registry, opts Opti
 		if err != nil {
 			return err
 		}
-		if err := w.Run(ctx); !errors.Is(err, engine.ErrWorkerLost) {
+		// Not while the old one is still at it: the new one could be handed the
+		// very task its handler is busy with.
+		if err := w.Run(ctx); !errors.Is(err, engine.ErrWorkerLost) || errors.Is(err, ErrStillExecuting) {
 			return err
 		}
 		w.log.WarnContext(ctx, "registering again as a new worker")
@@ -148,6 +151,10 @@ var ErrStillExecuting = errors.New("a handler is ignoring its cancelled context"
 // waited for as long as it was told to.
 var ErrDrainTimeout = errors.New("the worker is stopping and its drain timeout has passed")
 
+// ErrOverdue is why a task was cancelled that was still in execution, on a worker
+// that is stopping, a whole lease after its own timeout.
+var ErrOverdue = errors.New("the worker is stopping and the task has outlived its timeout")
+
 // ID returns the worker's identity.
 func (w *Worker) ID() uuid.UUID { return w.id }
 
@@ -160,8 +167,10 @@ func (w *Worker) ID() uuid.UUID { return w.id }
 // leases and reporting itself alive until the tasks in flight are through, or it
 // would lose the ones that take longer than a lease, and the last attempt of one
 // of those would be dead-lettered by an ordinary redeploy. DrainTimeout limits
-// the wait. Tasks still going then, and tasks that were taken back, are cancelled
-// and given one lease duration to stop; ErrStillExecuting says that one did not.
+// the wait, and so does each task's timeout with a lease duration on top. Tasks
+// still going then, and tasks that were taken back, are cancelled and given one
+// lease duration to stop. ErrStillExecuting says that one did not, whatever else
+// happened: the process has to end before anyone else can safely take over.
 func (w *Worker) Run(ctx context.Context) error {
 	w.log.InfoContext(ctx, "worker started",
 		"concurrency", w.opts.Concurrency, "version", w.opts.Version)
@@ -181,14 +190,30 @@ func (w *Worker) Run(ctx context.Context) error {
 	go func() { defer wg.Done(); w.heartbeatLoop(alive, end) }()
 	go func() { defer wg.Done(); w.renewLoop(alive, end) }()
 
+	// working lasts for as long as there is time for the tasks in flight, a claim
+	// that is under way included. The drain timeout runs from the moment the
+	// worker is told to stop, so that whoever told it can count on the total.
+	working, spent := context.WithCancelCause(alive)
+	defer spent(nil)
+	leave := sync.OnceFunc(func() {
+		if w.opts.DrainTimeout > 0 {
+			time.AfterFunc(w.opts.DrainTimeout, func() { spent(ErrDrainTimeout) })
+		}
+	})
+	defer context.AfterFunc(ctx, leave)()
+
 	running := &sync.WaitGroup{}
-	w.claimLoop(ctx, alive, end, running)
-	err := w.drain(alive, running)
+	w.claimLoop(ctx, working, end, running)
+	leave()
+	err := w.drain(working, running)
 	end(nil)
 	wg.Wait()
 	if cause := context.Cause(alive); errors.Is(cause, engine.ErrWorkerLost) {
 		w.log.ErrorContext(context.WithoutCancel(ctx), "declared lost by the coordinator; stopped",
 			"error", cause)
+		if err != nil {
+			return fmt.Errorf("worker: %w: %w", err, cause)
+		}
 		return fmt.Errorf("worker: %w", cause)
 	}
 
@@ -213,28 +238,29 @@ func (w *Worker) Run(ctx context.Context) error {
 //
 // A worker that abandoned them on SIGTERM would make every ordinary redeploy
 // produce the same recovery events a crash does.
-func (w *Worker) drain(alive context.Context, running *sync.WaitGroup) error {
+func (w *Worker) drain(working context.Context, running *sync.WaitGroup) error {
 	done := make(chan struct{})
 	go func() { defer close(done); running.Wait() }()
 
-	var limit <-chan time.Time
-	if w.opts.DrainTimeout > 0 {
-		timer := time.NewTimer(w.opts.DrainTimeout)
-		defer timer.Stop()
-		limit = timer.C
+	var cause error
+	for cause == nil {
+		select {
+		case <-done:
+			return nil
+		case <-working.Done():
+			// Out of time, or no longer the worker's own, so that nothing they
+			// still do can be recorded.
+			cause = context.Cause(working)
+		case <-time.After(w.untilOverdue()):
+			// Without a drain timeout this is what ends the wait for a handler
+			// that ignores its own.
+			if w.untilOverdue() <= 0 {
+				cause = ErrOverdue
+			}
+		}
 	}
-	cause := ErrDrainTimeout
-	select {
-	case <-done:
-		return nil
-	case <-limit:
-		w.log.WarnContext(alive, "cancelling the tasks in flight", "reason", cause.Error(),
-			"tasks", w.executor.Active())
-	case <-alive.Done():
-		// They are no longer the worker's own, and nothing they still do can be
-		// recorded.
-		cause = context.Cause(alive)
-	}
+	w.log.WarnContext(working, "cancelling the tasks in flight", "reason", cause.Error(),
+		"tasks", w.executor.Active())
 
 	// A handler that ignores this is not waited for longer than its lease would
 	// have lasted. Until then the leases that are left are kept: nobody else
@@ -244,23 +270,35 @@ func (w *Worker) drain(alive context.Context, running *sync.WaitGroup) error {
 	case <-done:
 		return nil
 	case <-time.After(w.timing.LeaseDuration):
-		w.log.WarnContext(alive, ErrStillExecuting.Error(), "tasks", w.executor.Active())
+		w.log.WarnContext(working, ErrStillExecuting.Error(), "tasks", w.executor.Active())
 		return ErrStillExecuting
 	}
 }
 
+// untilOverdue is how long to go on waiting for the tasks in flight before asking
+// again. When it is not positive, all of them have had their time and a lease more,
+// in which to notice and to have their outcome stored.
+func (w *Worker) untilOverdue() time.Duration {
+	due := w.executor.Due()
+	if due.IsZero() {
+		// Between two steps: a task just claimed, or one just finished.
+		return 10 * time.Millisecond
+	}
+	return time.Until(due.Add(w.timing.LeaseDuration))
+}
+
 // claimLoop is the worker's main loop: take as much work as there is capacity
-// for, run it, repeat. It returns when ctx or alive ends, or the run the worker
+// for, run it, repeat. It returns when ctx or working ends, or the run the worker
 // is bound to has, and leaves the tasks it started in running.
-func (w *Worker) claimLoop(ctx, alive context.Context, lost context.CancelCauseFunc, running *sync.WaitGroup) {
+func (w *Worker) claimLoop(ctx, working context.Context, lost context.CancelCauseFunc, running *sync.WaitGroup) {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	defer context.AfterFunc(alive, stop)()
+	defer context.AfterFunc(working, stop)()
 
 	// A claim that is under way when the worker is told to stop is let finish.
 	// Cut off, it might have been committed all the same, and tasks would have
 	// been taken that nobody executes.
-	claiming, giveUp := context.WithCancel(alive)
+	claiming, giveUp := context.WithCancel(working)
 	defer giveUp()
 	defer context.AfterFunc(ctx, func() {
 		select {
