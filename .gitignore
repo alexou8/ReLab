@@ -12,6 +12,9 @@
 *.out
 /coverage.*
 /bench-results/
+# Scenarios `relab explore` writes for what it broke. One worth keeping is moved
+# to where the project keeps its scenarios.
+relab-failures/
 
 # Local environment
 .env
@@ -45,3 +48,7 @@
 !web/**/*.key.ts
 id_rsa*
 *credentials*.json
+
+# Dashboard tests
+/web/test-results/
+/web/playwright-report/

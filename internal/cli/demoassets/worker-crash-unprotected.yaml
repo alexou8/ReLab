@@ -1,0 +1,25 @@
+# The control for worker-crash-effectful.yaml: the same crash at the same
+# boundary, against the same workflow with the charge made outside
+# TaskContext.Do. The run still succeeds and no task is lost. The customer is
+# charged twice.
+#
+# An assertion that has only ever been seen to pass is not evidence, so this
+# scenario exists to fail. `expect_failures` says which assertion must, and the
+# corpus checks that exactly that one did: if the duplicate stopped being
+# detected, this file is what would turn CI red. `relab test` exits non-zero
+# either way.
+name: worker-crash-unprotected
+workflow: effectful-unprotected.yaml
+seed: 1337
+faults:
+  - type: worker-crash
+    target: {task: charge, attempt: 1}
+    at: before-task-ack
+assert:
+  run_status: SUCCEEDED
+  lost_tasks: 0
+  duplicate_effects: 0
+  max_recovery_time_ms: 8000
+  max_retries_per_task: 2
+  faults_injected: 1
+expect_failures: [duplicate_effects]

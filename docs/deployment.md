@@ -54,7 +54,7 @@ reads; it cannot write; it holds no state. Vercel serves it well and costs
 nothing at this size.
 
 **The default deployment has no backend at all.** With `RELAB_API_URL` unset the
-dashboard serves a recording of five real runs, exported from a real database
+dashboard serves a recording of real runs, exported from a real database
 (§4). That is the deployment a reviewer sees, and it is honest about being a
 recording on every page.
 
@@ -76,6 +76,17 @@ docker compose exec api relab run /examples/data-pipeline.yaml --detach
 docker compose kill worker-2          # while it is in flight
 docker compose exec api relab runs list
 ```
+
+The two-outcome experiment on its own, against a database of its own, needs no
+timing by hand:
+
+```bash
+docker compose run --rm --build demo
+docker compose --profile demo down    # afterwards
+```
+
+Every port is published on `127.0.0.1`. The stack has a well-known database
+password and no API tokens, so do not change that without changing both.
 
 The compose stack deliberately compresses the recovery timings — a 6s lease
 rather than 30s — so that a reviewer sees recovery happen rather than waiting
@@ -143,22 +154,52 @@ browser never learns it.
 ## 4. The recording
 
 `web/src/demo/snapshot.json` is the output of `relab export`, produced by
-`scripts/record-demo.sh`:
+`scripts/record-demo.sh`. The same script writes `web/src/demo/explorations.json`,
+which holds what `relab explore --json` printed for the three versions of the
+charging workflow and drives the crash-point matrix. With an empty list there
+the page has no matrix. `web/src/demo/explored-runs.json` is a second
+`relab export`, of the runs behind the cells that did not pass and of what the
+other two workflows did under the same fault (`scripts/explored-runs.mjs` picks
+them). A cell can be opened if its run is in there. The script runs scenarios against a real database with
+real worker processes, SIGKILLs some of them, and exports what the database then
+held, in the shapes the read API serves.
+
+The public recording is made by the `record demo` workflow, never on someone's
+machine. The script refuses a modified checkout, because the recording names the
+commit that made it, and refuses to write the committed file anywhere but Linux,
+because elsewhere a crash is not a SIGKILL. The workflow uploads the file and
+commits nothing. To publish a new one:
 
 ```bash
-RELAB_DSN=postgres://... ./scripts/record-demo.sh
+gh run download <run-id> --name demo-snapshot --dir /tmp/relab-demo
+cp /tmp/relab-demo/{snapshot,explorations,explored-runs}.json web/src/demo/
+npm --prefix web run build && npm --prefix web test
+npm --prefix web run capture          # re-records the README's GIF from it
 ```
 
-It runs five scenarios against a real database with real worker processes —
-including two that SIGKILL a worker — and exports what the database then held,
-in exactly the shapes the read API serves. Regenerating it is one command, which
-is the only way "this is a recording of what happened" stays a checkable claim
-rather than a promise.
+Then look at it, and commit all of it. Run ids change with every recording, so
+link to `/#experiment`, to `/#explore` or to a cell of the matrix rather than to
+a run. A cell's address is its workflow, task, attempt and crash point, as in
+`/?cell=effectful-unprotected/charge/1/before-ack#failure`. An id that has
+already been linked to publicly goes into `RETIRED` in `web/src/lib/demo.ts`,
+which redirects it to the run that shows the same scenario now.
 
-The runs it contains, in the order the dashboard lists them:
+For a private recording to develop against:
+
+```bash
+RELAB_ALLOW_LOCAL=1 OUT=/tmp/snapshot.json RELAB_DSN=postgres://... ./scripts/record-demo.sh
+cd web && RELAB_SNAPSHOT_FILE=/tmp/snapshot.json \
+  RELAB_EXPLORATIONS_FILE=/tmp/explorations.json \
+  RELAB_EXPLORED_RUNS_FILE=/tmp/explored-runs.json npm run dev
+```
+
+The runs the script records, in the order the dashboard lists them. A recording
+made before the experiment existed lacks the first row, and the landing page then
+shows its single recovered run instead:
 
 | Run | What it shows |
 |---|---|
+| `worker-crash-unprotected` | The control: the same crash as the next row, with the charge made outside the ledger. The run succeeds, the customer is charged twice, and `duplicate_effects` **fails** |
 | `worker-crash-after-effect` | A worker killed after performing a side effect but before acknowledging the task. The task recovers on another worker and the effect is **not** repeated |
 | `worker-crash-during-analyze` | A worker killed mid-task. Lease expiry, requeue, completion elsewhere |
 | `duplicate-delivery-on-charge` | The same task delivered twice. The ledger suppresses the second effect |
@@ -230,6 +271,7 @@ Every setting is an environment variable. There is no config file.
 | `RELAB_LOG_FORMAT` | `text` | Use `json` in a deployment |
 | `RELAB_DB_MAX_CONNS` | see `store.DefaultConfig` | Per process. Multiply by process count before comparing with the server's limit |
 | `RELAB_WORKER_CONCURRENCY` | `4` | Tasks in flight per worker |
+| `RELAB_DRAIN_TIMEOUT` | unset | How long a stopping worker waits for its tasks, from when it is told to stop. Unset, each task's own timeout is the limit |
 | `RELAB_OTLP_ENDPOINT` | *(unset)* | Unset disables export. A collector being down never stops a workflow |
 | `RELAB_LEASE_DURATION` | `30s` | |
 | `RELAB_LEASE_RENEW_INTERVAL` | `10s` | Must be ≤ half the lease; enforced at start-up |
@@ -258,10 +300,22 @@ takes that context and returns on it.
 
 - The API stops accepting connections and drains in flight requests, with a 10s
   cap.
-- A worker finishes the tasks it has already started — an ordinary redeploy
-  should not produce the same events a crash does — then records itself
-  `STOPPED` and releases any lease it still holds.
+- A worker claims nothing more and finishes the tasks it has, renewing their
+  leases meanwhile, so an ordinary redeploy does not produce the events a crash
+  does. Then it records itself `STOPPED` and releases any lease it still holds.
 - Telemetry flushes on the way out.
+
+**Give the worker time.** Whatever stops it will kill it if it takes too long:
+Docker after 10 seconds, Kubernetes after 30, unless told otherwise with
+`stop_grace_period` or `terminationGracePeriodSeconds`. Set that above the longest
+step timeout. Where it cannot be, set `RELAB_DRAIN_TIMEOUT` below it by at least a
+lease: the worker then cancels what is left and hands it back at once, and that
+counts as one of the task's attempts.
+
+**A worker that exits with an error should be started again.** It does so when one
+of its handlers would not stop, after a shutdown or after the worker was declared
+lost. The process has to end before that task can safely run elsewhere, and only a
+supervisor can put another in its place.
 
 None of this is load-bearing. A worker that is killed says nothing, and its
 tasks come back through lease expiry, which is the path that has to work when a
@@ -356,7 +410,7 @@ one.
 - **`/readyz` reports schema equality, not correctness.** A database whose
   schema matches but whose data was hand-edited passes.
 - **Multiple control planes are supported and untested at scale.** The sweep
-  divides work with `SKIP LOCKED`, so several are correct; the benchmarks in
+  locks each run before it recovers it, so several are correct; the benchmarks in
   `docs/benchmarks.md` were measured with one.
 - **The recording ages.** It is regenerated by running the script, not
   automatically, so its timestamps are the date it was last made.

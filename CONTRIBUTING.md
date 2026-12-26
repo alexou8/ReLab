@@ -15,7 +15,7 @@ it towards being one needs that conversation first, in an issue.
 
 ## Getting a working checkout
 
-Go 1.25+ and PostgreSQL 16+, or Docker.
+Go 1.26+ and PostgreSQL 16+, or Docker.
 
 ```bash
 git clone https://github.com/alexou8/relab
@@ -35,7 +35,11 @@ individually on purpose: `docker compose kill worker-2` is the project's demo.
 The dashboard lives in `web/` and is a separate Node project:
 
 ```bash
-cd web && npm install && npm run dev
+cd web && npm ci && npm run dev
+
+# Its tests run against the built dashboard.
+npx playwright install chromium
+npm run build && npm test
 ```
 
 With no `RELAB_API_URL` set it serves a recording of real runs, so you can work
@@ -105,7 +109,7 @@ in `examples/scenarios/`, which CI discovers automatically.
 
 Database changes add a numbered migration and never edit a released one — the
 checksum recorded at apply time is compared on every start-up, and an edited
-file fails the whole fleet loudly. `DATA.md` is updated in the same commit.
+file fails the whole fleet loudly. `docs/schema.md` is updated in the same commit.
 
 ## Commits and pull requests
 
@@ -115,7 +119,7 @@ why the fix is right. The most useful commits in this history are the ones that
 do.
 
 A pull request should be one cohesive change. Update the documentation in the
-same change as the behaviour — `DATA.md`, `ARCHITECTURE.md`, `SECURITY.md` and
+same change as the behaviour — `docs/schema.md`, `docs/architecture.md`, `SECURITY.md` and
 `docs/reliability.md` are the product's argument, and drift in them is worse
 here than in most projects.
 

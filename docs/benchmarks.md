@@ -21,6 +21,11 @@ numbers as a shape, not a ceiling: the interesting result is how throughput and
 recovery latency respond to worker count and fault rate, not the absolute
 figures.
 
+They are older than the current build. Since then every transaction locks its run
+before the run's tasks and reads the time from the database, which adds round
+trips to each task. Expect less throughput than the table shows; it has not been
+measured again on this container.
+
 ## Methodology
 
 - Workflow: `examples/data-pipeline.yaml` — four steps, strictly linear, so

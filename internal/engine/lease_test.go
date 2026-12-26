@@ -204,8 +204,16 @@ func TestLeaseExpiryRequeuesTheTask(t *testing.T) {
 	assertContains(t, types, event.TaskLeaseExpired, event.TaskRequeued)
 
 	// A live worker now finishes the run, which is the whole point of the
-	// requeue: recovery has to actually recover.
-	final := f.drive(run)
+	// requeue: recovery has to actually recover. It registers now, because one that
+	// had been idle all this time would by rights be declared lost as well.
+	live, err := engine.NewLocalRunner(f.ctx, f.eng, f.reg, discardLogger())
+	if err != nil {
+		t.Fatalf("new runner: %v", err)
+	}
+	final, err := live.Run(f.ctx, run.ID)
+	if err != nil {
+		t.Fatalf("finish the run: %v", err)
+	}
 	if final.Status != engine.RunSucceeded {
 		t.Fatalf("after recovery the run ended %s, want SUCCEEDED", final.Status)
 	}
@@ -344,17 +352,17 @@ func TestRenewLeaseOnlyRenewsWhatTheWorkerStillHolds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("claim: %v", err)
 	}
-	id := claimed[0].Task.ID
+	id := claimed[0].Lease()
 
-	renewed, err := f.eng.RenewLease(f.ctx, owner, []uuid.UUID{id})
+	renewed, _, err := f.eng.RenewLease(f.ctx, owner, []engine.Lease{id})
 	if err != nil {
 		t.Fatalf("renew: %v", err)
 	}
 	if len(renewed) != 1 || renewed[0] != id {
-		t.Fatalf("the owner renewed %v, want just %s", renewed, id)
+		t.Fatalf("the owner renewed %v, want just %v", renewed, id)
 	}
 
-	renewed, err = f.eng.RenewLease(f.ctx, other, []uuid.UUID{id})
+	renewed, _, err = f.eng.RenewLease(f.ctx, other, []engine.Lease{id})
 	if err != nil {
 		t.Fatalf("renew as another worker: %v", err)
 	}

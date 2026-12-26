@@ -245,14 +245,13 @@ func TestReplayLoadOfAnUnknownRun(t *testing.T) {
 // --- harness -----------------------------------------------------------------
 
 type harness struct {
-	t      *testing.T
-	ctx    context.Context
-	db     *store.DB
-	eng    *engine.Engine
-	reg    *sdk.Registry
-	def    *workflow.Definition
-	wf     engine.Workflow
-	runner *engine.LocalRunner
+	t   *testing.T
+	ctx context.Context
+	db  *store.DB
+	eng *engine.Engine
+	reg *sdk.Registry
+	def *workflow.Definition
+	wf  engine.Workflow
 }
 
 func newHarness(t *testing.T) *harness {
@@ -293,11 +292,7 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatalf("register: %v", err)
 	}
-	runner, err := engine.NewLocalRunner(ctx, eng, reg, quiet())
-	if err != nil {
-		t.Fatalf("runner: %v", err)
-	}
-	return &harness{t: t, ctx: ctx, db: db, eng: eng, reg: reg, def: def, wf: wf, runner: runner}
+	return &harness{t: t, ctx: ctx, db: db, eng: eng, reg: reg, def: def, wf: wf}
 }
 
 func (h *harness) start() uuid.UUID {
@@ -311,7 +306,14 @@ func (h *harness) start() uuid.UUID {
 
 func (h *harness) drive(runID uuid.UUID) {
 	h.t.Helper()
-	run, err := h.runner.Run(h.ctx, runID)
+	// A runner of its own. One kept between runs is silent while the recovery
+	// sweeps of the others go by, and is written off by them.
+	runner, err := engine.NewLocalRunner(h.ctx, h.eng, h.reg, quiet())
+	if err != nil {
+		h.t.Fatalf("runner: %v", err)
+	}
+	defer runner.Close(h.ctx)
+	run, err := runner.Run(h.ctx, runID)
 	if err != nil {
 		h.t.Fatalf("drive: %v", err)
 	}

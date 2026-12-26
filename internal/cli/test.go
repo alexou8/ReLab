@@ -1,22 +1,19 @@
 package cli
 
 import (
-	"context"
 	"fmt"
+	"os"
+	"os/exec"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 
-	"github.com/alexou8/relab/internal/assert"
 	"github.com/alexou8/relab/internal/config"
 	"github.com/alexou8/relab/internal/engine"
-	"github.com/alexou8/relab/internal/event"
 	"github.com/alexou8/relab/internal/fault"
-	"github.com/alexou8/relab/internal/faultengine"
-	"github.com/alexou8/relab/internal/idem"
-	"github.com/alexou8/relab/internal/replay"
-	"github.com/alexou8/relab/internal/workflow"
+	"github.com/alexou8/relab/internal/lab"
 )
 
 func newTestCmd(g *global) *cobra.Command {
@@ -35,8 +32,10 @@ func newTestCmd(g *global) *cobra.Command {
 			"journal, and checks the scenario's assertions against it. Exits non-zero when any\n" +
 			"assertion fails, so it is usable directly as a CI step.\n\n" +
 			"Assertions are answered from the event journal rather than from counters the\n" +
-			"runtime kept as it went: a counter records what the code that increments it\n" +
-			"noticed, and the journal records what happened.",
+			"runtime kept as it went, and duplicate_effects from the row written around each\n" +
+			"effect execution. An effect performed outside TaskContext.Do and DoUnprotected\n" +
+			"is invisible to both.\n\n" +
+			"A scenario with expect_failures still exits non-zero when it fails as declared.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
@@ -68,7 +67,9 @@ func newTestCmd(g *global) *cobra.Command {
 				return err
 			}
 
-			timing, err := config.TimingFromEnv()
+			// The same windows explore uses, so a scenario it wrote behaves the
+			// same here. No other run or worker is affected by them.
+			timing, err := lab.Timing()
 			if err != nil {
 				return err
 			}
@@ -81,29 +82,32 @@ func newTestCmd(g *global) *cobra.Command {
 				return err
 			}
 
+			runner, err := g.newLab(eng)
+			if err != nil {
+				return err
+			}
 			// A scenario that kills the worker process cannot be injected in the
 			// process that is also driving and asserting on the run: killing
 			// the test is not a test. Those scenarios are run against spawned
 			// workers, and the choice is made from the scenario rather than
 			// left to the caller to remember.
-			pooled := workers > 0 || scenario.NeedsSeparateWorkers()
-			if pooled && workers <= 0 {
+			if workers <= 0 && scenario.NeedsSeparateWorkers() {
 				workers = 2
 			}
 
 			failures := 0
 			for i := 0; i < repeat; i++ {
-				var report *assert.Report
-				var err error
-				if pooled {
-					report, err = runScenarioPooled(ctx, eng, wf, def, scenario, scenarioPath,
-						seed, workers, timeout)
-				} else {
-					report, err = runScenario(ctx, eng, wf, def, scenario, seed, timeout)
-				}
+				outcome, err := runner.Run(ctx, lab.Experiment{
+					Workflow: wf, Definition: def, Scenario: scenario, Seed: seed,
+					Workers: workers, Timeout: timeout,
+				})
 				if err != nil {
 					return err
 				}
+				if outcome.TimedOut {
+					return fmt.Errorf("run %s did not finish within %s", outcome.RunID, timeout)
+				}
+				report := outcome.Report
 				if g.json {
 					if err := writeJSON(cmd, report); err != nil {
 						return err
@@ -145,120 +149,31 @@ func newTestCmd(g *global) *cobra.Command {
 	return cmd
 }
 
-// runScenario executes one run under a scenario and evaluates the assertions.
-func runScenario(ctx context.Context, eng *engine.Engine, wf engine.Workflow,
-	def *workflow.Definition, scenario *fault.Scenario, seedOverride int64,
-	timeout time.Duration) (*assert.Report, error) {
-	runSeed := scenario.Seed
-	if seedOverride != 0 {
-		runSeed = seedOverride
+// newLab returns a lab that starts its workers from this same binary.
+func (g *global) newLab(eng *engine.Engine) (*lab.Lab, error) {
+	self, err := os.Executable()
+	if err != nil {
+		return nil, fmt.Errorf("locate the relab binary to spawn workers: %w", err)
 	}
-
-	run, err := eng.CreateRun(ctx, wf, def, engine.CreateRunOptions{
-		ScenarioName: scenario.Name,
-		ScenarioHash: scenario.Hash,
-		Seed:         runSeed,
-	})
+	dsn, err := config.DSN(g.dsn)
 	if err != nil {
 		return nil, err
 	}
-
-	runCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	// The runner drives the run in this process with the fault source attached,
-	// so `relab test` needs nothing else running. A worker-crash fault would
-	// kill this process, so scenarios using it are run against a worker pool
-	// instead; the scenario's own documentation says which is which.
-	source := faultengine.NewSource(eng, faultengine.StaticLookup(scenario))
-	if err := eng.DriveWithFaults(runCtx, run.ID, defaultRegistry(), source); err != nil {
-		return nil, err
-	}
-
-	return evaluateRun(ctx, eng, scenario, run.ID)
-}
-
-// evaluateRun replays a finished run and checks the scenario's assertions.
-func evaluateRun(ctx context.Context, eng *engine.Engine, scenario *fault.Scenario,
-	runID uuid.UUID) (*assert.Report, error) {
-	events, err := eng.Events(ctx, runID)
-	if err != nil {
-		return nil, err
-	}
-	state, err := replay.Reduce(runID, events)
-	if err != nil {
-		return nil, err
-	}
-	duplicates, err := countDuplicateEffects(ctx, eng, runID, events)
-	if err != nil {
-		return nil, err
-	}
-	return assert.Evaluate(scenario, state, events, duplicates), nil
-}
-
-// countDuplicateEffects compares how many effects the ledger holds against how
-// many distinct keys were used.
-//
-// A duplicate effect is by definition one the ledger did not suppress, so it
-// cannot be counted by asking the ledger. What can be counted is the
-// discrepancy: every key should have exactly one row, and a repeat that was
-// suppressed leaves a SIDE_EFFECT_SKIPPED rather than a second row. More rows
-// than keys would mean the ledger's own uniqueness failed, which the primary
-// key makes impossible; fewer suppressions than repeats is what this detects.
-func countDuplicateEffects(ctx context.Context, eng *engine.Engine, runID uuid.UUID,
-	events []event.Event) (int, error) {
-	ledger := idem.New(eng.DB())
-	recorded, err := ledger.CountForRun(ctx, runID)
-	if err != nil {
-		return 0, err
-	}
-
-	// Count how many times an effect-performing attempt ran. Each attempt of a
-	// task that uses the ledger either records an effect or is suppressed, so
-	// attempts beyond (recorded + suppressed) performed work nothing accounted
-	// for.
-	suppressed := 0
-	for _, e := range events {
-		if e.Type == event.SideEffectSkipped {
-			suppressed++
-		}
-	}
-	attemptsWithEffects, err := effectAttempts(ctx, eng, runID)
-	if err != nil {
-		return 0, err
-	}
-	duplicates := attemptsWithEffects - recorded - suppressed
-	if duplicates < 0 {
-		duplicates = 0
-	}
-	return duplicates, nil
-}
-
-// effectAttempts counts the attempts of tasks that touched the ledger.
-func effectAttempts(ctx context.Context, eng *engine.Engine, runID uuid.UUID) (int, error) {
-	var count int
-	err := eng.DB().Conn().QueryRow(ctx, `
-		SELECT coalesce(count(*), 0)
-		FROM task_attempts a
-		JOIN tasks t ON t.id = a.task_id
-		WHERE t.run_id = $1
-		  AND t.task_name IN (SELECT DISTINCT task_name FROM side_effects WHERE run_id = $1)`,
-		runID).Scan(&count)
-	if err != nil {
-		return 0, fmt.Errorf("count effect attempts: %w", err)
-	}
-	return count, nil
-}
-
-// runScenarioPooled executes one run against spawned workers and evaluates the
-// assertions against the journal they produced.
-func runScenarioPooled(ctx context.Context, eng *engine.Engine, wf engine.Workflow,
-	def *workflow.Definition, scenario *fault.Scenario, scenarioPath string,
-	seedOverride int64, workers int, timeout time.Duration) (*assert.Report, error) {
-	runID, err := runScenarioWithPool(ctx, eng, wf, def, scenario, scenarioPath,
-		seedOverride, workers, timeout)
-	if err != nil {
-		return nil, err
-	}
-	return evaluateRun(ctx, eng, scenario, runID)
+	// The connection string goes through the environment, never the command
+	// line, where every user of the machine could read it. It is set even when
+	// this process was given it with --dsn, which its workers cannot see.
+	env := append(os.Environ(), config.EnvDSN+"="+dsn)
+	env = append(env, eng.Timing().Env()...)
+	return &lab.Lab{
+		Engine: eng, Registry: defaultRegistry(eng.DB()),
+		WorkerOutput: os.Stderr, Logger: newLogger(),
+		Worker: func(runID uuid.UUID, scenarioPath string) *exec.Cmd {
+			cmd := exec.Command(self, "worker", "--concurrency", "1", //nolint:noctx // the lab stops it
+				"--run", runID.String(), "--scenario", scenarioPath)
+			// A copy each. Commands are built from several goroutines, and
+			// adding a variable to one must not write into another's.
+			cmd.Env = slices.Clone(env)
+			return cmd
+		},
+	}, nil
 }

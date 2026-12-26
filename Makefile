@@ -29,6 +29,7 @@ fmt: ## Format and fix imports
 .PHONY: vet
 vet: ## go vet
 	go vet $(PKG)
+	cd examples/bring-your-own && go vet ./...
 
 .PHONY: lint
 lint: ## golangci-lint
@@ -50,8 +51,25 @@ scenarios: ## Run every scenario in examples/scenarios as a regression suite
 crash-tests: ## Run the process-level suite that SIGKILLs real worker binaries
 	go test -v -timeout 15m ./test/process/
 
+.PHONY: stress
+stress: ## Run crash experiments with sub-second leases for a minute, under -race
+	RELAB_STRESS_FOR=60s go test -race -v -timeout 5m ./test/stress/
+
+.PHONY: vulns
+vulns: ## Look for known vulnerabilities in what is built and shipped
+	go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+	cd web && npm audit --omit=dev
+
+.PHONY: module-tests
+module-tests: ## Explore the handlers of a separate module through the public packages
+	cd examples/bring-your-own && go test -v -timeout 5m ./...
+
+.PHONY: explore
+explore: build ## Crash an example at every point it has; needs $RELAB_DSN
+	$(BIN) explore examples/effectful-keyed.yaml
+
 .PHONY: check
-check: vet lint test ## The milestone gate: vet, lint, and the full test suite
+check: vet lint test module-tests ## The milestone gate: vet, lint, and the full test suite
 
 .PHONY: db-up
 db-up: ## Start PostgreSQL via docker compose

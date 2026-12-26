@@ -105,6 +105,16 @@ func (db *DB) Close() {
 // transaction.
 func (db *DB) Conn() Conn { return db.pool }
 
+// Column reads a result of one column to its end. It takes what Query returned,
+// and its error is classified.
+func Column[T any](rows pgx.Rows, err error) ([]T, error) {
+	if err != nil {
+		return nil, classify(err)
+	}
+	values, err := pgx.CollectRows(rows, pgx.RowTo[T])
+	return values, classify(err)
+}
+
 // Pool exposes the underlying pool. Only main() and tests should need it.
 func (db *DB) Pool() *pgxpool.Pool { return db.pool }
 
@@ -113,13 +123,43 @@ func (db *DB) Ping(ctx context.Context) error {
 	return classify(db.pool.Ping(ctx))
 }
 
+// Snapshot runs fn in a read-only transaction that sees one moment of the
+// database throughout.
+//
+// Comparing two tables that are written together needs it: under the default
+// isolation each statement sees its own moment, and a commit between two reads
+// looks exactly like the corruption the comparison is there to find.
+func (db *DB) Snapshot(ctx context.Context, fn func(ctx context.Context, tx Conn) error) error {
+	err := pgx.BeginTxFunc(ctx, db.pool,
+		pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly},
+		func(tx pgx.Tx) error { return fn(ctx, tx) })
+	return classify(err)
+}
+
+// InTxWaiting is InTx for a transaction that waits no longer than patience for
+// any one lock, and fails with ErrLockTimeout when that is not enough.
+//
+// A transaction that waits keeps its connection and every lock it already has,
+// so whatever it is waiting for spreads: to those who need these locks, and to
+// everyone else in the process once the pool has run out. Patience has a
+// resolution of a millisecond, which is also the least there is.
+func (db *DB) InTxWaiting(ctx context.Context, patience time.Duration, fn func(ctx context.Context, tx Conn) error) error {
+	return db.inTx(ctx, pgx.TxOptions{
+		BeginQuery: fmt.Sprintf("BEGIN; SET LOCAL lock_timeout = %d", max(patience.Milliseconds(), 1)),
+	}, fn)
+}
+
 // InTx runs fn inside a transaction, committing when it returns nil and rolling
 // back on error or panic. fn must not retain the Conn past its return.
 //
 // Errors from fn are classified, so callers match on this package's sentinels
 // regardless of whether the failure came from fn or from the commit.
 func (db *DB) InTx(ctx context.Context, fn func(ctx context.Context, tx Conn) error) error {
-	tx, err := db.pool.Begin(ctx)
+	return db.inTx(ctx, pgx.TxOptions{}, fn)
+}
+
+func (db *DB) inTx(ctx context.Context, opts pgx.TxOptions, fn func(ctx context.Context, tx Conn) error) error {
+	tx, err := db.pool.BeginTx(ctx, opts)
 	if err != nil {
 		return fmt.Errorf("store: begin: %w", classify(err))
 	}

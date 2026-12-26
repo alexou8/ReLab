@@ -1,8 +1,18 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { ApiError, fetchEvents, fetchRun, fetchTasks } from "@/lib/api";
+import { notFound, redirect } from "next/navigation";
+import {
+  ApiError,
+  fetchEffects,
+  fetchEvents,
+  fetchRun,
+  fetchTasks,
+  mode,
+  type RunEffects,
+} from "@/lib/api";
+import { successorOf } from "@/lib/demo";
 import { evidenceOf, FILTERS, groupsOf, isGroup, storyOf } from "@/lib/events";
 import { duration, preciseTime, short, summarisePayload } from "@/lib/format";
+import { missingSeqs, runThenJournal } from "@/lib/journal";
 import { phraseOf } from "@/lib/vocab";
 import { ErrorState } from "../../error-state";
 import { Status } from "../../status";
@@ -33,20 +43,24 @@ export default async function RunDetail({
   const { id } = await params;
   const { events: filterParam } = await searchParams;
 
+  const successor = mode() === "demo" ? successorOf(id) : null;
+  if (successor) {
+    redirect(`/runs/${successor}${isGroup(filterParam) ? `?events=${filterParam}` : ""}`);
+  }
+
   let data;
   try {
-    const [run, tasks, events] = await Promise.all([
-      fetchRun(id),
-      fetchTasks(id),
-      fetchEvents(id),
-    ]);
-    data = { run, tasks, events };
+    const [run, [tasks, events, effects]] = await runThenJournal(
+      () => fetchRun(id),
+      () => Promise.all([fetchTasks(id), fetchEvents(id), fetchEffects(id)]),
+    );
+    data = { run, tasks, events, effects };
   } catch (error) {
     if (error instanceof ApiError && error.notFound) notFound();
     return <ErrorState error={error} />;
   }
 
-  const { run, tasks, events } = data;
+  const { run, tasks, events, effects } = data;
   const evidence = evidenceOf(events);
   const story = storyOf(events);
 
@@ -58,6 +72,11 @@ export default async function RunDetail({
     filter === "all"
       ? events
       : events.filter((e) => groupsOf(e.Type).includes(filter));
+
+  // Over the whole journal, never over the filtered rows. A run in progress may
+  // have written more since its events were read, which is not a gap.
+  const ended = run.CompletedAt !== null;
+  const missing = missingSeqs(events, ended ? run.EventSeq : 0);
 
   return (
     <>
@@ -87,6 +106,7 @@ export default async function RunDetail({
       <Verdict
         status={run.Status}
         evidence={evidence}
+        effects={effects}
         eventCount={events.length}
       />
 
@@ -111,6 +131,12 @@ export default async function RunDetail({
         <Count label="Retries scheduled" value={evidence.retriesScheduled} />
         <Count label="Workers lost" value={evidence.workersLost} />
         <Count label="Effects suppressed" value={evidence.effectsSuppressed} />
+        {effects ? (
+          <>
+            <Count label="Effects performed" value={effects.summary.Executions} />
+            <Count label="Duplicate effects" value={effects.summary.Duplicates} />
+          </>
+        ) : null}
         <Count label="Dead-lettered" value={evidence.deadLettered} />
         <Count
           label="Recovery"
@@ -122,7 +148,9 @@ export default async function RunDetail({
         />
       </div>
       <p className="detail note">
-        Every number above is a count of events in this run&rsquo;s journal.
+        {effects
+          ? "Effects performed and duplicate effects come from the row ReLab writes around each execution; an effect it was never told about is in neither. Every other number is a count of events in this run\u2019s journal."
+          : "Every number above is a count of events in this run\u2019s journal."}{" "}
         Recovery is measured from the first fault, lease expiry, task failure or
         lost worker to the run completing, the same interval{" "}
         <code>relab test</code> asserts on.
@@ -168,13 +196,74 @@ export default async function RunDetail({
         </table>
       </div>
 
+      {effects && effects.executions.length > 0 ? (
+        <>
+          <h2>Effects</h2>
+          <p className="detail note">
+            One row for each time an effect ran. Two rows with the same name in
+            the same task are one effect performed twice.
+          </p>
+          <div className="table-scroll">
+            <table>
+              <caption className="sr-only">
+                Every measured execution of an external effect, oldest first.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Outcome</th>
+                  <th scope="col">Effect</th>
+                  <th scope="col">Task</th>
+                  <th scope="col">Attempt</th>
+                  <th scope="col">Protection</th>
+                  <th scope="col">Started</th>
+                </tr>
+              </thead>
+              <tbody>
+                {effects.executions.map((effect) => (
+                  <tr key={`${effect.EffectKey} ${effect.Attempt} ${effect.StartedAt}`}>
+                    <td>{effect.Status}</td>
+                    {/* run_id:task_name:operation, and the first two are
+                        already on the page. */}
+                    <th scope="row" className="row-name">
+                      {effect.EffectKey.split(":").slice(2).join(":")}
+                    </th>
+                    <td>{effect.TaskName}</td>
+                    <td>{effect.Attempt}</td>
+                    <td>{effect.Protected ? "idempotency ledger" : "none"}</td>
+                    <td>{preciseTime(effect.StartedAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : null}
+
       <h2 id="timeline">Timeline</h2>
       <p className="detail note">
         The run&rsquo;s complete recorded history, in sequence order. This is the
-        same journal <code>relab replay</code> reduces. Filtering hides rows from
-        this view; it never changes the sequence numbers, so a gap in them is
-        still a gap.
+        same journal <code>relab replay</code> reduces.{" "}
+        {missing.length === 0
+          ? ended
+            ? `All ${events.length} sequence numbers are present.`
+            : `The run has not ended; no sequence number up to ${events.length} is missing.`
+          : null}
+        {filter !== "all"
+          ? ` This filter hides ${events.length - shown.length} of them, so the numbers below skip; that is the filter, not missing history.`
+          : null}
       </p>
+      {missing.length > 0 ? (
+        <div className="notice notice-bad" role="alert">
+          <h3>This journal has a gap</h3>
+          <p>
+            Sequence {missing.length === 1 ? "number" : "numbers"}{" "}
+            {missing.slice(0, 10).join(", ")}
+            {missing.length > 10 ? " and more" : ""} should exist and{" "}
+            {missing.length === 1 ? "does" : "do"} not. ReLab never skips one, so
+            events have been lost and nothing on this page can be relied on.
+          </p>
+        </div>
+      ) : null}
       <nav className="filters" aria-label="Filter timeline by event kind">
         {FILTERS.map(({ key, label }) => {
           const count =
@@ -288,10 +377,12 @@ export default async function RunDetail({
 function Verdict({
   status,
   evidence,
+  effects,
   eventCount,
 }: {
   status: string;
   evidence: ReturnType<typeof evidenceOf>;
+  effects: RunEffects | null;
   eventCount: number;
 }) {
   const disturbed =
@@ -299,12 +390,18 @@ function Verdict({
   if (!disturbed) return null;
 
   const recovered = status === "SUCCEEDED";
+  const duplicates = effects?.summary.Duplicates ?? 0;
   return (
-    <div className={recovered ? "notice notice-ok" : "notice"} role="note">
+    <div
+      className={duplicates > 0 ? "notice notice-bad" : recovered ? "notice notice-ok" : "notice"}
+      role="note"
+    >
       <h3>
-        {recovered
-          ? "This run was disrupted and finished anyway"
-          : "This run was disrupted and did not finish"}
+        {duplicates > 0
+          ? `This run ${recovered ? "finished, and" : "did not finish, and"} performed ${duplicates === 1 ? "an effect" : `${duplicates} effects`} it had already performed`
+          : recovered
+            ? "This run was disrupted and finished anyway"
+            : "This run was disrupted and did not finish"}
       </h3>
       <p>
         {evidence.workersLost > 0
@@ -313,13 +410,18 @@ function Verdict({
         {evidence.leaseExpiries > 0
           ? `${plural(evidence.leaseExpiries, "lease")} expired and the work came back through the reaper. `
           : null}
+        {duplicates > 0
+          ? "A later attempt performed an effect an earlier one had already performed, which is what the duplicate_effects assertion fails on. "
+          : null}
         {evidence.effectsSuppressed > 0
           ? `${plural(evidence.effectsSuppressed, "side effect")} already performed ${evidence.effectsSuppressed === 1 ? "was" : "were"} suppressed by the idempotency ledger, so the retry did not repeat work that had already happened. `
           : null}
         {evidence.deadLettered > 0
           ? `${plural(evidence.deadLettered, "task")} exhausted its attempts and was dead-lettered. `
           : null}
-        All of it is in the {eventCount} events below.
+        {duplicates > 0
+          ? `The crash and the recovery are in the ${eventCount} events below; the repeat is not, because a journal records effects that were suppressed. It is in the effect rows.`
+          : `All of it is in the ${eventCount} events below.`}
       </p>
     </div>
   );

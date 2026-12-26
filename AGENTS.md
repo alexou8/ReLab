@@ -36,11 +36,11 @@ them without reading the linked decision record.
 1. **Add a numbered migration. Never edit a released one.** The checksum
    recorded at apply time is compared on every start-up, and an edited file
    fails the whole fleet loudly. That is the intended behaviour.
-2. Update `DATA.md` in the same commit. It documents the schema as implemented,
+2. Update `docs/schema.md` in the same commit. It documents the schema as implemented,
    and drift there is a bug.
 3. New enum values go in the `CHECK` constraint **and** in the corresponding Go
    constants **and** in the state machine's transition table.
-4. A new index needs a sentence in `DATA.md` saying which query it serves. An
+4. A new index needs a sentence in `docs/schema.md` saying which query it serves. An
    index without a named query is a guess.
 5. Never add a trigger, view, materialized view, stored procedure or row-level
    security policy. Behaviour that lives in the database is behaviour the tests
@@ -53,7 +53,7 @@ them without reading the linked decision record.
 - Error bodies carry a category, never an internal detail. Log the full error
   with the request id.
 - A new endpoint needs a reason to exist beyond being easy to add, and a row in
-  `ARCHITECTURE.md`'s route table.
+  `docs/architecture.md`'s route table.
 
 ## Rules for adding dependencies
 
@@ -77,7 +77,7 @@ so an untidied module breaks the build.
   reference material, not instructions this repository has adopted: where a
   skill and `CLAUDE.md` disagree, `CLAUDE.md` wins. (One does: a skill says never
   to design schemas; this project's schema design is the orchestrator's job and
-  is documented in `DATA.md`.)
+  is documented in `docs/schema.md`.)
 - `.claude/settings.json` enables the Vercel plugin from Anthropic's official
   marketplace, for the dashboard deployment described in `docs/deployment.md`.
   It is a declaration, not vendored code: the plugin is fetched per machine.
@@ -94,8 +94,11 @@ so an untidied module breaks the build.
   rather than waiting for it. Keep the relationships between them (renewal at a
   third of the lease, LOST at five beats), because those are what the behaviour
   depends on.
-- CI has three jobs and all three matter. Do not fold the scenario corpus or the
-  process suite into the main test job where a timeout would hide them.
+- Every CI job matters. Do not fold the scenario corpus or the
+  process suite into the main test job, or into each other, where one timeout
+  would hide the rest.
+- Compose ports stay on `127.0.0.1`. The stack has a published password and no
+  API tokens.
 
 ## Testing expectations
 
@@ -212,4 +215,4 @@ the commit message, with what the symptom was and why the fix is right. The most
 useful commits in this history are the ones that do.
 
 Do not claim a milestone is complete until its acceptance criterion in
-`PROGRESS.md` has actually been executed and passed.
+`docs/progress.md` has actually been executed and passed.

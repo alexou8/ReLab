@@ -3,7 +3,7 @@
  *
  * The event type is the evidence and is never replaced: every place this
  * translation is shown, the type is shown next to it. The translation exists
- * because a reader who has not read DATA.md cannot tell from
+ * because a reader who has not read docs/schema.md cannot tell from
  * `TASK_LEASE_EXPIRED` whether something good or something bad just happened,
  * and the answer to that question is the whole point of the page.
  *

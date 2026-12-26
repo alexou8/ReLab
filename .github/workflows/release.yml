@@ -1,16 +1,31 @@
 name: release
 
-# A release is cut by pushing a tag. Nothing here runs on a branch push, so an
-# ordinary merge cannot publish an artifact by accident.
+# A release is cut by pushing a tag. Nothing here publishes on a branch push, so
+# an ordinary merge cannot release anything by accident.
+#
+# A pull request that changes what a release is made of rehearses it: every job
+# but the last runs, the image is built and not pushed, and no job is given
+# permission to publish. A tag cannot be tried out, because Go's module proxy
+# keeps the first version of it that anyone asks for.
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - Dockerfile
+      - .dockerignore
+      - CHANGELOG.md
+      - cmd/relab/**
+      - go.mod
+      - examples/bring-your-own/**
 
 # The tag is the input to every job, and the version it produces is written into
 # the binary, the image and the checksum file, so an artifact can always say
 # which tag it came from.
 env:
-  GO_VERSION: "1.25"
+  GO_VERSION: "1.26"
+  VERSION: ${{ github.event_name == 'push' && github.ref_name || 'v0.0.0-rehearsal' }}
 
 permissions:
   contents: read
@@ -31,107 +46,214 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready --health-interval 10s
+          --health-cmd "pg_isready -U relab" --health-interval 10s
           --health-timeout 5s --health-retries 5
     env:
       RELAB_TEST_DSN: postgres://relab:relab@localhost:5432/postgres?sslmode=disable
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: The tag is a version, on main, with a changelog entry
+        if: github.event_name == 'push'
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          grep -q "^## \[${VERSION#v}\]" CHANGELOG.md
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: ${{ env.GO_VERSION }}
       - run: go vet ./...
-      - run: go test -race ./...
-      - run: go test ./test/scenarios/...
-      - run: go test ./test/process/...
+      - run: go test -race -timeout 15m ./...
+
+  # What `go install` and an import get, which is not what a checkout builds: the
+  # module path has to match in case, and nothing outside the module helps. The
+  # commit is read from the repository and not through the proxy, so a version
+  # that fails here has not been handed out by this job.
+  module:
+    name: install and import the module
+    runs-on: ubuntu-latest
+    env:
+      GOPRIVATE: github.com/alexou8/relab
+      REF: ${{ github.event_name == 'push' && github.ref_name || github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Install the command
+        run: |
+          go install "github.com/alexou8/relab/cmd/relab@${REF}"
+          reported=$("$(go env GOPATH)/bin/relab" version)
+          echo "$reported"
+          case "$GITHUB_EVENT_NAME" in
+            push) grep -qF "$VERSION" <<< "$reported" ;;
+            # A commit without a tag has a version that ends in its hash.
+            *) grep -qF "${REF:0:12}" <<< "$reported" ;;
+          esac
+      - name: Import relabtest from another module
+        run: |
+          cp -r examples/bring-your-own "$RUNNER_TEMP/consumer"
+          cd "$RUNNER_TEMP/consumer"
+          go mod edit -dropreplace github.com/alexou8/relab -droprequire github.com/alexou8/relab
+          go get "github.com/alexou8/relab@${REF}"
+          go mod tidy
+          grep "alexou8/relab" go.mod
+          go vet ./...
+          go test -c -o /dev/null ./...
 
   binaries:
     name: binaries and checksums
-    needs: verify
+    needs: [verify, module]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: ${{ env.GO_VERSION }}
 
       - name: Build every supported target
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME}"
           mkdir -p dist
           # -trimpath keeps the build machine's paths out of the binary, which
           # is both a privacy matter and the first requirement for a build
           # anyone else can reproduce.
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
             os="${target%/*}"; arch="${target#*/}"
-            name="relab_${version}_${os}_${arch}"
+            name="relab_${VERSION}_${os}_${arch}"
             CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build \
-              -trimpath -ldflags "-s -w -X main.version=${version}" \
+              -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
               -o "dist/${name}/relab" ./cmd/relab
-            cp LICENSE README.md "dist/${name}/"
+            cp LICENSE README.md CHANGELOG.md "dist/${name}/"
             tar -czf "dist/${name}.tar.gz" -C dist "${name}"
             rm -rf "dist/${name}"
           done
 
       - name: Checksums
         run: |
+          set -euo pipefail
           cd dist
-          sha256sum *.tar.gz > relab_${GITHUB_REF_NAME}_SHA256SUMS
-          cat relab_${GITHUB_REF_NAME}_SHA256SUMS
+          sha256sum *.tar.gz > "relab_${VERSION}_SHA256SUMS"
+          sha256sum -c "relab_${VERSION}_SHA256SUMS"
+
+      - name: What was packed says which version it is
+        run: |
+          set -euo pipefail
+          tar -xzf "dist/relab_${VERSION}_linux_amd64.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/relab_${VERSION}_linux_amd64/relab" version | tee /dev/stderr | grep -qF "$VERSION"
 
       - name: SBOM
-        uses: anchore/sbom-action@v0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
         with:
           path: .
           format: spdx-json
-          output-file: dist/relab_${{ github.ref_name }}_sbom.spdx.json
+          output-file: dist/relab_${{ env.VERSION }}_sbom.spdx.json
           upload-artifact: false
+          upload-release-assets: false
 
-      - uses: actions/upload-artifact@v4
+      - name: The SBOM lists what the binary is made of
+        run: jq -e '[.packages[].name] | index("github.com/jackc/pgx/v5")' "dist/relab_${VERSION}_sbom.spdx.json"
+
+      # The section for this version, which is what the release will say.
+      - name: Release notes
+        run: |
+          set -euo pipefail
+          heading="## [${VERSION#v}]"
+          [ "$GITHUB_EVENT_NAME" = push ] || heading=$(grep -m1 '^## \[[0-9]' CHANGELOG.md | grep -o '^## \[[^]]*\]')
+          awk -v heading="$heading" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found' CHANGELOG.md > notes.md
+          test -s notes.md
+          cat >> notes.md <<EOF
+
+          ---
+
+          Verify a download with \`sha256sum -c --ignore-missing relab_${VERSION}_SHA256SUMS\`.
+          Container image: \`ghcr.io/${GITHUB_REPOSITORY,,}:${VERSION}\`
+          EOF
+          cat notes.md
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-artifacts
           path: dist/*
           if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-notes
+          path: notes.md
+          if-no-files-found: error
 
   image:
     name: container image
-    needs: verify
+    needs: [verify, module]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # An image reference has to be lower case, and the repository's name is not.
+      # A pre-release does not become `latest`.
+      - name: Name the image
+        id: name
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          {
+            echo "tags<<EOF"
+            echo "${image}:${VERSION}"
+            case "$VERSION" in *-*) ;; *) echo "${image}:latest" ;; esac
+            echo "EOF"
+          } | tee -a "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: Build it for this machine and ask its version
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          load: true
+          build-args: VERSION=${{ env.VERSION }}
+          tags: relab:check
+      - run: docker run --rm relab:check version | tee /dev/stderr | grep -qF "$VERSION"
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        if: github.event_name == 'push'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: true
-          build-args: VERSION=${{ github.ref_name }}
-          tags: |
-            ghcr.io/${{ github.repository }}:${{ github.ref_name }}
-            ghcr.io/${{ github.repository }}:latest
+          push: ${{ github.event_name == 'push' }}
+          build-args: VERSION=${{ env.VERSION }}
+          tags: ${{ steps.name.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=Apache-2.0
 
   publish:
     name: publish the release
+    if: github.event_name == 'push'
     needs: [binaries, image]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-artifacts
           path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-notes
       - name: Create the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -140,14 +262,6 @@ jobs:
           # A pre-release tag (v1.0.0-rc.1) is published as one, so an rc never
           # appears as the latest stable release.
           prerelease=""
-          case "${GITHUB_REF_NAME}" in *-*) prerelease="--prerelease";; esac
-          gh release create "${GITHUB_REF_NAME}" dist/* \
-            --title "${GITHUB_REF_NAME}" \
-            --notes "See [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/CHANGELOG.md).
-
-          Verify a download against \`relab_${GITHUB_REF_NAME}_SHA256SUMS\`:
-
-              sha256sum -c relab_${GITHUB_REF_NAME}_SHA256SUMS
-
-          Container image: \`ghcr.io/${GITHUB_REPOSITORY}:${GITHUB_REF_NAME}\`" \
-            ${prerelease}
+          case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$VERSION" dist/* --verify-tag \
+            --title "$VERSION" --notes-file notes.md ${prerelease}

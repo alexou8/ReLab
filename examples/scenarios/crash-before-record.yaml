@@ -1,0 +1,19 @@
+# Kill the worker in the window no ledger can close: the charge has been made
+# and the record of it has not. The retry finds nothing recorded and charges
+# again. This is the limit docs/reliability.md states, not a bug being tolerated,
+# and `expect_failures` keeps it visible: if this ever stopped charging twice,
+# either the documentation would be wrong or the crash would have missed.
+name: crash-before-record
+workflow: examples/effectful.yaml
+seed: 1337
+faults:
+  - type: worker-crash
+    target: {task: charge, attempt: 1, effect: external-charge}
+    at: after-effect
+assert:
+  run_status: SUCCEEDED
+  lost_tasks: 0
+  duplicate_effects: 0
+  max_recovery_time_ms: 8000
+  max_retries_per_task: 2
+expect_failures: [duplicate_effects]

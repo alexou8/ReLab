@@ -21,13 +21,15 @@ import (
 // what a distributed system does not guarantee: two workers finishing in the
 // other order would swap their jitter values and the run would not reproduce.
 // Deriving each draw from (seed, purpose, ordinal) makes every value a pure
-// function of where it is used.
+// function of where it is used. The run's own id is not one of the parts: it is
+// new every time, and mixing it in meant that running again with the same seed
+// did not run the same thing again.
 func (e *Engine) runRNG(ctx context.Context, conn store.Conn, runID uuid.UUID, parts ...string) (*rand.Rand, error) {
 	var seed int64
 	if err := conn.QueryRow(ctx, `SELECT seed FROM runs WHERE id = $1`, runID).Scan(&seed); err != nil {
 		return nil, fmt.Errorf("read seed of run %s: %w", runID, store.Classify(err))
 	}
-	return DerivedRand(seed, append([]string{runID.String()}, parts...)...), nil
+	return DerivedRand(seed, parts...), nil
 }
 
 // DerivedRand returns a source seeded by the run seed together with the parts

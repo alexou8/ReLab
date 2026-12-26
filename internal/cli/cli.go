@@ -8,6 +8,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -60,9 +61,11 @@ func Execute(version string) error {
 		newWorkersCmd(g),
 		newReplayCmd(g),
 		newTestCmd(g),
+		newExploreCmd(g, version),
 		newDemoCmd(g),
 		newBenchCmd(g, version),
 		newExportCmd(g, version),
+		newVersionCmd(g, version),
 	)
 
 	// A cancelled context reaches every command, so Ctrl-C stops a worker or a
@@ -72,6 +75,23 @@ func Execute(version string) error {
 	defer stop()
 
 	return root.ExecuteContext(ctx)
+}
+
+// newVersionCmd prints what `relab --version` does, on standard output, for
+// whoever looks for it among the commands.
+func newVersionCmd(g *global, version string) *cobra.Command {
+	return &cobra.Command{
+		Use:   "version",
+		Short: "Print the version of this binary",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if g.json {
+				return json.NewEncoder(cmd.OutOrStdout()).Encode(map[string]string{"version": version})
+			}
+			_, err := fmt.Fprintln(cmd.OutOrStdout(), "relab version", version)
+			return err
+		},
+	}
 }
 
 // openDB resolves the DSN and connects. Every command that touches the database

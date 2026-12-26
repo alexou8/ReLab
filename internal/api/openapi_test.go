@@ -9,8 +9,11 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/alexou8/relab/internal/api"
+	"github.com/alexou8/relab/internal/effect"
 	"github.com/alexou8/relab/internal/engine"
 	"github.com/alexou8/relab/internal/event"
+	"github.com/alexou8/relab/internal/sink"
 )
 
 // The API serialises the engine's structs as they are, with no JSON tags, so
@@ -33,6 +36,10 @@ func TestOpenAPIMatchesTheTypesTheAPIReturns(t *testing.T) {
 		{"Task", engine.Task{}},
 		{"Worker", engine.Worker{}},
 		{"Event", event.Event{}},
+		{"RunEffects", api.RunEffects{}},
+		{"EffectSummary", effect.Summary{}},
+		{"EffectExecution", effect.Execution{}},
+		{"Charge", sink.Charge{}},
 	} {
 		t.Run(c.schema, func(t *testing.T) {
 			documented := propertiesOf(t, spec, c.schema)

@@ -5,9 +5,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexou8/relab/internal/effect"
 	"github.com/alexou8/relab/internal/engine"
 	"github.com/alexou8/relab/internal/event"
 	"github.com/alexou8/relab/internal/idem"
+	"github.com/alexou8/relab/internal/sink"
 
 	"github.com/google/uuid"
 )
@@ -114,4 +116,61 @@ func (e *env) waitForEffect(t *testing.T, runID uuid.UUID, timeout time.Duration
 	}
 	e.dumpTimeline(t, runID)
 	t.Fatalf("no side effect was recorded within %s; the armed worker never ran the task", timeout)
+}
+
+// TestACrashBeforeRecordingIsMeasuredAsADuplicate kills the worker one step
+// earlier than the test above: the charge has reached the payment stand-in and
+// the ledger has not recorded it. That is the window docs/reliability.md says
+// cannot be closed, so the customer is charged twice — and the point is that
+// ReLab says so. The ledger alone cannot: it holds one row either way.
+func TestACrashBeforeRecordingIsMeasuredAsADuplicate(t *testing.T) {
+	env := newEnv(t)
+	run := env.createRun(t, effectWorkflow)
+
+	env.startWorkerWith(t, "suicidal", map[string]string{"RELAB_EFFECT_THEN_DIE": "before-record"})
+	payments := sink.New(env.db)
+	deadline := time.Now().Add(45 * time.Second)
+	for {
+		charges, err := payments.ForRun(env.ctx, run, 10)
+		if err != nil {
+			t.Fatalf("read charges: %v", err)
+		}
+		if len(charges) > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			env.dumpTimeline(t, run)
+			t.Fatal("no charge reached the payment stand-in within 45s; the armed worker never ran the task")
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	env.startWorker(t, "survivor")
+
+	if final := env.waitForTerminalRun(t, run, 90*time.Second); final.Status != engine.RunSucceeded {
+		env.dumpTimeline(t, run)
+		t.Fatalf("run ended %s, want SUCCEEDED", final.Status)
+	}
+
+	charges, err := payments.ForRun(env.ctx, run, 10)
+	if err != nil {
+		t.Fatalf("read charges: %v", err)
+	}
+	recorded, err := idem.New(env.db).CountForRun(env.ctx, run)
+	if err != nil {
+		t.Fatalf("count recorded effects: %v", err)
+	}
+	if len(charges) != 2 || recorded != 1 {
+		env.dumpTimeline(t, run)
+		t.Fatalf("the stand-in saw %d charges and the ledger recorded %d, want 2 and 1: the crash "+
+			"did not land between the effect and its record", len(charges), recorded)
+	}
+
+	measured, err := effect.NewLog(env.db).Summarize(env.ctx, run)
+	if err != nil {
+		t.Fatalf("summarize effects: %v", err)
+	}
+	if want := (effect.Summary{Executions: 2, Unresolved: 1, Duplicates: 1}); measured != want {
+		t.Errorf("measured %+v, want %+v: the payment stand-in counted two charges, and a duplicate "+
+			"ReLab does not report is the failure this measurement exists to prevent", measured, want)
+	}
 }

@@ -44,6 +44,14 @@ type EffectLedger interface {
 	Do(ctx context.Context, key string, fn func(context.Context) (any, error)) (result json.RawMessage, skipped bool, err error)
 }
 
+// EffectObserver is implemented by a ledger that can also count effects it does
+// not protect. It is separate from EffectLedger so that an existing test double
+// keeps compiling; DoUnprotected reports an error on a ledger without it.
+type EffectObserver interface {
+	// Observe performs fn every time it is called and records that it ran.
+	Observe(ctx context.Context, key string, fn func(context.Context) (any, error)) (json.RawMessage, error)
+}
+
 // NewTaskContext builds a TaskContext. It is called by the worker; handler
 // tests can call it directly to build a context with fixed inputs.
 func NewTaskContext(runID uuid.UUID, taskName string, attempt int, workerID uuid.UUID,
@@ -111,6 +119,48 @@ func (tc *TaskContext) Do(ctx context.Context, op string, fn func(context.Contex
 		return nil, err
 	}
 	return result, nil
+}
+
+// DoUnprotected performs fn every time it is called, retries included, and
+// tells ReLab that it did.
+//
+// It offers no protection whatsoever. It exists for an effect that cannot or
+// deliberately does not go through Do — a control in an experiment, or a call
+// being migrated — so that a repeat is counted by the duplicate_effects
+// assertion instead of passing unnoticed. An effect performed by calling the
+// API directly, without Do or DoUnprotected, is invisible to ReLab.
+func (tc *TaskContext) DoUnprotected(ctx context.Context, op string, fn func(context.Context) (any, error)) (json.RawMessage, error) {
+	if op == "" {
+		return nil, fmt.Errorf("sdk: task %q called DoUnprotected with an empty operation name", tc.TaskName)
+	}
+	observer, ok := tc.effects.(EffectObserver)
+	if !ok {
+		return nil, fmt.Errorf("sdk: task %q has no effect observer; DoUnprotected is not usable here", tc.TaskName)
+	}
+	return observer.Observe(ctx, IdempotencyKey(tc.RunID, tc.TaskName, op), fn)
+}
+
+// Deduplicated wraps an effect's result to say that the downstream recognised
+// the call as a repeat and did not perform it again.
+//
+// Return it from the body given to Do or DoUnprotected when, and only when, the
+// downstream said so: a payment provider answering with the original charge for
+// an idempotency key it has seen, or an insert that found its row already there.
+// The result is recorded unwrapped. The execution is not counted as a duplicate
+// effect, which makes this a claim ReLab takes on trust and cannot check.
+func Deduplicated(result any) any { return deduplicated{result} }
+
+type deduplicated struct{ result any }
+
+// MarshalJSON encodes the result alone, so a test double for EffectLedger that
+// knows nothing of the marker stores what the handler meant.
+func (d deduplicated) MarshalJSON() ([]byte, error) { return json.Marshal(d.result) }
+
+// IsDeduplicated unwraps a result marked with Deduplicated. The worker uses it;
+// a handler has no need to.
+func IsDeduplicated(value any) (result any, ok bool) {
+	d, ok := value.(deduplicated)
+	return d.result, ok
 }
 
 // IdempotencyKey derives the ledger key for one logical operation.

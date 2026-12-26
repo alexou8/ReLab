@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 	"golang.org/x/sync/errgroup"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/alexou8/relab/internal/engine"
 	"github.com/alexou8/relab/internal/fault"
 	"github.com/alexou8/relab/internal/faultengine"
+	"github.com/alexou8/relab/internal/lab"
 	"github.com/alexou8/relab/internal/telemetry"
 	"github.com/alexou8/relab/internal/worker"
 )
@@ -22,9 +24,9 @@ func newServerCmd(g *global, version string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "server",
 		Short: "Run the control plane: the recovery sweep and the HTTP API",
-		Long: "The control plane owns nothing in memory. Several may run at once — the sweep's\n" +
-			"queries take row locks with SKIP LOCKED, so they divide the work — and one that\n" +
-			"restarts resumes by sweeping again.",
+		Long: "The control plane owns nothing in memory. Several may run at once — the sweep\n" +
+			"locks a run before it recovers anything in it, so none of it is done twice — and\n" +
+			"one that restarts resumes by sweeping again.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
@@ -74,11 +76,15 @@ func newServerCmd(g *global, version string) *cobra.Command {
 
 func newWorkerCmd(g *global, version string) *cobra.Command {
 	var concurrency int
-	var scenarioPath string
+	var scenarioPath, runID string
 	cmd := &cobra.Command{
 		Use:   "worker",
 		Short: "Run a worker that claims and executes tasks",
-		Args:  cobra.NoArgs,
+		Long: "Claims tasks from every run that is open to it. A run started under a fault\n" +
+			"scenario is open only to workers given that same scenario, and an experiment's\n" +
+			"run only to the workers started for it.\n\n" +
+			"With --run the worker executes that one run and exits when it ends.",
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 			log := newLogger()
@@ -103,31 +109,36 @@ func newWorkerCmd(g *global, version string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			var faults engine.FaultSource
+			if runID != "" {
+				id, err := uuid.Parse(runID)
+				if err != nil {
+					return fmt.Errorf("%q is not a run id: %w", runID, err)
+				}
+				return lab.ServeWorker(ctx, eng, defaultRegistry(eng.DB()), lab.WorkerSpec{
+					RunID: id, ScenarioPath: scenarioPath, Concurrency: concurrency, Version: version,
+				}, log)
+			}
+
+			drain, err := config.Duration(config.EnvDrainTimeout, 0)
+			if err != nil {
+				return err
+			}
+			opts := worker.Options{Concurrency: concurrency, Version: version, Logger: log, DrainTimeout: drain}
 			if scenarioPath != "" {
 				scenario, err := fault.LoadScenario(scenarioPath)
 				if err != nil {
 					return err
 				}
-				// The worker injects only the scenario it was given. A run
-				// started under a scenario this worker does not have fails
-				// loudly rather than running unfaulted, which would report a
-				// passing reliability test that never ran.
-				faults = faultengine.NewSource(eng, faultengine.StaticLookup(scenario))
+				// The worker injects only the scenario it was given, and claims
+				// no run started under another: executing one unfaulted would
+				// report a passing reliability test that never ran.
+				opts.Faults = faultengine.NewSource(eng, faultengine.StaticLookup(scenario))
+				opts.ScenarioName, opts.ScenarioHash = scenario.Name, scenario.Hash
 				log.InfoContext(ctx, "fault injection enabled",
 					"scenario", scenario.Name, "seed", scenario.Seed)
 			}
 
-			w, err := worker.New(ctx, eng, defaultRegistry(), worker.Options{
-				Concurrency: concurrency,
-				Version:     version,
-				Logger:      log,
-				Faults:      faults,
-			})
-			if err != nil {
-				return err
-			}
-			return w.Run(ctx)
+			return worker.Serve(ctx, eng, defaultRegistry(eng.DB()), opts)
 		},
 	}
 	defaultConcurrency, err := config.Int(config.EnvWorkerConcurrency, 4)
@@ -141,6 +152,7 @@ func newWorkerCmd(g *global, version string) *cobra.Command {
 		"tasks to execute at once (default: $"+config.EnvWorkerConcurrency+" or 4)")
 	cmd.Flags().StringVar(&scenarioPath, "scenario", "",
 		"inject this scenario's faults into runs started under it")
+	cmd.Flags().StringVar(&runID, "run", "", "execute only this run, and exit when it ends")
 	return cmd
 }
 

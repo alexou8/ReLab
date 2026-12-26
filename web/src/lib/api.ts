@@ -19,7 +19,11 @@
  * is an error state and says so.
  */
 
-import { snapshot } from "./demo";
+import { recordedRun, snapshot } from "./demo";
+import { ApiError } from "./errors";
+import { readJournal, type JournalPage } from "./journal";
+
+export { ApiError };
 
 const API_BASE = process.env.RELAB_API_URL?.replace(/\/+$/, "") ?? "";
 
@@ -37,13 +41,6 @@ const API_TOKEN = process.env.RELAB_API_TOKEN ?? "";
 
 /** How many events to ask for per request when walking a run's journal. */
 const EVENT_PAGE = 500;
-
-/**
- * A ceiling on how much of a journal one page will assemble. A run this long is
- * not something to render in a browser, and looping until memory ran out would
- * be a worse failure than refusing.
- */
-const MAX_EVENTS = 20_000;
 
 /** How long a page will wait for the API before rendering an error state. */
 const REQUEST_TIMEOUT_MS = 5_000;
@@ -85,6 +82,10 @@ export interface Run {
   Status: RunStatus;
   ScenarioName: string;
   Seed: number;
+  /** How many events the run has written. Its last event has this number. */
+  EventSeq: number;
+  /** What the run belongs to outside of itself, or "". */
+  CorrelationID: string;
   FailureReason: string;
   CreatedAt: string;
   StartedAt: string | null;
@@ -112,6 +113,31 @@ export interface RunEvent {
   OccurredAt: string;
 }
 
+/** One time an effect was executed, as ReLab measured it. */
+export interface EffectExecution {
+  EffectKey: string;
+  TaskName: string;
+  Attempt: number;
+  Protected: boolean;
+  Status: "STARTED" | "PERFORMED" | "FAILED";
+  StartedAt: string;
+}
+
+/** One charge the payment stand-in accepted. No real payment is involved. */
+export interface Charge {
+  EffectKey: string;
+  TaskName: string;
+  Attempt: number;
+  ChargedAt: string;
+}
+
+export interface RunEffects {
+  summary: { Executions: number; Unresolved: number; Duplicates: number };
+  executions: EffectExecution[];
+  charges: Charge[];
+  has_more: boolean;
+}
+
 export interface Worker {
   ID: string;
   Hostname: string;
@@ -128,26 +154,6 @@ export interface Stats {
   workers_by_status: Record<string, number>;
   queue_depth: number;
   dead_letters: number;
-}
-
-/** ApiError carries enough to render a useful empty state. */
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    readonly endpoint: string,
-    /** notFound distinguishes "no such run" from "the API is broken". */
-    readonly notFound = false,
-    /**
-     * unreadable marks a reply that arrived and could not be used, as opposed
-     * to a control plane that was never reached. The distinction matters to
-     * whoever is reading the error: one is "start the server", the other is
-     * "this is not the API I think it is".
-     */
-    readonly unreadable = false,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
 }
 
 async function get<T>(path: string): Promise<T> {
@@ -286,42 +292,39 @@ export async function fetchTasks(id: string): Promise<Task[]> {
 
 export async function fetchEvents(id: string): Promise<RunEvent[]> {
   if (mode() === "demo") return demoRun(id).events;
-  // The API pages the journal, and every page in this dashboard reasons about a
-  // whole run: the verdict counts suppressed effects and abandoned tasks, and a
-  // partial journal would produce a confident wrong answer rather than an
-  // obviously missing one. So follow has_more to the end.
-  const events: RunEvent[] = [];
-  let after = 0;
-  for (;;) {
-    const path = `/api/v1/runs/${id}/events?limit=${EVENT_PAGE}&after_seq=${after}`;
-    const body = expectObject<{ events?: unknown; has_more?: unknown }>(
-      await get(path),
-      path,
-    );
-    const page = expectArray<RunEvent>(body.events, path);
-    events.push(...page);
-    if (body.has_more !== true || page.length === 0) {
-      return events;
-    }
-    const last = page[page.length - 1]?.Seq ?? after;
-    if (last <= after) {
-      // The cursor did not advance, so following it again would loop forever.
-      // Answering with what arrived would be worse than saying so.
-      throw new ApiError(
-        "the API returned a page that does not advance the journal cursor",
-        path,
-        false,
-        true,
-      );
-    }
-    after = last;
-    if (events.length > MAX_EVENTS) {
-      throw new ApiError(
-        `this run has more than ${MAX_EVENTS} events, which this dashboard will not load in one page`,
-        path,
-      );
-    }
+  const base = `/api/v1/runs/${id}/events`;
+  return readJournal(base, async (after) => {
+    const path = `${base}?limit=${EVENT_PAGE}&after_seq=${after}`;
+    return expectObject<JournalPage>(await get(path), path);
+  });
+}
+
+/**
+ * fetchEffects reads what a run did outside the journal: every measured effect
+ * execution, and what the payment stand-in counted.
+ *
+ * Returns null for a recording made before those were exported. That is "not
+ * measured", and a caller must not render it as zero.
+ */
+export async function fetchEffects(id: string): Promise<RunEffects | null> {
+  if (mode() === "demo") return demoRun(id).effects ?? null;
+  const path = `/api/v1/runs/${id}/effects?limit=${EVENT_PAGE}`;
+  const body = expectObject<RunEffects>(await get(path), path);
+  const summary = expectObject<RunEffects["summary"]>(body.summary, path);
+  if (
+    typeof summary.Duplicates !== "number" ||
+    typeof summary.Executions !== "number" ||
+    !Array.isArray(body.charges) ||
+    !Array.isArray(body.executions)
+  ) {
+    throw badBody(path);
   }
+  if (body.has_more !== false) {
+    // A count taken from a list that was cut off would be too low, and look
+    // exactly like a good result.
+    throw new ApiError("this run has more effects than the API returned", path, false, true);
+  }
+  return body;
 }
 
 export async function fetchWorkers(): Promise<Worker[]> {
@@ -336,7 +339,7 @@ export async function fetchWorkers(): Promise<Worker[]> {
  * API raises so the pages need no second code path for a bad run id.
  */
 function demoRun(id: string) {
-  const found = snapshot().runs.find((r) => r.run.ID === id);
+  const found = recordedRun(id);
   if (!found) {
     throw new ApiError("no run with that id in the recording", `/runs/${id}`, true);
   }

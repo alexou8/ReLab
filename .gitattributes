@@ -1,0 +1,16 @@
+# LF everywhere, including on Windows checkouts.
+#
+# The migration checksum is taken over the embedded file's bytes, so a CRLF
+# checkout builds a binary that refuses a database an LF build migrated.
+* text=auto eol=lf
+
+# Vendored skill definitions and agent configuration are reference material,
+# not this project's source.
+.agents/** linguist-vendored -text
+.claude/skills/** linguist-vendored -text
+skills-lock.json linguist-generated
+
+# Recorded output, not source.
+web/src/demo/*.json linguist-generated
+
+web/public/fonts/** -text

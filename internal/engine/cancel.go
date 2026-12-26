@@ -28,19 +28,25 @@ var ErrRunFinished = fmt.Errorf("run has already reached a terminal state")
 // have one in-flight handler running for up to its remaining timeout. Its
 // result is discarded.
 func (e *Engine) CancelRun(ctx context.Context, runID uuid.UUID, reason string) error {
-	now := e.now()
+	// It keeps its place in the queue for the run, unlike everything else that
+	// asks for one: whoever wants a run stopped comes before what goes on in it.
 	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
 		// Lock the run first so two concurrent cancellations, or a cancellation
 		// racing a task completion, serialise rather than interleaving.
-		var status RunStatus
-		if err := tx.QueryRow(ctx,
-			`SELECT status FROM runs WHERE id = $1 FOR UPDATE`, runID).Scan(&status); err != nil {
-			return fmt.Errorf("read run: %w", store.Classify(err))
+		status, err := lockRun(ctx, tx, runID)
+		if err != nil {
+			return err
 		}
 		if status.Terminal() {
 			return fmt.Errorf("%w: %s", ErrRunFinished, status)
 		}
 		if err := status.Transition(RunCancelled); err != nil {
+			return err
+		}
+		// Taken with the run locked, so it says when the run ended and not when
+		// the wait for it began.
+		now, err := e.timeIn(ctx, tx)
+		if err != nil {
 			return err
 		}
 
@@ -81,4 +87,14 @@ func (e *Engine) CancelRun(ctx context.Context, runID uuid.UUID, reason string) 
 		return fmt.Errorf("engine: cancel run %s: %w", runID, err)
 	}
 	return nil
+}
+
+// cancelledAmong returns those of the runs that have been cancelled.
+func (e *Engine) cancelledAmong(ctx context.Context, runs []uuid.UUID) ([]uuid.UUID, error) {
+	cancelled, err := store.Column[uuid.UUID](e.db.Conn().Query(ctx,
+		`SELECT id FROM runs WHERE id = ANY($1) AND status = 'CANCELLED'`, runs))
+	if err != nil {
+		return nil, fmt.Errorf("engine: look for cancelled runs: %w", err)
+	}
+	return cancelled, nil
 }

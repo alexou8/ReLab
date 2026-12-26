@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/alexou8/relab/internal/fault"
 	"github.com/alexou8/relab/internal/faultengine"
 	"github.com/alexou8/relab/internal/workflow"
+	"github.com/alexou8/relab/sdk"
 )
 
 func newRunCmd(g *global) *cobra.Command {
@@ -66,6 +68,12 @@ func newRunCmd(g *global) *cobra.Command {
 							"workers to kill", scenario.Name, scenarioPath)
 				}
 				opts.ScenarioName, opts.ScenarioHash = scenario.Name, scenario.Hash
+				// Driven here, the run belongs to this process alone. Detached,
+				// it is for a pool of workers started with the same scenario.
+				opts.Exclusive = !detach
+				if err := scenario.ValidateFor(def); err != nil {
+					return err
+				}
 				if seed == 0 {
 					opts.Seed = scenario.Seed
 				}
@@ -91,12 +99,11 @@ func newRunCmd(g *global) *cobra.Command {
 				// Recording only the scenario's name, as this command used to,
 				// produced a run labelled with a scenario whose faults never
 				// fired -- a run whose history said something untrue about it.
-				source := faultengine.NewSource(eng, faultengine.StaticLookup(scenario))
-				if err := eng.DriveWithFaults(ctx, run.ID, defaultRegistry(), source); err != nil {
+				if err := driveScenario(ctx, eng, defaultRegistry(eng.DB()), run.ID, scenario); err != nil {
 					return err
 				}
 			} else {
-				runner, err := engine.NewLocalRunner(ctx, eng, defaultRegistry(), nil)
+				runner, err := engine.NewLocalRunner(ctx, eng, defaultRegistry(eng.DB()), nil)
 				if err != nil {
 					return err
 				}
@@ -115,12 +122,33 @@ func newRunCmd(g *global) *cobra.Command {
 	cmd.Flags().StringVar(&scenarioPath, "scenario", "", "fault scenario file whose faults are injected into this run")
 	cmd.Flags().Int64Var(&seed, "seed", 0, "seed for the run's deterministic RNG (0 chooses one and records it)")
 	cmd.Flags().StringVar(&correlation, "correlation-id", "", "identifier tying this run to something outside ReLab")
-	cmd.Flags().BoolVar(&detach, "detach", false, "create the run without executing it, for a worker pool to claim")
+	cmd.Flags().BoolVar(&detach, "detach", false, "create the run without executing it, for a worker pool to claim (with --scenario, "+
+		"only workers started with the same scenario claim it)")
 	// `run inspect <id>` rather than a top-level `inspect`: cobra matches a
 	// subcommand name before falling through to the parent's positional
 	// argument, so `relab run examples/data-pipeline.yaml` still works.
 	cmd.AddCommand(newRunInspectCmd(g), newRunCancelCmd(g))
 	return cmd
+}
+
+// driveScenario executes a scenario's run in this process.
+func driveScenario(ctx context.Context, eng *engine.Engine, reg *sdk.Registry, runID uuid.UUID,
+	scenario *fault.Scenario) error {
+	source := faultengine.NewSource(eng, faultengine.StaticLookup(scenario))
+	err := eng.DriveWithFaults(ctx, runID, reg, source)
+	if err == nil {
+		return nil
+	}
+	// The run is open to this process only. Interrupted or not, once the process
+	// is gone nothing else may execute it, so it is closed rather than left to
+	// wait for ever.
+	closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if cancelErr := eng.CancelRun(closing, runID, "the process executing the run stopped"); cancelErr != nil &&
+		!errors.Is(cancelErr, engine.ErrRunFinished) {
+		return errors.Join(err, cancelErr)
+	}
+	return err
 }
 
 // resolveWorkflow accepts either a path to a definition, which it registers, or
@@ -179,12 +207,25 @@ func reportRun(ctx context.Context, cmd *cobra.Command, g *global, eng *engine.E
 		return err
 	}
 	if g.json {
-		return writeJSON(cmd, map[string]any{
+		if err := writeJSON(cmd, map[string]any{
 			"run_id": run.ID, "status": run.Status, "workflow": run.WorkflowName,
 			"version": run.WorkflowVer, "seed": run.Seed,
 			"duration_ms": elapsed.Milliseconds(), "tasks": tasks,
-		})
+		}); err != nil {
+			return err
+		}
+	} else {
+		printRun(cmd, run, tasks, elapsed)
 	}
+	// A failed run must not exit 0: `relab run` in a script has to be able to
+	// tell success from failure without parsing this output.
+	if run.Status != engine.RunSucceeded {
+		return ErrAlreadyReported
+	}
+	return nil
+}
+
+func printRun(cmd *cobra.Command, run engine.Run, tasks []engine.Task, elapsed time.Duration) {
 	cmd.Printf("%s %s v%d\n", run.Status, run.WorkflowName, run.WorkflowVer)
 	cmd.Printf("  run id    %s\n", run.ID)
 	cmd.Printf("  seed      %d\n", run.Seed)
@@ -203,12 +244,6 @@ func reportRun(ctx context.Context, cmd *cobra.Command, g *global, eng *engine.E
 			cmd.Printf("             %s\n", firstLine(t.Error))
 		}
 	}
-	// A failed run must not exit 0: `relab run` in a script has to be able to
-	// tell success from failure without parsing this output.
-	if run.Status != engine.RunSucceeded {
-		return ErrAlreadyReported
-	}
-	return nil
 }
 
 func newRunsCmd(g *global) *cobra.Command {

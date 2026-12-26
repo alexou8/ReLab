@@ -1,8 +1,30 @@
 import Link from "next/link";
-import { fetchEvents, fetchRuns, fetchStats, fetchWorkers, mode } from "@/lib/api";
+import {
+  fetchEffects,
+  fetchEvents,
+  fetchRuns,
+  fetchStats,
+  fetchWorkers,
+  mode,
+  type Run,
+} from "@/lib/api";
 import { evidenceOf, storyOf } from "@/lib/events";
+import {
+  buildExperiment,
+  pairOf,
+  PROTECTED_SCENARIO,
+  UNPROTECTED_SCENARIO,
+  type RecordedRun,
+} from "@/lib/experiment";
+import { recordedExplorations } from "@/lib/demo";
+import { caseHref, readExplorations } from "@/lib/exploration";
+import { firstFailure, investigate, openable } from "@/lib/investigation";
+import { invitationFor } from "@/lib/invitation";
 import { duration, short, time } from "@/lib/format";
 import { ErrorState } from "./error-state";
+import { Experiment } from "./experiment";
+import { CrashMatrix } from "./crash-matrix";
+import { InvestigationPanel } from "./investigation";
 import { Status } from "./status";
 import { RecoveryDiagram } from "./recovery-diagram";
 import { Story } from "./story";
@@ -13,30 +35,49 @@ export const dynamic = "force-dynamic";
 
 const REPO = "https://github.com/alexou8/relab";
 
-export default async function Overview() {
+export default async function Overview({
+  searchParams,
+}: {
+  searchParams: Promise<{ cell?: string | string[] }>;
+}) {
+  const { cell } = await searchParams;
   let data;
   try {
     const [stats, runs, workers] = await Promise.all([
       fetchStats(),
-      fetchRuns(10),
+      fetchRuns(50),
       fetchWorkers(),
     ]);
-    data = { stats, runs, workers };
+    data = { stats, allRuns: runs, runs: runs.slice(0, 10), workers };
   } catch (error) {
     return <ErrorState error={error} />;
   }
 
-  const { stats, runs, workers } = data;
+  const { stats, allRuns, runs, workers } = data;
   const live = workers.filter(
     (w) => w.Status === "HEALTHY" || w.Status === "SUSPECT",
   ).length;
   const running = stats.runs_by_status["RUNNING"] ?? 0;
 
+  const experiment = await loadExperiment(allRuns);
+  // Only beside the recording it was made with. A live control plane has no
+  // endpoint for explorations, and showing recorded ones there would mix the two.
+  const explorations = mode() === "demo" ? readExplorations(recordedExplorations()) : [];
+  const found = typeof cell === "string" ? investigate(explorations, cell) : null;
+  const canOpen = explorations.some((e) => e.rows.some((r) => r.cells.flat().some(openable)));
+
   // The run a first-time visitor should open. A run that was disrupted and
   // finished anyway is the whole argument in one page; without one, the newest
-  // run is still better than nothing.
+  // run is still better than nothing. The unprotected control also finishes, and
+  // is never the one to hold up as a recovery.
   const headline =
-    runs.find((r) => r.ScenarioName !== "" && r.Status === "SUCCEEDED") ??
+    allRuns.find((r) => r.ScenarioName === PROTECTED_SCENARIO && r.Status === "SUCCEEDED") ??
+    runs.find(
+      (r) =>
+        r.ScenarioName !== "" &&
+        r.ScenarioName !== UNPROTECTED_SCENARIO &&
+        r.Status === "SUCCEEDED",
+    ) ??
     runs.find((r) => r.ScenarioName !== "") ??
     runs[0];
 
@@ -44,45 +85,95 @@ export default async function Overview() {
   // rest of the dashboard reads. If it cannot be loaded the page still stands;
   // it just makes its argument in prose instead of in evidence.
   let example = null;
-  if (headline) {
+  let evidence = null;
+  if (headline && !experiment) {
     try {
       const events = await fetchEvents(headline.ID);
+      evidence = evidenceOf(events);
       const steps = storyOf(events);
-      if (steps.length > 0) {
-        example = { events, steps, evidence: evidenceOf(events) };
-      }
+      if (steps.length > 0) example = { events, steps, evidence };
     } catch {
       example = null;
     }
   }
+  const failure = firstFailure(explorations);
+  const invitation = invitationFor({
+    failure,
+    headline: headline ? { run: headline, evidence } : null,
+  });
 
   return (
     <>
-      <section className="hero">
-        <h2 className="hero-title">Break it. Watch it recover.</h2>
-        <p className="hero-copy">
-          ReLab is a reliability testing tool for workflows and background jobs.
-          It runs a workflow across real worker processes, breaks it on purpose
-          by killing a worker, delivering a task twice or holding an upstream
-          down, and then records whether the system actually recovered.
-        </p>
-        <p className="hero-actions">
-          {headline ? (
-            <Link className="cta" href={`/runs/${headline.ID}`}>
-              Explore a real failure
-            </Link>
+      {experiment ? (
+        <section id="experiment">
+          <h2 className="hero-title">Same crash, two outcomes</h2>
+          <p className="hero-copy">
+            ReLab kills real workers where a workflow can crash. Both of these died
+            right after charging the customer. Only one retry charged again.
+          </p>
+          <Experiment recorded={experiment} />
+          <p className="hero-actions">
+            {failure && invitation ? (
+              <Link className="cta" href={invitation.href}>
+                {invitation.label}
+              </Link>
+            ) : (
+              <Link className="cta" href={`/runs/${experiment.lanes[1].runId}`}>
+                Open the run that charged twice
+              </Link>
+            )}
+          </p>
+          <p className="note">
+            One workflow, run twice. The only difference is whether the charge went
+            through ReLab&rsquo;s idempotency ledger, and both workflows report
+            success. Recorded, not simulated: <code>#n</code> is a sequence number
+            in that run&rsquo;s journal and <code>sink</code> is a row the payment
+            provider kept. The provider is a stand-in that counts every charge it is
+            sent, separately from the ledger, and no money is involved. Playback is
+            paced for reading; the offsets are the recorded ones. Reproduce it with{" "}
+            <code>relab demo</code>.
+          </p>
+        </section>
+      ) : (
+        <section className="hero">
+          <h2 className="hero-title">Break it. Watch it recover.</h2>
+          <p className="hero-copy">
+            ReLab kills real workers where a workflow can crash, and records whether
+            the workflow recovered.
+          </p>
+          {invitation ? (
+            <p className="hero-actions">
+              <Link className="cta" href={invitation.href}>
+                {invitation.label}
+              </Link>
+            </p>
           ) : null}
-          <a className="cta cta-quiet" href={REPO}>
-            View on GitHub
-          </a>
-        </p>
-        <p className="detail note">
-          It is a reliability testing and replay tool. It is not a Temporal
-          replacement. This dashboard is a read-only view of what the journal
-          recorded; everything it shows is also available from <code>relab</code>{" "}
-          on the command line.
-        </p>
-      </section>
+        </section>
+      )}
+
+      {explorations.length > 0 ? (
+        <section id="explore">
+          <h2>Not only that crash point</h2>
+          <p className="lead">
+            <code>relab explore</code> reads the crash points from one clean run,
+            then kills a worker at each of them and hands each finished task over a
+            second time, in a new run every time. What survives is tried in pairs,
+            until a budget of runs is spent. A workflow passes a point if it
+            finishes, loses no task and repeats no effect.
+            {canOpen ? " Open a cell that did not pass to see what its run recorded." : null}
+          </p>
+          <CrashMatrix explorations={explorations} opened={found?.selected.id ?? null}>
+            {found ? (
+              <InvestigationPanel found={found} />
+            ) : cell !== undefined ? (
+              <p className="notice" id="failure">
+                This recording has nothing to open for that link.{" "}
+                {failure ? <Link href={caseHref(failure.id)}>Open a failure it has</Link> : null}
+              </p>
+            ) : null}
+          </CrashMatrix>
+        </section>
+      ) : null}
 
       {example && headline ? (
         <section>
@@ -90,7 +181,7 @@ export default async function Overview() {
           <p className="lead">
             {headline.ScenarioName === "worker-crash-after-effect"
               ? "A worker ran the workflow's charge step — a recorded effect standing in for a payment — and was killed before it could acknowledge the task. Nobody told the system it had gone."
-              : `ReLab disrupted the ${headline.WorkflowName} workflow on purpose and recorded what followed.`}{" "}
+              : `Something went wrong in this run of the ${headline.WorkflowName} workflow, and the journal has what followed.`}{" "}
             Every step below is an event from that run&rsquo;s journal, at its
             real sequence number and its real time.
           </p>
@@ -191,8 +282,10 @@ export default async function Overview() {
                 — <Link href="/glossary">the glossary says where</Link>.
               </li>
               <li>
-                <b>Authenticated.</b> v1 has no API authentication, so nothing
-                here should be exposed to a network you do not control.
+                <b>Multi-user.</b> The API takes shared bearer tokens in two
+                roles, and refuses a non-loopback address without them unless
+                told to. There are no accounts, no sessions, no expiry and no
+                audit trail.
               </li>
             </ul>
           </div>
@@ -343,7 +436,7 @@ export default async function Overview() {
             </span>
           </li>
           <li>
-            <a href={`${REPO}/blob/main/ARCHITECTURE.md`}>Architecture</a>{" "}
+            <a href={`${REPO}/blob/main/docs/architecture.md`}>Architecture</a>{" "}
             <span className="detail">
               engine, workers, replay, fault injection
             </span>
@@ -370,6 +463,27 @@ export default async function Overview() {
       </section>
     </>
   );
+}
+
+/**
+ * The newest demo's two runs as one experiment, or null when there is not a
+ * complete one: a recording that predates it, or a control plane nobody has run
+ * `relab demo` against.
+ */
+async function loadExperiment(runs: Run[]) {
+  const pair = pairOf(runs);
+  if (!pair) return null;
+  const load = async (run: Run): Promise<RecordedRun | null> => {
+    const [events, effects] = await Promise.all([fetchEvents(run.ID), fetchEffects(run.ID)]);
+    return effects ? { run, events, effects } : null;
+  };
+  try {
+    const [guarded, direct] = await Promise.all(pair.map(load));
+    return guarded && direct ? buildExperiment(guarded, direct) : null;
+  } catch {
+    // The rest of the page stands without it.
+    return null;
+  }
 }
 
 /**

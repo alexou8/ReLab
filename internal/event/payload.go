@@ -262,6 +262,14 @@ type FaultInjectedPayload struct {
 	FaultPoint string `json:"fault_point"`
 	Scenario   string `json:"scenario"`
 	Seed       int64  `json:"seed"`
+	// Rule is the position of the fault in its scenario, counting from 1, and
+	// Attempt the attempt it hit. Together they say which of a scenario's
+	// faults fired and where, which a type and a point do not when a scenario
+	// has two alike. Both are absent from journals written before they existed.
+	Rule    int `json:"rule,omitempty"`
+	Attempt int `json:"attempt,omitempty"`
+	// Effect names the effect a fault at an effect boundary fired on.
+	Effect string `json:"effect,omitempty"`
 	// Sequence within the run's deterministic RNG stream. Two runs with the
 	// same seed and scenario must produce the same values here.
 	Draw   int64           `json:"draw"`

@@ -1,0 +1,15 @@
+# effectful.yaml with one difference: the charge also carries an idempotency key
+# the provider honours. Do suppresses every repeat it has a record of; the key
+# covers the one it cannot, where the worker died before writing that record.
+name: effectful-keyed
+version: 1
+steps:
+  - name: import
+    handler: import_csv
+  - name: charge
+    handler: charge_keyed
+    depends_on: [import]
+    retry: {max_attempts: 3, initial_delay: 100ms, multiplier: 2, max_delay: 1s, jitter: 0}
+  - name: report
+    handler: summarize
+    depends_on: [charge]

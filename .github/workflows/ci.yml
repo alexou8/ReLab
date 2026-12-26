@@ -10,10 +10,15 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# No job here writes to the repository. One that has to asks for it itself.
+permissions:
+  contents: read
+
 env:
-  GO_VERSION: "1.25"
+  GO_VERSION: "1.26"
   # Pinned, and kept in step with the version contributors run locally.
   GOLANGCI_VERSION: "v2.5.0"
+  GOVULNCHECK_VERSION: "v1.11.0"
 
 jobs:
   check:
@@ -38,9 +43,9 @@ jobs:
       # instance; they skip when it is unset.
       RELAB_TEST_DSN: postgres://relab:relab@localhost:5432/postgres?sslmode=disable
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: true
@@ -73,7 +78,7 @@ jobs:
       #
       # The action's "latest" resolves to the golangci-lint v1 line, which is
       # built with Go 1.24 and refuses outright to lint a module targeting Go
-      # 1.25 ("the Go language version used to build golangci-lint is lower
+      # 1.25 or later ("the Go language version used to build golangci-lint is lower
       # than the targeted Go version"). This repository's .golangci.yml is v2
       # schema regardless.
       #
@@ -110,9 +115,9 @@ jobs:
     env:
       RELAB_TEST_DSN: postgres://relab:relab@localhost:5432/postgres?sslmode=disable
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: true
@@ -124,8 +129,208 @@ jobs:
       - name: Run the scenario corpus
         run: go test -v -timeout 15m ./test/scenarios/
 
-      # The process-level suite spawns real worker binaries and SIGKILLs them.
-      # It is the suite that distinguishes recovery that works from recovery
-      # that is only claimed, so it runs on every push rather than nightly.
+  # A job of its own, so a scenario that fails or hangs cannot stop it from
+  # running and its result has its own line.
+  process:
+    name: process-level crash suite
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: relab
+          POSTGRES_PASSWORD: relab
+          POSTGRES_DB: relab
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U relab"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      RELAB_TEST_DSN: postgres://relab:relab@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+
+      # Spawns real worker binaries and SIGKILLs them. It is the suite that
+      # distinguishes recovery that works from recovery that is only claimed, so
+      # it runs on every push rather than nightly.
       - name: Run the process-level crash suite
         run: go test -v -timeout 15m ./test/process/
+
+      # The same crashes at random, for a minute, with leases so short that live
+      # workers lose theirs. The workers are this test binary, so the race
+      # detector watches them too.
+      - name: Stress recovery under the race detector
+        env:
+          RELAB_STRESS_FOR: 60s
+        run: go test -race -v -timeout 5m ./test/stress/
+
+  # The two ways of exploring: the command on the shipped examples, and the
+  # public test package from a module that has nothing else of ReLab's. Each step
+  # takes about half a minute; the limits are for a run that hangs.
+  explore:
+    name: crash-point exploration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: relab
+          POSTGRES_PASSWORD: relab
+          POSTGRES_DB: relab
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U relab"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      RELAB_DSN: postgres://relab:relab@localhost:5432/relab?sslmode=disable
+      RELAB_TEST_DSN: postgres://relab:relab@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: "**/go.sum"
+
+      - run: go build -o /tmp/relab ./cmd/relab
+
+      # --strict, because this one is meant to survive the window that is a
+      # hazard for a provider that cannot recognise a repeat.
+      - name: Explore a workflow that should survive
+        timeout-minutes: 5
+        run: /tmp/relab explore examples/effectful-keyed.yaml --strict
+
+      # Exit 1 says that something broke. What has to break is the charge, in
+      # each of the three ways it can, every time and in no other respect; and
+      # what was written about it has to break it again.
+      - name: Explore a workflow that should not
+        timeout-minutes: 5
+        run: |
+          code=0
+          /tmp/relab explore examples/effectful-unprotected.yaml --no-pairs --json > /tmp/broken.json || code=$?
+          test "$code" = 1
+          jq -e '
+            ([.failures[].found[0] | "\(.task) \(.kind)"] | sort)
+              == ["charge before-ack", "charge before-record", "charge duplicate"]
+            and all(.failures[];
+              .verdict == "fail" and .repeats > 0 and .reproduced == .repeats
+              and [.violations[].invariant] == ["no_duplicate_effects"]
+              and (.violations[0].detail | startswith("external-charge of charge happened 2 times")))
+          ' /tmp/broken.json
+          jq -r '.failures[].scenario' /tmp/broken.json | while read -r scenario; do
+            code=0
+            /tmp/relab test examples/effectful-unprotected.yaml --scenario "$scenario" --json > /tmp/again.json || code=$?
+            cat /tmp/again.json
+            test "$code" = 1
+            jq -e '[.results[] | select(.passed | not) | .name] == ["duplicate_effects"]' /tmp/again.json
+          done
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: relab-failures
+          path: relab-failures/
+          if-no-files-found: ignore
+
+      - name: Explore the handlers of another module
+        timeout-minutes: 5
+        working-directory: examples/bring-your-own
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+          go vet ./...
+          go test -v -timeout 4m ./...
+
+  web:
+    name: dashboard
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+
+      # Against the built dashboard, with the committed recording and with a
+      # synthetic fixture.
+      - name: Browser smoke test
+        run: npm test
+
+  # Fails on an advisory that applies to what is built or shipped. SECURITY.md
+  # says what to do about one that has no fix.
+  advisories:
+    name: known vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - run: go install golang.org/x/vuln/cmd/govulncheck@${{ env.GOVULNCHECK_VERSION }}
+      - name: Go code that is called
+        if: success() || failure()
+        run: govulncheck ./...
+      - name: The example module
+        if: success() || failure()
+        working-directory: examples/bring-your-own
+        run: govulncheck ./...
+      - name: Dashboard dependencies that are shipped
+        if: success() || failure()
+        working-directory: web
+        run: npm audit --omit=dev
+
+  # Compiles and vets; it runs no tests, because the hosted Windows runners have
+  # no PostgreSQL service container. A Unix-only system call broke this build
+  # once without anything noticing.
+  windows:
+    name: windows build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+
+      - run: go build ./...
+      - run: go vet ./...
+
+  docker-demo:
+    name: the README's Docker command
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Run the demo as the README says to
+        run: docker compose run --rm --build demo
+      - name: Clean up
+        if: always()
+        run: docker compose down -v

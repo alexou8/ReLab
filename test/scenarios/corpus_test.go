@@ -13,11 +13,17 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
+	"github.com/alexou8/relab/internal/assert"
+	"github.com/alexou8/relab/internal/effect"
 	"github.com/alexou8/relab/internal/fault"
+	"github.com/alexou8/relab/internal/replay"
 	"github.com/alexou8/relab/internal/testsupport"
 )
 
@@ -79,7 +85,12 @@ func TestScenarioCorpus(t *testing.T) {
 			}
 
 			report := runScenario(t, binary, dsn, file, workflowFile)
-			if !report.Passed {
+			if len(scenario.ExpectFailures) > 0 {
+				// A control. It has to fail, in exactly the way it declares:
+				// accepting "it failed somehow", or noticing nothing when it
+				// passes, would let the assertion it guards rot.
+				assertFailedAsDeclared(t, scenario, report)
+			} else if !report.Passed {
 				t.Fatalf("scenario %s failed its assertions: %+v", report.Scenario, report.Results)
 			}
 			t.Logf("%s: recovery %dms, retries %d, lost %d, duplicates %d, faults %d, final %s",
@@ -95,6 +106,7 @@ func TestScenarioCorpus(t *testing.T) {
 type report struct {
 	Scenario         string `json:"scenario"`
 	Passed           bool   `json:"passed"`
+	FailedAsDeclared bool   `json:"failed_as_declared"`
 	RecoveryTimeMS   int64  `json:"recovery_time_ms"`
 	Retries          int    `json:"retries"`
 	LostTasks        int    `json:"lost_tasks"`
@@ -142,6 +154,33 @@ func runScenario(t *testing.T, binary, dsn, scenarioFile, workflowFile string) r
 	return r
 }
 
+// assertFailedAsDeclared checks a control scenario's report assertion by
+// assertion. It works from the individual results rather than from the report's
+// own failed_as_declared, so the command cannot vouch for itself.
+func assertFailedAsDeclared(t *testing.T, scenario *fault.Scenario, r report) {
+	t.Helper()
+	if r.Passed {
+		t.Errorf("scenario %s exists to fail %v and was reported as passing",
+			scenario.Name, scenario.ExpectFailures)
+	}
+	if !r.FailedAsDeclared {
+		t.Errorf("scenario %s was not reported as failing the way it declares", scenario.Name)
+	}
+	seen := map[string]bool{}
+	for _, res := range r.Results {
+		seen[res.Name] = true
+		if mustFail := slices.Contains(scenario.ExpectFailures, res.Name); mustFail == res.Passed {
+			t.Errorf("%s: passed=%v (expected %s, got %s), but the scenario declares that only %v must fail",
+				res.Name, res.Passed, res.Expected, res.Actual, scenario.ExpectFailures)
+		}
+	}
+	for _, name := range scenario.ExpectFailures {
+		if !seen[name] {
+			t.Errorf("%s was declared to fail and was never evaluated", name)
+		}
+	}
+}
+
 type testWriter struct{ t *testing.T }
 
 func (w *testWriter) Write(p []byte) (int, error) {
@@ -151,4 +190,37 @@ func (w *testWriter) Write(p []byte) (int, error) {
 		}
 	}
 	return len(p), nil
+}
+
+// TestShippedCrashScenariosFailWithoutTheirCrash evaluates each shipped crash
+// scenario against a clean run of its workflow. Before required faults existed
+// both passed: every other assertion holds perfectly well when nothing went
+// wrong.
+func TestShippedCrashScenariosFailWithoutTheirCrash(t *testing.T) {
+	root := testsupport.ModuleRoot(t)
+	clean := &replay.RunState{RunID: uuid.New(), Status: replay.StatusSucceeded}
+	checked := 0
+	files, err := filepath.Glob(filepath.Join(root, "examples", "scenarios", "*.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		scenario, err := fault.LoadScenario(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !scenario.NeedsSeparateWorkers() {
+			continue
+		}
+		checked++
+		report := assert.Evaluate(scenario, clean, nil, effect.Summary{Executions: 1})
+		if report.Passed || !slices.ContainsFunc(report.Failures(), func(r assert.Result) bool {
+			return r.Name == "required_faults"
+		}) {
+			t.Errorf("%s passes on a run in which no worker was killed", scenario.Name)
+		}
+	}
+	if checked < 2 {
+		t.Fatalf("found %d crash scenarios, want at least 2", checked)
+	}
 }

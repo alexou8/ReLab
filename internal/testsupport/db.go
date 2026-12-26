@@ -9,12 +9,12 @@ package testsupport
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/alexou8/relab/internal/store"
 )
@@ -23,7 +23,15 @@ import (
 // PostgreSQL instance the tests may create and drop databases on.
 const DSNEnv = "RELAB_TEST_DSN"
 
-var dbCounter atomic.Int64
+// databaseName returns a name no other test process can pick.
+//
+// It used to be a timestamp and a per-process counter. `go test ./...` runs each
+// package in its own process, so two of them reading the same clock tick — which
+// is coarse enough on Windows to happen in practice — asked for the same
+// database, and the loser failed for a reason that had nothing to do with it.
+func databaseName() string {
+	return "relab_test_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+}
 
 // DB returns a migrated, empty database dedicated to this test, and registers
 // its cleanup. Tests that call it are skipped when DSNEnv is unset, so that
@@ -47,9 +55,9 @@ func DB(t *testing.T) *store.DB {
 	}
 	defer admin.Close()
 
-	name := fmt.Sprintf("relab_test_%d_%d", time.Now().UnixNano(), dbCounter.Add(1))
-	// The database name is generated here from a counter and a timestamp, never
-	// from test input, so interpolating it into DDL cannot inject.
+	name := databaseName()
+	// The database name is generated here from a random UUID, never from test
+	// input, so interpolating it into DDL cannot inject.
 	if _, err := admin.Conn().Exec(ctx, `CREATE DATABASE `+quoteIdent(name)); err != nil {
 		t.Fatalf("create database %s: %v", name, err)
 	}

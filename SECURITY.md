@@ -124,8 +124,8 @@ into SQL anywhere in the codebase, and no ORM or query builder to hide one.
 
 The two places SQL is assembled as a string are:
 1. Column lists, which are compile-time constants in the package that owns them.
-2. Database names in `internal/testsupport`, which are generated from a counter
-   and a timestamp — never from test input — and quoted with `quoteIdent`.
+2. Database names in `internal/testsupport`, which are generated from a random
+   UUID — never from test input — and quoted with `quoteIdent`.
    Identifiers cannot be parameterised, so DDL that names a database has to
    build a string.
 
@@ -192,6 +192,13 @@ stores file bytes.
 - Migrations run under an advisory lock so concurrent processes cannot race DDL,
   and a released migration cannot be edited without failing the checksum check.
 
+## Build and release
+
+- Every GitHub Action is pinned to a full commit, so a tag moved in somebody
+  else's repository does not change what builds a release. `test/docs` fails on
+  one that is not. Dependabot proposes the updates.
+- `govulncheck` and `npm audit` run in CI on what is built and shipped.
+
 ## Encryption
 
 - **In transit:** whatever the DSN's `sslmode` specifies. The compose stack uses
@@ -240,10 +247,25 @@ Direct dependencies, chosen to be few and boring:
 - The container runs as a non-root user (uid 10001) and contains only the
   binary and the example files.
 
-**Not done in v1:** dependency vulnerability scanning in CI (`govulncheck`),
-SBOM generation, image signing. These are named here rather than omitted,
-because a security document that lists only what was done is a marketing
-document.
+- CI fails on a known vulnerability in Go code that ReLab calls (`govulncheck`)
+  or in a package the dashboard ships (`npm audit --omit=dev`). `make vulns` runs
+  both.
+- A release carries an SPDX SBOM.
+
+**When an advisory applies,** the fix is to upgrade. If there is nothing to
+upgrade to, or the vulnerable part cannot be reached here, it can be accepted for
+a time: list it below with why it does not apply, who decided and when to look
+again, and exempt that one identifier in the CI step. Neither check is switched
+off or made non-blocking to get past one. A date that has passed is a failure to
+fix, not a reason to extend it.
+
+Accepted advisories: none.
+
+`web/package.json` overrides the `postcss` that Next.js pins, which is behind on
+its fixes. The override can go once Next.js 15 pins a version that is not.
+
+**Not done in v1:** image signing. It is named here rather than omitted, because
+a security document that lists only what was done is a marketing document.
 
 ## Security headers
 
@@ -279,7 +301,8 @@ a viewer token on its server side and send it as a bearer credential. The
 browser must never receive that token. See `docs/deployment.md` §7.
 
 The recording is an export of runs from a scratch database created by
-`scripts/record-demo.sh`. It contains workflow definitions, event payloads and
+`scripts/record-demo.sh`; the public one is made in CI, in a database that exists
+only for that job. It contains workflow definitions, event payloads and
 handler output from the shipped examples, and nothing else. Regenerate it
 against a database that holds anything you would not publish, and you will
 publish it.
@@ -290,8 +313,9 @@ publish it.
 - No secrets in the image or in `docker-compose.yml` beyond the local
   development password `relab`, which is a development credential and is
   documented as one. **Change it for anything that is not a laptop.**
-- The compose stack publishes 5432 to the host for convenience. Remove that
-  mapping for anything shared.
+- The compose stack publishes its ports on `127.0.0.1` only. Its database password
+  is public and its API has no tokens, so publishing either more widely means
+  changing both first.
 
 ## Incident response
 
@@ -342,18 +366,11 @@ Stated plainly, in the order they would matter:
 5. **No retention policy.** The journal grows without bound, so a long-running
    deployment accumulates whatever handlers put in it. Mitigation: delete old
    runs.
-6. **No dependency scanning in CI.** A vulnerable dependency would not be caught
-   automatically. Mitigation: run `govulncheck` and `npm audit` before
-   releasing.
-7. **The dashboard carries a build-time `postcss` advisory** that cannot be
-   resolved without moving `next` outside its supported range. It is reachable
-   only by a source map in CSS this repository writes itself, not by anything a
-   visitor sends. Mitigation: it clears when Next ships a release that bumps it.
-8. **The recording is whatever the export contained.** It is checked into the
+6. **The recording is whatever the export contained.** It is checked into the
    repository and served publicly, so anything in the database it was made from
    is public. Mitigation: record against a scratch database, which is what
    `scripts/record-demo.sh` documents.
-9. **OTLP is insecure by default.** Traces could be read on a hostile network.
+7. **OTLP is insecure by default.** Traces could be read on a hostile network.
    Mitigation: keep the collector local.
 
 None of these is a bug. All of them are consequences of v1's scope, and every

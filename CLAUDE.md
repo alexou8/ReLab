@@ -51,7 +51,7 @@ why, not a comment.
 
 ### Layout
 
-See `ARCHITECTURE.md`. The rules that matter:
+See `docs/architecture.md`. The rules that matter:
 
 - `internal/engine` is the **single writer** for run and task state.
 - `internal/replay` has **no I/O dependency**. Keep it that way; the compiler is
@@ -165,7 +165,7 @@ See `SECURITY.md` for the threat model and the residual risks.
 ## Dependency rules
 
 Before adding one, answer: does the standard library do this? Is it maintained?
-What does it pull in? The current direct set is seven and is listed in
+What does it pull in? The current direct set is listed in
 `SECURITY.md`.
 
 `go.mod` and `go.sum` are committed and CI fails if `go mod tidy` changes them.
@@ -176,14 +176,14 @@ What does it pull in? The current direct set is seven and is listed in
   decided and what was rejected.
 - When a test finds a real bug, say so in the message. Several commits here do,
   and they are the most useful ones in the history.
-- Update `PROGRESS.md` when a milestone completes.
+- Update `docs/progress.md` when a milestone completes.
 
 ## Documentation
 
 `docs/reliability.md` is the authority on guarantees. If it and any other
 document disagree, it is right and the other is a bug.
 
-When implementation changes, check whether `DATA.md`, `ARCHITECTURE.md`,
+When implementation changes, check whether `docs/schema.md`, `docs/architecture.md`,
 `SECURITY.md` or `docs/reliability.md` is affected, and fix it in the same
 commit. Documentation drift here is worse than in most projects, because the
 documents are the product's argument.

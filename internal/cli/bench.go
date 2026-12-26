@@ -15,6 +15,7 @@ import (
 	"github.com/alexou8/relab/internal/bench"
 	"github.com/alexou8/relab/internal/config"
 	"github.com/alexou8/relab/internal/engine"
+	"github.com/alexou8/relab/internal/store"
 	"github.com/alexou8/relab/internal/workflow"
 	"github.com/alexou8/relab/sdk"
 )
@@ -161,7 +162,7 @@ func measure(ctx context.Context, eng *engine.Engine, wf engine.Workflow,
 	// benchmark's own handler wrapper rather than through a scenario file: the
 	// matrix varies a *rate*, and a scenario describes a specific fault at a
 	// specific point.
-	registry, err := benchRegistry(params.FaultRate)
+	registry, err := benchRegistry(eng.DB(), params.FaultRate)
 	if err != nil {
 		return bench.Result{}, err
 	}
@@ -270,8 +271,8 @@ func parseFloatList(raw, flag string) ([]float64, error) {
 // package-level RNG, so a benchmark at a given fault rate produces the same
 // pattern of failures on every machine — which is what makes two benchmark
 // runs comparable at all.
-func benchRegistry(faultRate float64) (*sdk.Registry, error) {
-	base := defaultRegistry()
+func benchRegistry(db *store.DB, faultRate float64) (*sdk.Registry, error) {
+	base := defaultRegistry(db)
 	if faultRate <= 0 {
 		return base, nil
 	}

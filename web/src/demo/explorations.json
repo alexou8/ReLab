@@ -1,0 +1,2972 @@
+[
+{
+  "recorded_at": "2026-12-26T00:30:28.82786025Z",
+  "relab_version": "c328118",
+  "commit": "c3281184ad18c2747b26ab7d37202d46f8fd47e6",
+  "platform": "linux/amd64",
+  "kill_method": "SIGKILL",
+  "workflow": "effectful-unprotected",
+  "version": 1,
+  "seed": 1,
+  "baseline": {
+    "run_id": "c3929b8e-70cb-4109-af16-8a3a087d6717"
+  },
+  "points": [
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "b9dfe0e7-44ec-4872-aca3-0fc199d8b0f8"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "352697da-d8cd-4c65-a135-a373e8a01105"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "e7231e8e-0e60-44d2-8a5e-f74c290875d1"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "ca3a78d2-1ef1-45c9-86e6-6820d0a13798"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "6a90719d-befc-4509-82d2-a8ae8694574d"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "11779f5a-c447-4f33-a530-92afca9682d6"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-record",
+          "effect": "external-charge"
+        }
+      ],
+      "verdict": "fail",
+      "trials": [
+        {
+          "run_id": "c3b702d7-1fce-4670-a46c-f91cdf981bb1",
+          "violations": [
+            {
+              "invariant": "no_duplicate_effects",
+              "detail": "external-charge of charge happened 2 times, in attempts [1 2]"
+            }
+          ]
+        },
+        {
+          "run_id": "9b9164ed-95e0-4590-89db-f9c4f2f0c1f0",
+          "violations": [
+            {
+              "invariant": "no_duplicate_effects",
+              "detail": "external-charge of charge happened 2 times, in attempts [1 2]"
+            }
+          ]
+        },
+        {
+          "run_id": "24a3cd58-4a10-4e90-ba07-80ba203065ec",
+          "violations": [
+            {
+              "invariant": "no_duplicate_effects",
+              "detail": "external-charge of charge happened 2 times, in attempts [1 2]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "fail",
+      "trials": [
+        {
+          "run_id": "db578bfb-79fd-4952-8e9b-675de91fa4be",
+          "violations": [
+            {
+              "invariant": "no_duplicate_effects",
+              "detail": "external-charge of charge happened 2 times, in attempts [1 2]"
+            }
+          ]
+        },
+        {
+          "run_id": "351ae6ae-1d2f-42d6-93aa-835e0e290a72",
+          "violations": [
+            {
+              "invariant": "no_duplicate_effects",
+              "detail": "external-charge of charge happened 2 times, in attempts [1 2]"
+            }
+          ]
+        },
+        {
+          "run_id": "f10053f3-919e-469b-8b92-2a349e17fae3",
+          "violations": [
+            {
+              "invariant": "no_duplicate_effects",
+              "detail": "external-charge of charge happened 2 times, in attempts [1 2]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "fail",
+      "trials": [
+        {
+          "run_id": "88d09a32-4650-4c91-b764-fbcbfc8c757c",
+          "violations": [
+            {
+              "invariant": "no_duplicate_effects",
+              "detail": "external-charge of charge happened 2 times, in attempts [1 1]"
+            }
+          ]
+        },
+        {
+          "run_id": "bf7c0a08-57a2-4bf0-9e85-fa97bc5d9993",
+          "violations": [
+            {
+              "invariant": "no_duplicate_effects",
+              "detail": "external-charge of charge happened 2 times, in attempts [1 1]"
+            }
+          ]
+        },
+        {
+          "run_id": "0df834fb-8bed-427b-bfa1-01961bccf6ce",
+          "violations": [
+            {
+              "invariant": "no_duplicate_effects",
+              "detail": "external-charge of charge happened 2 times, in attempts [1 1]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "14dee0f1-05a7-4739-aa9f-dc90047cbf1a"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "6143e995-d74f-4b00-b448-3d209638a734"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "55b72f52-92c3-48e6-a671-9ac61b2f79f6"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "2663ae95-9ab4-4103-9c50-acd6a4d55eb7"
+        }
+      ]
+    }
+  ],
+  "pairs": [
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "72f3e567-87db-4d55-8060-449bc64bcb7d"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "charge",
+          "attempt": 2,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "5bb70c7b-7cf8-4e24-b6db-9b2aab85976e"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "6a765b63-e640-4f35-8db3-be674ddf1105"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "duplicate"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "c2eac37a-3dce-4e33-b157-b99582a1c433"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "bb2d0d4c-def0-42b2-8c88-a62b8cafff74"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "fcfe209e-a4c8-4251-8109-747c41553c1e"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "83f55d3a-b0f0-4d8b-a79a-1107bdb08c13"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "charge",
+          "attempt": 2,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "fbb30264-0b0d-4206-8ab3-8c291c44a11a"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "00bfe8e1-29fe-42e7-a8ad-13b8512ae36f"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "5fa92839-665f-474c-bc48-ba892202d8dd"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "4631ad76-dd22-4077-9a59-4118a5c6bdc9"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "82740b33-5cb6-4b4c-8a1e-934001ff40d7"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "40c43b8e-ca00-423e-93c4-ad9303cd2a18"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "charge",
+          "attempt": 2,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "45ee46c9-b163-435b-9623-03a16083d372"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "2ef2ea70-7461-4994-8b60-ea9da64bc966"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "3664984a-d815-4ce9-86e7-a7f9527bb3b4"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "6abefd7e-f4d6-418a-b9b4-739083371a71"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "99a97134-70ee-435e-a85d-2f87aa65a8a8"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "1159b82b-6ab2-4be3-b3fd-4ffd4f6b6512"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "charge",
+          "attempt": 2,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "c3303bb3-f2f5-41f2-8043-08be42bcab41"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "d0802163-677e-4e36-8676-45fb24a38ff5"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "0dd53bc5-c60c-4ff5-9cd7-564ac5e2ee6a"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "bd13526d-9cb8-4682-9f97-c601953dceb7"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "2108a927-5037-4491-b2bd-6c810157cb6b"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "7356627d-4fca-4c69-88cc-926ba6504a56"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "b58814b5-c2a9-4927-93c5-7dab4562a104"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "296aef88-415c-4108-9d80-6ccb3d72891c"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "726e5151-8cc6-4df8-9314-543d56d51512"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "7b13f069-7b10-4fab-ba50-c3839da2b10e"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "97502158-d7e2-482b-b685-1c46031732be"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "a4a6f398-99d4-4eb0-9f4f-96b1d4fd4d56"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "0f2b36a8-701d-461c-a0bb-5eff13249101"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "77a41fd4-02c9-4073-a585-2aa4242377d4"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "2391a720-257c-4247-9281-d5fab80c8607"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "04bb7456-ee8f-4530-ace1-64c7a09786e2"
+        }
+      ]
+    }
+  ],
+  "pairs_possible": 60,
+  "failures": [
+    {
+      "found": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-record",
+          "effect": "external-charge"
+        }
+      ],
+      "verdict": "fail",
+      "violations": [
+        {
+          "invariant": "no_duplicate_effects",
+          "detail": "external-charge of charge happened 2 times, in attempts [1 2]"
+        }
+      ],
+      "reproduced": 2,
+      "repeats": 2,
+      "run_id": "c3b702d7-1fce-4670-a46c-f91cdf981bb1",
+      "scenario": "relab-failures/effectful-unprotected-charge-worker-crash-at-after-effect-external-charge-af466fc4.yaml",
+      "command": "relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-worker-crash-at-after-effect-external-charge-af466fc4.yaml --workers 2 --timeout 1m0s",
+      "scenario_yaml": "# Found by relab explore. With these faults the workflow broke:\n#   no_duplicate_effects: external-charge of charge happened 2 times, in attempts [1 2]\n# It broke the same way in all 2 repeats.\n# It fails until that is fixed, and is a regression test after.\n#   relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-worker-crash-at-after-effect-external-charge-af466fc4.yaml --workers 2 --timeout 1m0s\nname: effectful-unprotected-charge-worker-crash-at-after-effect-external-charge-af466fc4\nseed: 1\nworkflow: examples/effectful-unprotected.yaml\nfaults:\n    - type: worker-crash\n      target:\n        task: charge\n        attempt: 1\n        effect: external-charge\n      at: after-effect\nassert:\n    run_status: SUCCEEDED\n    lost_tasks: 0\n    duplicate_effects: 0\n",
+      "faults": [
+        "worker-crash on charge attempt 1 at after-effect of external-charge"
+      ]
+    },
+    {
+      "found": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "fail",
+      "violations": [
+        {
+          "invariant": "no_duplicate_effects",
+          "detail": "external-charge of charge happened 2 times, in attempts [1 2]"
+        }
+      ],
+      "reproduced": 2,
+      "repeats": 2,
+      "run_id": "db578bfb-79fd-4952-8e9b-675de91fa4be",
+      "scenario": "relab-failures/effectful-unprotected-charge-worker-crash-at-before-task-ack-5d18bfb3.yaml",
+      "command": "relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-worker-crash-at-before-task-ack-5d18bfb3.yaml --workers 2 --timeout 1m0s",
+      "scenario_yaml": "# Found by relab explore. With these faults the workflow broke:\n#   no_duplicate_effects: external-charge of charge happened 2 times, in attempts [1 2]\n# It broke the same way in all 2 repeats.\n# It fails until that is fixed, and is a regression test after.\n#   relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-worker-crash-at-before-task-ack-5d18bfb3.yaml --workers 2 --timeout 1m0s\nname: effectful-unprotected-charge-worker-crash-at-before-task-ack-5d18bfb3\nseed: 1\nworkflow: examples/effectful-unprotected.yaml\nfaults:\n    - type: worker-crash\n      target:\n        task: charge\n        attempt: 1\n      at: before-task-ack\nassert:\n    run_status: SUCCEEDED\n    lost_tasks: 0\n    duplicate_effects: 0\n",
+      "faults": [
+        "worker-crash on charge attempt 1 at before-task-ack"
+      ]
+    },
+    {
+      "found": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "fail",
+      "violations": [
+        {
+          "invariant": "no_duplicate_effects",
+          "detail": "external-charge of charge happened 2 times, in attempts [1 1]"
+        }
+      ],
+      "reproduced": 2,
+      "repeats": 2,
+      "run_id": "88d09a32-4650-4c91-b764-fbcbfc8c757c",
+      "scenario": "relab-failures/effectful-unprotected-charge-duplicate-delivery-at-before-task-ack-c9ee8741.yaml",
+      "command": "relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-duplicate-delivery-at-before-task-ack-c9ee8741.yaml --workers 2 --timeout 1m0s",
+      "scenario_yaml": "# Found by relab explore. With these faults the workflow broke:\n#   no_duplicate_effects: external-charge of charge happened 2 times, in attempts [1 1]\n# It broke the same way in all 2 repeats.\n# It fails until that is fixed, and is a regression test after.\n#   relab test examples/effectful-unprotected.yaml --scenario relab-failures/effectful-unprotected-charge-duplicate-delivery-at-before-task-ack-c9ee8741.yaml --workers 2 --timeout 1m0s\nname: effectful-unprotected-charge-duplicate-delivery-at-before-task-ack-c9ee8741\nseed: 1\nworkflow: examples/effectful-unprotected.yaml\nfaults:\n    - type: duplicate-delivery\n      target:\n        task: charge\n        attempt: 1\n      at: before-task-ack\nassert:\n    run_status: SUCCEEDED\n    lost_tasks: 0\n    duplicate_effects: 0\n",
+      "faults": [
+        "duplicate-delivery on charge attempt 1 at before-task-ack"
+      ]
+    }
+  ],
+  "runs": 55,
+  "complete": true,
+  "counts": {
+    "pairs": {
+      "pass": 35
+    },
+    "points": {
+      "fail": 3,
+      "pass": 10
+    }
+  },
+  "duration_ms": 38576,
+  "not_covered": [
+    "crashes at any other instant, such as halfway through an effect or between two effects",
+    "effects performed outside TaskContext.Do and DoUnprotected, which ReLab never sees",
+    "failures of PostgreSQL, the network or the coordinator",
+    "three or more faults together",
+    "other inputs, other interleavings of the workers, and handler paths the clean run did not take"
+  ]
+}
+,
+{
+  "recorded_at": "2026-12-26T00:31:04.4554448Z",
+  "relab_version": "c328118",
+  "commit": "c3281184ad18c2747b26ab7d37202d46f8fd47e6",
+  "platform": "linux/amd64",
+  "kill_method": "SIGKILL",
+  "workflow": "effectful",
+  "version": 1,
+  "seed": 1,
+  "baseline": {
+    "run_id": "a502f912-3eb9-4ed3-930e-7b90c621eacb"
+  },
+  "points": [
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "fb343de4-1cf3-4a5d-b22d-eb09271150a4"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "2870d2f6-7807-4fa4-878d-5ca4f52410b2"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "2e4529e8-6aa5-458e-b156-aa0a95adbf5b"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "cc28c192-8555-4589-a8aa-f81d0eea9f11"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "d8d040c8-894e-41b8-8915-e8cdf5c098a2"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "b00f99ab-1cb7-4f76-95c1-2d4ba7a15412"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-record",
+          "effect": "external-charge",
+          "protected": true
+        }
+      ],
+      "verdict": "hazard",
+      "trials": [
+        {
+          "run_id": "24f893c0-ea58-4ca4-b7d3-b7e6e0231c30",
+          "violations": [
+            {
+              "invariant": "no_duplicate_effects",
+              "detail": "external-charge of charge happened 2 times, in attempts [1 2]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "7ffe1291-f214-494f-b5f5-888f7a219f24"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "29c1290f-aef2-482d-b931-480fc6a17015"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "4042ac45-943e-4d6d-9f14-644e831fc682"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "26382bda-2fd2-4437-af32-546a6688e564"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "8049903b-03ef-4b2f-b79c-462754f2a57b"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "2aaa49a5-9a64-4e5f-b89b-29a734a47d09"
+        }
+      ]
+    }
+  ],
+  "pairs": [
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "7bb8ca0e-eca9-45b2-a759-2805840cbb87"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "charge",
+          "attempt": 2,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "76ff8e8c-4eec-46d8-a00a-acce0dbc7804"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "2521f31a-c8b5-4113-b659-ebd566bfb8b8"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "duplicate"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "4d1761d8-b790-441e-9acb-808aab591af9"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "20cf6408-ba66-4e2f-b0dc-a370035e8fef"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "b52c92f7-8d68-439c-9bc7-42f65007b5ac"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "f2ff2aec-6f32-46b4-999c-abee182d03cc"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "charge",
+          "attempt": 2,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "249a6f9c-d126-45d0-ace5-799fa20b23d7"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "4bd21ab2-5500-4944-842d-a3b66dca1a15"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "e30ccff6-0eed-4213-897a-f8f3e6fd42a9"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "2766c698-4535-4e39-821e-e038fd5bf493"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "f90d7c6a-ead3-4f2e-8c1b-ac6ad631ef71"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "e455e3f9-cc11-46aa-bbf2-4a8a77ac2b1e"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "charge",
+          "attempt": 2,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "369898c2-ad21-423d-9b92-aa3b96af0760"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "69c4fa8f-16d7-4110-8c21-5ebca0b76d21"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "d934ed24-e946-4130-8a58-d70b1096135b"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "59085122-abd5-44b4-929d-b5f2fbaa4148"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "859e26c2-643f-432f-84c5-6f529e8a51fb"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "ced9bf47-77ea-4b08-b98d-f7e99f6e702c"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "charge",
+          "attempt": 2,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "0a18c105-f54d-495c-814b-462341fc1955"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "212201fc-7791-4ce7-94ae-192afb42e8fc"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "9e742233-ce6c-459e-9e3c-5aef2898c295"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "8d2bbb09-bf08-47ee-9ac7-5793e10ebf0a"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "duplicate"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "efbdec39-f6af-409f-a3e1-5e03d57ae6e0"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "bd26716e-34ba-4faa-9d3b-2e0982a8ffc7"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "charge",
+          "attempt": 2,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "fd4ff9e6-3141-48e2-85d3-a4ac586d356a"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "15607e17-f67f-425e-b625-29122f36ee7a"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "0a9d6c2e-b7a8-460a-93eb-cc1085d4a498"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "7546fd92-992c-4984-bb73-7b253704ac54"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "duplicate"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "da50b973-24ef-4a52-9f78-573fdb24096c"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "63bea744-5ada-454b-8e38-0590a8b4b139"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "charge",
+          "attempt": 2,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "30c9961e-2273-4dd7-bced-6495058d0f33"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "d2241539-7780-4438-b11f-fdff6284bc92"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "c4e99d0d-4377-420f-8e67-0849cafd3943"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "3bbf3571-a871-4e4f-8735-1d893671b0ab"
+        }
+      ]
+    }
+  ],
+  "pairs_possible": 84,
+  "failures": [],
+  "runs": 49,
+  "complete": true,
+  "counts": {
+    "pairs": {
+      "pass": 35
+    },
+    "points": {
+      "hazard": 1,
+      "pass": 12
+    }
+  },
+  "duration_ms": 35608,
+  "not_covered": [
+    "crashes at any other instant, such as halfway through an effect or between two effects",
+    "effects performed outside TaskContext.Do and DoUnprotected, which ReLab never sees",
+    "failures of PostgreSQL, the network or the coordinator",
+    "three or more faults together",
+    "other inputs, other interleavings of the workers, and handler paths the clean run did not take"
+  ]
+}
+,
+{
+  "recorded_at": "2026-12-26T00:31:39.432608656Z",
+  "relab_version": "c328118",
+  "commit": "c3281184ad18c2747b26ab7d37202d46f8fd47e6",
+  "platform": "linux/amd64",
+  "kill_method": "SIGKILL",
+  "workflow": "effectful-keyed",
+  "version": 1,
+  "seed": 1,
+  "baseline": {
+    "run_id": "bc4cbc74-2fd2-4388-8dd7-8592af169563"
+  },
+  "points": [
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "19232b8c-d493-4de0-a33d-121af8d28472"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "ddfe120e-494d-40aa-b087-5d146353f41d"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "b3d931ee-0f67-482d-99fb-5f899c1fd112"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "76e4e7db-85b5-4d07-82ce-1d92bb0ff175"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "d348f8db-9f5e-4681-84b8-7417da5e8089"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "8d8d47c8-a845-4ae1-9927-656fd24f4fc3"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-record",
+          "effect": "external-charge",
+          "protected": true
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "5a5d5c3b-4561-474c-9cc2-f9340cfb5f25"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "5df921bf-3143-4b5e-951d-27387f7823e6"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "5838924d-5879-4b57-80dd-33669c3b7c98"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "97f624bf-0fdf-4fe5-bf2b-777016c36d52"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "45b31055-c00b-41b1-aef5-6e664dd02096"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "9dfe53a8-ecf2-4514-a50b-8bbf79edd044"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "3d7f1936-b510-4b97-b958-4a4d54cf0403"
+        }
+      ]
+    }
+  ],
+  "pairs": [
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "d0f9d0a4-e276-4ace-9ce3-d881ad1e7eed"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "charge",
+          "attempt": 2,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "fc4b5042-0274-444e-80af-3ba6c69c0518"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "ba94f05b-4519-4a82-a3a6-50262e0899ab"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "duplicate"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "ec5261e9-5323-4e54-97a1-3c67a1761158"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "9dfc0a62-9813-4eb0-86aa-2a7551fe7c63"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "368507eb-2bd1-4f53-a2f9-5756f1dcaf11"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "5ae3350d-4d9e-491c-81f1-f88eb55e8bc8"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "charge",
+          "attempt": 2,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "62ac298d-48a4-46cf-a206-d0e608b7c227"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "49306844-9246-42ce-ac64-20b3959258a2"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "duplicate"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "b8fa03a6-ea32-4bd3-8606-17b0b8f11697"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "896e48c9-87c7-4c2b-90a4-f60b991e5b36"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "e9ad3ebe-9f93-461e-8834-391e1faa444b"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "a86cc67e-86fa-470f-b009-fbdcf6342975"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "charge",
+          "attempt": 2,
+          "kind": "before-record",
+          "effect": "external-charge",
+          "protected": true
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "b8c035f0-4602-4646-8ce5-1fe9215da506"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "2123a4eb-8869-4c63-a99b-981a5bdc0833"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "duplicate"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-record",
+          "effect": "external-charge",
+          "protected": true
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "c5b439fb-3dbc-4035-8cad-bb241220189e"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "c00332fd-cbdd-4c92-abdb-ca0bf3db717a"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "510b1368-3184-4de7-9ca8-046ad7df4407"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "cb5bf358-9a44-466e-8dd4-ccedcc16c510"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "charge",
+          "attempt": 2,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "9cc7f746-d371-4672-a319-21fb133f7206"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "ff4ddaf2-ca30-457a-abdc-1f1bad215d1e"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "duplicate"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "5908f728-faea-4d4a-a4d8-61bf92e69df9"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "94b5c02c-a7c4-4269-a740-029b89249da5"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-record",
+          "effect": "external-charge",
+          "protected": true
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "7f4f6f92-cb2e-472b-8743-5ba0bb89f04d"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "5354d669-f473-4a0d-b580-060afb2839b3"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "charge",
+          "attempt": 2,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "aa2c12f3-854b-40b5-98f2-daee22238f06"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "before-ack"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "a5a6403a-3919-4eb5-9a73-cef2d0a50878"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "duplicate"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "71c83ac7-0a70-4477-801d-0af1f76dd6c2"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "344a1aac-c306-47b3-ae46-2c279a41fa30"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-record",
+          "effect": "external-charge",
+          "protected": true
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "9ef669bc-068e-4971-8c26-2da03dfd333e"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-start"
+        },
+        {
+          "task": "import",
+          "attempt": 2,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "9bbe61c8-a86b-4879-9992-d435c85bb7ba"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "before-record",
+          "effect": "external-charge",
+          "protected": true
+        },
+        {
+          "task": "charge",
+          "attempt": 2,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "0bb649be-32be-48b1-b328-8687eafcdc2f"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "report",
+          "attempt": 2,
+          "kind": "duplicate"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "cf680eec-0dd0-452c-b2dc-37c81a18d113"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "after-claim"
+        },
+        {
+          "task": "charge",
+          "attempt": 1,
+          "kind": "after-claim"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "a60b9b75-173e-4f67-9649-d32fddb59891"
+        }
+      ]
+    },
+    {
+      "points": [
+        {
+          "task": "import",
+          "attempt": 1,
+          "kind": "before-ack"
+        },
+        {
+          "task": "report",
+          "attempt": 1,
+          "kind": "after-start"
+        }
+      ],
+      "verdict": "pass",
+      "trials": [
+        {
+          "run_id": "9475addf-e31c-4cd4-9815-abf55ebcddc8"
+        }
+      ]
+    }
+  ],
+  "pairs_possible": 99,
+  "failures": [],
+  "runs": 49,
+  "complete": true,
+  "counts": {
+    "pairs": {
+      "pass": 35
+    },
+    "points": {
+      "pass": 13
+    }
+  },
+  "duration_ms": 34957,
+  "not_covered": [
+    "crashes at any other instant, such as halfway through an effect or between two effects",
+    "effects performed outside TaskContext.Do and DoUnprotected, which ReLab never sees",
+    "failures of PostgreSQL, the network or the coordinator",
+    "three or more faults together",
+    "other inputs, other interleavings of the workers, and handler paths the clean run did not take"
+  ]
+}
+]

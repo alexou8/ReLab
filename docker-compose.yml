@@ -1,12 +1,18 @@
 # Local ReLab stack: PostgreSQL, the control plane, and three workers — enough
 # to kill a worker mid-run and watch the task recover, which is the point.
 #
-#   docker compose up --build
+#   docker compose up --build -d
 #   docker compose exec api relab run /examples/data-pipeline.yaml
 #   docker compose kill worker-2      # while a run is in flight
 #   docker compose exec api relab run inspect <run-id>
 #
 # The dashboard is at http://localhost:3000 and the API at http://localhost:8080.
+# Every port is published on 127.0.0.1 only: the database password is `relab` and
+# the API asks for no token, so neither may be reachable from the network.
+#
+# For the two-outcome experiment alone, with nothing to time by hand:
+#
+#   docker compose run --rm --build demo
 
 x-relab-env: &relab-env
   RELAB_DSN: postgres://relab:relab@postgres:5432/relab?sslmode=disable
@@ -19,8 +25,9 @@ x-relab-env: &relab-env
   RELAB_LEASE_RENEW_INTERVAL: 2s
   RELAB_HEARTBEAT_INTERVAL: 1s
   RELAB_REAPER_INTERVAL: 500ms
-  # This stack binds the API on :8080, which is not loopback, and configures no
-  # tokens — so it has to say out loud that it is a development stack. Without
+  # Inside its container the API binds :8080, which is not loopback, and no
+  # tokens are configured — so it has to say out loud that it is a development
+  # stack. The port is published on the host's loopback interface only. Without
   # this the server refuses to start, which is the behaviour a real deployment
   # wants: an unauthenticated ReLab should never become reachable by accident.
   # Do not copy this line into anything that is not your own machine; set
@@ -35,7 +42,7 @@ services:
       POSTGRES_PASSWORD: relab
       POSTGRES_DB: relab
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -54,7 +61,7 @@ services:
     command: ["server", "--addr", ":8080"]
     environment: *relab-env
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -96,10 +103,42 @@ services:
       # see that version.
       RELAB_API_URL: http://api:8080
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       api:
         condition: service_healthy
+
+  # `relab demo` starts its own two workers and stages both crashes itself. It has
+  # a database of its own so that it runs without the rest of the stack, and
+  # starts from nothing every time.
+  demo:
+    profiles: ["demo"]
+    build:
+      context: .
+      args:
+        VERSION: compose
+    command: ["demo"]
+    environment:
+      RELAB_DSN: postgres://relab:relab@demo-postgres:5432/relab?sslmode=disable
+    depends_on:
+      demo-postgres:
+        condition: service_healthy
+
+  demo-postgres:
+    profiles: ["demo"]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: relab
+      POSTGRES_PASSWORD: relab
+      POSTGRES_DB: relab
+    # In memory, so every demo starts from nothing.
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U relab -d relab"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
 
 volumes:
   pgdata:

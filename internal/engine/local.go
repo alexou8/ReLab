@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,7 +40,8 @@ type LocalRunner struct {
 // scenarios are run against a worker pool instead.
 func (e *Engine) DriveWithFaults(ctx context.Context, runID uuid.UUID, reg *sdk.Registry,
 	faults FaultSource) error {
-	runner, err := NewLocalRunner(ctx, e, reg, nil)
+	// Bound to the run, which is what lets it claim from an exclusive one.
+	runner, err := newLocalRunner(ctx, e, reg, nil, &runID)
 	if err != nil {
 		return err
 	}
@@ -53,6 +55,11 @@ func (e *Engine) DriveWithFaults(ctx context.Context, runID uuid.UUID, reg *sdk.
 
 // NewLocalRunner registers an in-process worker and returns a runner.
 func NewLocalRunner(ctx context.Context, e *Engine, reg *sdk.Registry, log *slog.Logger) (*LocalRunner, error) {
+	return newLocalRunner(ctx, e, reg, log, nil)
+}
+
+func newLocalRunner(ctx context.Context, e *Engine, reg *sdk.Registry, log *slog.Logger,
+	runID *uuid.UUID) (*LocalRunner, error) {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -60,17 +67,19 @@ func NewLocalRunner(ctx context.Context, e *Engine, reg *sdk.Registry, log *slog
 		Hostname: "in-process",
 		Version:  "local",
 		Capacity: 1,
+		RunID:    runID,
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &LocalRunner{
+	r := &LocalRunner{
 		engine:       e,
-		executor:     NewExecutor(e, reg, workerID, log),
 		workerID:     workerID,
 		log:          log,
 		pollInterval: 50 * time.Millisecond,
-	}, nil
+	}
+	r.executor = NewExecutor(e, reg, workerID, log)
+	return r, nil
 }
 
 // WorkerID returns the identity this runner claims tasks as.
@@ -96,7 +105,25 @@ func (r *LocalRunner) Close(ctx context.Context) {
 //
 // It claims only tasks belonging to the given run, so running one workflow
 // locally does not consume work that a worker pool is meant to handle.
+//
+// The runner heartbeats and renews its lease like any other worker. It shares
+// its database with a control plane more often than not, and one that saw a
+// silent worker would take the task away in the middle of it.
 func (r *LocalRunner) Run(ctx context.Context, runID uuid.UUID) (Run, error) {
+	ctx, stop := context.WithCancelCause(ctx)
+	kept := make(chan struct{})
+	go func() { defer close(kept); r.keepAlive(ctx, stop) }()
+	defer func() { stop(nil); <-kept }()
+
+	run, err := r.drive(ctx, runID)
+	if cause := context.Cause(ctx); err != nil && errors.Is(cause, ErrWorkerLost) {
+		// Whatever it was doing failed because of this.
+		return Run{}, fmt.Errorf("engine: run %s was being executed in this process: %w", runID, cause)
+	}
+	return run, err
+}
+
+func (r *LocalRunner) drive(ctx context.Context, runID uuid.UUID) (Run, error) {
 	for {
 		if err := ctx.Err(); err != nil {
 			return Run{}, fmt.Errorf("engine: run %s interrupted: %w", runID, err)
@@ -112,8 +139,12 @@ func (r *LocalRunner) Run(ctx context.Context, runID uuid.UUID) (Run, error) {
 
 		// A due retry has to be promoted before it can be claimed. In a
 		// deployed system the reaper does this; here the runner does it itself
-		// so that `relab run` needs nothing else running.
-		if _, err := r.engine.PromoteDueRetries(ctx, 100); err != nil {
+		// so that `relab run` needs nothing else running. The same goes for a
+		// lease that ran out under it, on a machine that was suspended.
+		if _, _, _, err := r.engine.expireLeases(ctx, &runID); err != nil {
+			return Run{}, err
+		}
+		if _, err := r.engine.promoteDueRetries(ctx, &runID, 100); err != nil {
 			return Run{}, err
 		}
 
@@ -154,6 +185,47 @@ func (r *LocalRunner) Run(ctx context.Context, runID uuid.UUID) (Run, error) {
 				}
 				return Run{}, err
 			}
+		}
+	}
+}
+
+// keepAlive heartbeats and renews the lease of the task in flight until ctx
+// ends. A renewal may have to wait for its run, which must not make the worker
+// look dead, so each has a loop of its own.
+func (r *LocalRunner) keepAlive(ctx context.Context, stop context.CancelCauseFunc) {
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	wg.Go(func() {
+		r.repeat(ctx, stop, r.engine.timing.HeartbeatInterval, func() error {
+			return r.engine.Heartbeat(ctx, r.workerID, r.executor.Active())
+		})
+	})
+	wg.Go(func() {
+		r.repeat(ctx, stop, r.engine.timing.LeaseRenewInterval, func() error { return r.executor.Renew(ctx) })
+	})
+}
+
+// repeat calls show at an interval until ctx ends. It stops the runner if its
+// worker has been declared lost. Any other error is a database that may answer
+// the next time.
+func (r *LocalRunner) repeat(ctx context.Context, stop context.CancelCauseFunc,
+	interval time.Duration, show func() error) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		err := show()
+		switch {
+		case errors.Is(err, ErrWorkerLost):
+			stop(err)
+			return
+		case err != nil && ctx.Err() == nil:
+			r.log.WarnContext(ctx, "could not show that the in-process worker is alive",
+				"worker_id", r.workerID, "error", err)
 		}
 	}
 }

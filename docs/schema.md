@@ -48,6 +48,8 @@ One execution of a workflow.
 | `workflow_id` | uuid | no | FK → `workflows(id)` ON DELETE RESTRICT |
 | `status` | text | no | `CREATED\|QUEUED\|RUNNING\|SUCCEEDED\|FAILED\|CANCELLED` |
 | `scenario_name` | text | yes | |
+| `scenario_hash` | text | yes | SHA-256 of the scenario's canonical form. A worker must hold this exact version to claim the run. Added in migration 004, which filled it in from `RUN_CREATED` for runs that had not ended; for older ones the journal has it |
+| `exclusive` | boolean | no | Only workers bound to the run (`workers.run_id`) may claim from it. Set for every experiment. Added in migration 004 |
 | `seed` | bigint | no | Always set, so a run with no scenario is still reproducible |
 | `event_seq` | bigint | no | default 0, `>= 0`. The journal's counter |
 | `correlation_id` | text | yes | |
@@ -194,6 +196,10 @@ row did not come from ReLab.
 | `active_tasks` | integer | no | `>= 0` |
 | `last_heartbeat` | timestamptz | no | |
 | `registered_at` | timestamptz | no | |
+| `run_id` | uuid | yes | FK → `runs(id)` ON DELETE CASCADE. The one run this worker may claim from; NULL is an ordinary worker. Added in migration 004 |
+
+**Index:** `(run_id) WHERE run_id IS NOT NULL`, serving the sweep of one
+experiment's own workers (`engine.ReapRun`).
 
 **Index:** `(last_heartbeat) WHERE status NOT IN ('LOST', 'STOPPED')`. Both are
 terminal and never re-examined, so they are excluded.
@@ -202,7 +208,8 @@ terminal and never re-examined, so they are excluded.
 after 5. A worker shutting down cleanly writes `STOPPED` itself instead
 (`engine.RetireWorker`), releasing any lease it still holds.
 
-`LOST` and `STOPPED` are both terminal: a heartbeat from either is refused with
+`LOST` and `STOPPED` are both terminal: a heartbeat, claim or renewal from either
+is refused with
 `engine.ErrWorkerLost`, because its leases have been handed on and letting it
 return would leave two workers believing they own the same tasks.
 
@@ -226,6 +233,72 @@ The idempotency ledger.
 The key is `run_id:task_name:operation`. Run ids are UUIDs and task names are
 validated to exclude `:` at parse time, so no two distinct triples can collide
 by concatenation.
+
+The ledger holds at most one row per key by construction, so it can prove that an
+effect was recorded and can never show that one happened twice. That is what the
+next table is for.
+
+### `effect_executions`
+
+One row per *execution* of an effect that ran through `TaskContext.Do` or
+`TaskContext.DoUnprotected`. Added in migration 003.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `run_id` | uuid | no | FK → `runs(id)` ON DELETE CASCADE |
+| `task_name` | text | no | |
+| `effect_key` | text | no | The effect's identity, in the ledger's key format. **Not unique**: a second row under one key is a duplicate |
+| `attempt` | integer | no | `> 0` |
+| `worker_id` | uuid | no | Not a foreign key, for the same reason as `events.worker_id` |
+| `protected` | boolean | no | Whether the execution went through the ledger |
+| `status` | text | no | `STARTED\|PERFORMED\|FAILED\|DEDUPLICATED` (the last added in migration 004) |
+| `started_at` | timestamptz | no | |
+| `finished_at` | timestamptz | yes | |
+
+**Check:** `status = 'STARTED'` and a null `finished_at` imply each other.
+
+**Index:** `(run_id, effect_key)`, serving the `duplicate_effects` count, which
+groups one run's executions by key.
+
+`STARTED` is committed before the effect runs and the outcome after it returns,
+each in its own statement, the second without holding up the ledger. A process killed in between leaves a `STARTED` row,
+and that row counts as an execution: the effect may have happened, and missing a
+duplicate is worse than reporting a possible one. `FAILED` rows do not count,
+because an effect that reported failure is retried on the understanding that it
+did not happen.
+
+`DEDUPLICATED` rows do not count either: the body ran, and the handler reported
+with `sdk.Deduplicated` that the downstream recognised the repeat. ReLab takes
+that on trust.
+
+`duplicate_effects` is the number of counted executions beyond the first under
+each key. Nothing in the recovery path reads this table.
+
+### `payment_sink_charges`
+
+What the payment stand-in (`internal/sink`) was asked to charge. It plays a
+system ReLab does not control: it does not deduplicate unless it is sent an
+idempotency key, it does not read ReLab's tables, and the ledger and the execution log do not read it. No real payment is
+involved. Added in migration 003.
+
+| Column | Type | Null |
+|---|---|---|
+| `id` | uuid | no (PK) |
+| `run_id` | uuid | no |
+| `task_name` | text | no |
+| `effect_key` | text | no |
+| `attempt` | integer | no (`> 0`) |
+| `charged_at` | timestamptz | no |
+| `idempotency_key` | text | yes (added in migration 004) |
+
+`run_id` references `runs(id)` ON DELETE CASCADE.
+
+**Unique:** `(idempotency_key) WHERE idempotency_key IS NOT NULL`, which is how
+the stand-in answers a repeat without charging again.
+
+**Index:** `(run_id, charged_at)`, serving the listing of one run's charges in
+the order they arrived.
 
 ### `artifacts`
 
@@ -264,8 +337,8 @@ fails loudly rather than leaving half a fleet on a different schema.
 
 ## Referential integrity and deletion
 
-Deleting a run cascades to its tasks, events, artifacts, side effects and dead
-letters. Deleting a workflow is **restricted** while runs reference it: a run
+Deleting a run cascades to its tasks, events, artifacts, side effects, effect
+executions, stand-in charges and dead letters. Deleting a workflow is **restricted** while runs reference it: a run
 whose definition is gone cannot be replayed, and replay is the product.
 
 Deleting a worker sets `tasks.worker_id` to NULL rather than cascading. A task

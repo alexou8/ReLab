@@ -21,7 +21,7 @@
 
 - [ ] This change does not weaken a guarantee in `docs/reliability.md`, or it does and says so below with a decision record
 - [ ] Any new claim in the README, the docs or the dashboard is backed by a test or a measurement, and names it
-- [ ] Documentation affected by this change (`DATA.md`, `ARCHITECTURE.md`, `SECURITY.md`, `docs/reliability.md`) is updated in the same commit
+- [ ] Documentation affected by this change (`docs/schema.md`, `docs/architecture.md`, `SECURITY.md`, `docs/reliability.md`) is updated in the same commit
 - [ ] A schema change adds a new migration and does not edit a released one
 
 ## Anything reviewers should look at first

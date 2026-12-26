@@ -15,8 +15,7 @@ const REPO = "https://github.com/alexou8/relab";
 /**
  * The section tabs.
  *
- * It is the one client component in the dashboard, and it is one so that the
- * current section carries `aria-current`. A screen reader user moving through
+ * It is a client component so that the current section carries `aria-current`. A screen reader user moving through
  * the tabs otherwise has no way to know which page they are on.
  */
 export function Nav() {
