@@ -155,12 +155,15 @@ func newDemoCmd(g *global) *cobra.Command {
 					"Each time, the worker holding `charge` is ended with %s after the charge\n"+
 					"and before the acknowledgement.\n", proc.KillMethod)
 			}
+			// What makes the two runs one experiment, for a reader who finds them
+			// among others: whoever compares them must not pair halves of two.
+			invocation := "demo-" + uuid.NewString()
 			outcomes := make(map[string]demoOutcome, len(demoCases))
 			for i, c := range demoCases {
 				if !g.json {
 					cmd.Printf("\n[%d/%d] %s: charging through %s\n\n", i+1, len(demoCases), c.name, c.charges)
 				}
-				outcome, err := runDemoCase(cmd, g, eng, dir, c, timeout)
+				outcome, err := runDemoCase(cmd, g, eng, dir, c, invocation, timeout)
 				if err != nil {
 					return err
 				}
@@ -186,7 +189,7 @@ func newDemoCmd(g *global) *cobra.Command {
 // runDemoCase runs one half of the experiment and reads back what happened. The
 // halves run one after the other so that each can be narrated as it ends.
 func runDemoCase(cmd *cobra.Command, g *global, eng *engine.Engine, dir string,
-	c demoCase, timeout time.Duration) (demoOutcome, error) {
+	c demoCase, invocation string, timeout time.Duration) (demoOutcome, error) {
 	ctx := cmd.Context()
 	scenario, err := fault.LoadScenario(filepath.Join(dir, c.scenario))
 	if err != nil {
@@ -206,6 +209,7 @@ func runDemoCase(cmd *cobra.Command, g *global, eng *engine.Engine, dir string,
 	}
 	outcome, err := runner.Run(ctx, lab.Experiment{
 		Workflow: wf, Definition: def, Scenario: scenario, Workers: 2, Timeout: timeout,
+		CorrelationID: invocation,
 	})
 	if err != nil {
 		return demoOutcome{}, err

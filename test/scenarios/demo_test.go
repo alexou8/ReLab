@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexou8/relab/internal/engine"
 	"github.com/alexou8/relab/internal/testsupport"
 )
 
@@ -77,5 +78,18 @@ func TestDemoShowsTwoOutcomes(t *testing.T) {
 			t.Errorf("%s: the run ended %s; the experiment is about two runs that both succeed",
 				name, got.Report.FinalState)
 		}
+	}
+
+	// The dashboard compares the two runs by what they have in common.
+	eng, err := engine.New(db, engine.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runs, err := eng.ListRuns(ctx, engine.ListRunsOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(runs) != 2 || runs[0].CorrelationID == "" || runs[0].CorrelationID != runs[1].CorrelationID {
+		t.Errorf("the demo's runs cannot be told to belong together: %+v", runs)
 	}
 }
