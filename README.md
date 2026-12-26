@@ -6,6 +6,8 @@ Kill a worker after it has charged a customer and before its task is acknowledge
 Charged through ReLab's ledger, which had recorded the charge by then, the
 customer pays **once**. Charged directly, **twice**.
 
+**[Live demo](https://relabca.vercel.app)** (a recording of real runs, no sign-up): [open one of the failures further down](https://relabca.vercel.app/?cell=effectful-unprotected/charge/1/before-ack#failure), with its journal, its scenario and the version that survives it.
+
 [![The same worker crash in two workflows. The protected one is charged once and passes; the unprotected one is charged twice and fails.](docs/media/same-crash-two-outcomes.gif)](https://relabca.vercel.app/#experiment)
 
 One window is left, and it is not the one shown: a crash after the charge and
@@ -16,7 +18,6 @@ provider can. `relab explore` reports it as [a hazard](docs/explore.md#the-hazar
 [![ci](https://github.com/alexou8/relab/actions/workflows/ci.yml/badge.svg)](https://github.com/alexou8/relab/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![go](https://img.shields.io/badge/go-1.26-blue)](go.mod)
-**[Live demo](https://relabca.vercel.app)** (a recording of real runs, no sign-up): [open one of the failures below](https://relabca.vercel.app/?cell=effectful-unprotected/charge/1/before-ack#failure), with its journal, its scenario and the version that survives it
 
 ```console
 $ relab explore examples/effectful-unprotected.yaml
@@ -78,7 +79,9 @@ The payment provider is a stand-in that counts charges; no money is involved.
 - **Duplicates are counted from executions**, not worked out from attempts. An
   effect run through `Do` or `DoUnprotected` leaves a row before it starts. A row
   with no outcome, because the process died inside the effect, counts as having
-  happened. An effect that happened and returned an error does not.
+  happened. An effect that happened and returned an error does not, and neither
+  does one the receiver confirmed as a repeat (`DEDUPLICATED`), which rests on
+  the handler reporting it with `sdk.Deduplicated`.
   [`internal/effect/effect.go`](internal/effect/effect.go)
 - **The history can be checked.** `relab replay` rebuilds a run from its events
   and names the first one that could not have happened. [`internal/replay/audit_test.go`](internal/replay/audit_test.go)
