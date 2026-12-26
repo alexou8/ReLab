@@ -143,20 +143,24 @@ func TestAWorkerThatIsGoneHoldsNothing(t *testing.T) {
 	}
 }
 
-// TestAnInProcessRunKeepsItsLease runs a handler for several lease durations
+// TestAnInProcessRunKeepsItsLease runs a handler for longer than its lease
 // beside a control plane, which is `relab run` on a machine that also runs
 // `relab server`. The in-process worker used to neither heartbeat nor renew, so
 // the sweep took its task away while it was working on it.
 func TestAnInProcessRunKeepsItsLease(t *testing.T) {
 	var calls atomic.Int32
+	// Long enough that a machine too busy to run the worker for a second does not
+	// cost it the lease, which would be right and is not what is asked here.
 	timing := fastTiming()
+	timing.LeaseDuration, timing.LeaseRenewInterval = 2*time.Second, 200*time.Millisecond
+	timing.LostAfterBeats = 20
 	f := newTimedFixture(t, linearYAML, map[string]sdk.Handler{
 		"ok": func(ctx context.Context, tc *sdk.TaskContext) (any, error) {
 			calls.Add(1)
 			select {
 			case <-ctx.Done():
 				return nil, ctx.Err()
-			case <-time.After(5 * timing.LeaseDuration):
+			case <-time.After(3 * timing.LeaseDuration / 2):
 				return "done", nil
 			}
 		},
