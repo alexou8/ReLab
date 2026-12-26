@@ -1,14 +1,17 @@
 import path from "node:path";
 import { defineConfig } from "@playwright/test";
 import { EXPLORATIONS_FILE, EXPLORED_RUNS_FILE, FIXTURE_FILE } from "./tests/fixture";
+import { LIVE_API_PORT, LIVE_TOKEN } from "./tests/live";
 
 /**
- * One build, served twice: once with the committed recording, which is what the
- * public deployment serves, and once with a synthetic fixture whose contents the
- * tests control. `npm run build` first.
+ * One build, served three times: with the committed recording, which is what the
+ * public deployment serves; with a synthetic fixture whose contents the tests
+ * control; and in live mode, reading an API that live.spec.ts stands in for.
+ * `npm run build` first.
  */
 const COMMITTED = 3202;
 const FIXTURE = 3203;
+const LIVE = 3206;
 
 export default defineConfig({
   testDir: "./tests",
@@ -31,6 +34,11 @@ export default defineConfig({
       testMatch: ["experiment.spec.ts", "investigation.spec.ts", "matrix.spec.ts"],
       use: { baseURL: `http://127.0.0.1:${FIXTURE}` },
     },
+    {
+      name: "live",
+      testMatch: "live.spec.ts",
+      use: { baseURL: `http://127.0.0.1:${LIVE}` },
+    },
   ],
   webServer: [
     {
@@ -47,6 +55,11 @@ export default defineConfig({
         RELAB_EXPLORATIONS_FILE: path.resolve(EXPLORATIONS_FILE),
         RELAB_EXPLORED_RUNS_FILE: path.resolve(EXPLORED_RUNS_FILE),
       },
+    },
+    {
+      command: `npx next start -p ${LIVE}`,
+      url: `http://127.0.0.1:${LIVE}/glossary`,
+      env: { RELAB_API_URL: `http://127.0.0.1:${LIVE_API_PORT}`, RELAB_API_TOKEN: LIVE_TOKEN },
     },
   ],
 });

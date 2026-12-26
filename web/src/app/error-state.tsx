@@ -19,13 +19,17 @@ export function ErrorState({ error }: { error: unknown }) {
   // A reply that arrived and could not be read is a different problem from a
   // control plane that is not running, and sends the reader somewhere else.
   const unreadable = error instanceof ApiError && error.unreadable;
+  // So is one that answered with an error: it is running.
+  const status = error instanceof ApiError ? error.status : 0;
 
   return (
     <div className="notice notice-bad" role="alert">
       <h3>
         {unreadable
           ? "The ReLab control plane answered with something unreadable"
-          : "The ReLab control plane could not be reached"}
+          : status
+            ? "The ReLab control plane answered with an error"
+            : "The ReLab control plane could not be reached"}
       </h3>
       <p>
         <code>{endpoint}</code>: {reason}.
@@ -38,6 +42,13 @@ export function ErrorState({ error }: { error: unknown }) {
             login page answering in its place, and that its version matches
             this dashboard.
           </>
+        ) : status === 401 || status === 403 ? (
+          <>
+            Set <code>RELAB_API_TOKEN</code> to a viewer token that control
+            plane accepts.
+          </>
+        ) : status ? (
+          <>It is running, and its log has the reason.</>
         ) : (
           <>
             Start a control plane with <code>relab server</code>, point{" "}

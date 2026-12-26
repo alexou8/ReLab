@@ -15,6 +15,20 @@ each such change is listed here:
 
 ## [Unreleased]
 
+### Fixed
+
+- The live dashboard shows all of a run's tasks. It showed the first 100 and did
+  not say there were more. It now loads up to 2,000, and says so when a run has
+  more than that.
+- The status and workflow filters of the dashboard's run list search every run,
+  not the newest 100. Each count says which runs it was taken over.
+- The dashboard no longer says a control plane "could not be reached" when it
+  answered with an error, and a rejected token points at `RELAB_API_TOKEN`.
+
+### Changed
+
+- The README's GIF opens on the finished comparison.
+
 ## [0.1.0] - 2026-12-25
 
 The first release: a workflow engine on PostgreSQL that records everything it
