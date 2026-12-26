@@ -12,6 +12,8 @@ export class ApiError extends Error {
      * "this is not the API I think it is".
      */
     readonly unreadable = false,
+    /** The HTTP status of a reply that was an error, or 0 if none arrived. */
+    readonly status = 0,
   ) {
     super(message);
     this.name = "ApiError";

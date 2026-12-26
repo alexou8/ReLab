@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
-import type { RunEvent, RunStatus } from "../src/lib/api";
+import type { RunEvent, RunStatus, Task } from "../src/lib/api";
 import { evidenceOf } from "../src/lib/events";
 import { buildExperiment, pairOf } from "../src/lib/experiment";
 import { type JournalPage, missingSeqs, readJournal, runThenJournal } from "../src/lib/journal";
 import { describe as inWords, findCase, readExplorations } from "../src/lib/exploration";
 import { invitationFor } from "../src/lib/invitation";
+import { readTasks, type TaskPage } from "../src/lib/tasks";
 import { direct, exploration, fixtureExplorations, guarded, pointAt } from "./fixture";
 
 const events = (...seqs: number[]): RunEvent[] =>
@@ -239,4 +240,56 @@ test.describe("the first link on the page", () => {
     const unread = { run: guarded().run, evidence: null };
     expect(invitationFor({ failure: null, headline: unread })?.label).toBe("Inspect the latest run");
   });
+});
+
+test.describe("reading all of a run's tasks", () => {
+  const named = (...names: string[]) => names.map((Name) => ({ Name }) as Task);
+  const taskPages = (...replies: TaskPage[]) => {
+    const cursors: string[] = [];
+    return {
+      cursors,
+      fetch: async (after: string) => {
+        cursors.push(after);
+        const reply = replies[cursors.length - 1];
+        if (!reply) throw new Error("asked for more pages than exist");
+        return reply;
+      },
+    };
+  };
+
+  test("follows has_more to the end, in the order the API gives", async () => {
+    // "b" before "B" is how a database may collate and not how JavaScript does.
+    const api = taskPages(
+      { tasks: named("a", "b"), has_more: true },
+      { tasks: named("B", "c"), has_more: false },
+    );
+    const { tasks, truncated } = await readTasks("/tasks", api.fetch);
+    expect(tasks.map((t) => t.Name)).toEqual(["a", "b", "B", "c"]);
+    expect(truncated).toBe(false);
+    expect(api.cursors).toEqual(["", "b"]);
+  });
+
+  test("stops at the bound and says it did", async () => {
+    const more = taskPages({ tasks: named("a", "b"), has_more: true });
+    expect(await readTasks("/tasks", more.fetch, 2)).toMatchObject({ truncated: true });
+    // Exactly the bound, and nothing after it, is a whole list.
+    const whole = taskPages({ tasks: named("a", "b"), has_more: false });
+    expect(await readTasks("/tasks", whole.fetch, 2)).toMatchObject({ truncated: false });
+  });
+
+  const refused: [string, TaskPage[], RegExp][] = [
+    ["a reply with no tasks", [{ has_more: false }], /no list of tasks/],
+    ["a reply with no has_more", [{ tasks: named("a") }], /did not say whether/],
+    ["an empty page that says there is more", [{ tasks: [], has_more: true }], /empty page/],
+    [
+      "a cursor that does not advance",
+      [{ tasks: named("a"), has_more: true }, { tasks: named("a"), has_more: true }],
+      /does not advance/,
+    ],
+  ];
+  for (const [name, replies, message] of refused) {
+    test(`refuses ${name}`, async () => {
+      await expect(readTasks("/tasks", taskPages(...replies).fetch)).rejects.toThrow(message);
+    });
+  }
 });

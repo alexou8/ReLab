@@ -50,17 +50,17 @@ export default async function RunDetail({
 
   let data;
   try {
-    const [run, [tasks, events, effects]] = await runThenJournal(
+    const [run, [{ tasks, truncated }, events, effects]] = await runThenJournal(
       () => fetchRun(id),
       () => Promise.all([fetchTasks(id), fetchEvents(id), fetchEffects(id)]),
     );
-    data = { run, tasks, events, effects };
+    data = { run, tasks, truncated, events, effects };
   } catch (error) {
     if (error instanceof ApiError && error.notFound) notFound();
     return <ErrorState error={error} />;
   }
 
-  const { run, tasks, events, effects } = data;
+  const { run, tasks, truncated, events, effects } = data;
   const evidence = evidenceOf(events);
   const story = storyOf(events);
 
@@ -157,6 +157,15 @@ export default async function RunDetail({
       </p>
 
       <h2>Tasks</h2>
+      {truncated ? (
+        <div className="notice">
+          <p>
+            Only the first {tasks.length.toLocaleString("en-US")} tasks are
+            shown. This run has more tasks than this dashboard loads in one
+            page; <code>/api/v1/runs/{run.ID}/tasks</code> has them all.
+          </p>
+        </div>
+      ) : null}
       <div className="table-scroll">
         <table>
           <caption className="sr-only">

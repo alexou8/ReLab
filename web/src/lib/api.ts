@@ -22,6 +22,7 @@
 import { recordedRun, snapshot } from "./demo";
 import { ApiError } from "./errors";
 import { readJournal, type JournalPage } from "./journal";
+import { readTasks, type TaskList, type TaskPage } from "./tasks";
 
 export { ApiError };
 
@@ -41,6 +42,9 @@ const API_TOKEN = process.env.RELAB_API_TOKEN ?? "";
 
 /** How many events to ask for per request when walking a run's journal. */
 const EVENT_PAGE = 500;
+
+/** How many tasks to ask for per request when walking a run's tasks. */
+const TASK_PAGE = 500;
 
 /** How long a page will wait for the API before rendering an error state. */
 const REQUEST_TIMEOUT_MS = 5_000;
@@ -181,12 +185,17 @@ async function get<T>(path: string): Promise<T> {
             ? "the control plane rejected this dashboard's token"
             : "the control plane requires a token and RELAB_API_TOKEN is not set",
           path,
+          false,
+          false,
+          response.status,
         );
       }
       throw new ApiError(
         `the API returned ${response.status}`,
         path,
         response.status === 404,
+        false,
+        response.status,
       );
     }
     return (await response.json()) as T;
@@ -266,11 +275,34 @@ export async function fetchStats(): Promise<Stats> {
   };
 }
 
-export async function fetchRuns(limit = 50): Promise<Run[]> {
+export interface RunFilter {
+  status?: string;
+  workflow?: string;
+}
+
+/**
+ * fetchRuns reads the newest runs that match the filter, at most limit of them.
+ * The API can be configured to return fewer, and does not say when it cut the
+ * list.
+ */
+export async function fetchRuns(
+  limit = 50,
+  { status, workflow }: RunFilter = {},
+): Promise<Run[]> {
   if (mode() === "demo") {
-    return snapshot().runs.map((r) => r.run).slice(0, limit);
+    return snapshot()
+      .runs.map((r) => r.run)
+      .filter(
+        (r) =>
+          (!status || r.Status === status) &&
+          (!workflow || r.WorkflowName === workflow),
+      )
+      .slice(0, limit);
   }
-  const path = `/api/v1/runs?limit=${limit}`;
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (status) query.set("status", status);
+  if (workflow) query.set("workflow", workflow);
+  const path = `/api/v1/runs?${query}`;
   const body = expectObject<{ runs?: unknown }>(await get(path), path);
   return expectArray<Run>(body.runs, path);
 }
@@ -283,11 +315,13 @@ export async function fetchRun(id: string): Promise<Run> {
   return run;
 }
 
-export async function fetchTasks(id: string): Promise<Task[]> {
-  if (mode() === "demo") return demoRun(id).tasks;
-  const path = `/api/v1/runs/${id}/tasks`;
-  const body = expectObject<{ tasks?: unknown }>(await get(path), path);
-  return expectArray<Task>(body.tasks, path);
+export async function fetchTasks(id: string): Promise<TaskList> {
+  if (mode() === "demo") return { tasks: demoRun(id).tasks, truncated: false };
+  const base = `/api/v1/runs/${id}/tasks`;
+  return readTasks(base, async (after) => {
+    const path = `${base}?limit=${TASK_PAGE}&after_task=${encodeURIComponent(after)}`;
+    return expectObject<TaskPage>(await get(path), path);
+  });
 }
 
 export async function fetchEvents(id: string): Promise<RunEvent[]> {
