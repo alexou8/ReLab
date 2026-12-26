@@ -231,11 +231,12 @@ func (x *explorer) tryAll(ctx context.Context, what string, combinations [][]Poi
 }
 
 func (x *explorer) try(ctx context.Context, points []Point) Finding {
-	trial, err := x.run(ctx, faultsOf(points))
+	faults := faultsOf(points)
+	trial, err := x.run(ctx, faults)
 	if err != nil {
 		return Finding{Points: points, Verdict: Errored, Error: err.Error()}
 	}
-	return Finding{Points: points, Verdict: judge(points, trial), Trials: []Trial{*trial}}
+	return Finding{Points: points, Verdict: judge(faults, trial), Trials: []Trial{*trial}}
 }
 
 func (x *explorer) run(ctx context.Context, faults []fault.Fault) (*Trial, error) {
@@ -266,18 +267,19 @@ func (x *explorer) say(message string) {
 // pursue repeats a failure, and if it holds up reduces it and repeats what is
 // left. It updates the finding's verdict to what the repeats showed.
 func (x *explorer) pursue(ctx context.Context, f *Finding) Failure {
-	first := f.Trials[0]
-	repeats := x.repeat(ctx, faultsOf(f.Points))
+	first, faults := f.Trials[0], faultsOf(f.Points)
+	signature := first.signature(faults)
+	repeats := x.repeat(ctx, faults)
 	f.Trials = append(f.Trials, repeats...)
 	failure := Failure{
-		Found: f.Points, Faults: faultsOf(f.Points), Verdict: Failed,
+		Found: f.Points, Faults: faults, Verdict: Failed,
 		Violations: first.Violations, RunID: first.RunID, Missed: first.Missed,
-		Reproduced: same(repeats, first.signature()), Repeats: len(repeats),
+		Reproduced: same(repeats, faults, signature), Repeats: len(repeats),
 	}
 	if failure.Reproduced < failure.Repeats {
 		failure.Verdict = Unstable
 	} else if len(failure.Faults) > 1 && failure.Repeats == x.opts.Confirm {
-		x.reduce(ctx, &failure, first.signature())
+		x.reduce(ctx, &failure, signature)
 	}
 	f.Verdict = failure.Verdict
 	return failure
@@ -300,7 +302,7 @@ func (x *explorer) reduce(ctx context.Context, f *Failure, signature string) {
 			return
 		}
 	}
-	if same(again, signature) != x.opts.Confirm {
+	if same(again, smaller, signature) != x.opts.Confirm {
 		return
 	}
 	f.Faults, f.Reproduced, f.Repeats = smaller, len(again), len(again)
@@ -333,10 +335,11 @@ func (x *explorer) repeat(ctx context.Context, faults []fault.Fault) []Trial {
 	return out
 }
 
-func same(trials []Trial, signature string) int {
+// same counts the trials of some faults that broke with the given signature.
+func same(trials []Trial, faults []fault.Fault, signature string) int {
 	n := 0
 	for i := range trials {
-		if trials[i].signature() == signature {
+		if trials[i].signature(faults) == signature {
 			n++
 		}
 	}
@@ -357,7 +360,7 @@ func (x *explorer) minimize(ctx context.Context, faults []fault.Fault,
 	var shown *Trial
 	breaks := func(candidate []fault.Fault) bool {
 		trial, err := x.run(ctx, candidate)
-		if err != nil || trial.signature() != signature {
+		if err != nil || trial.signature(candidate) != signature {
 			return false
 		}
 		shown = trial
@@ -408,13 +411,13 @@ func Minimize(ctx context.Context, runner Runner, faults []fault.Fault, opts Opt
 		}
 		return nil, x.runs, nil
 	}
-	signature := first.signature()
+	signature := first.signature(faults)
 	failure := &Failure{
-		Faults: faults, Verdict: Failed, Violations: first.Violations,
+		Faults: faults, Verdict: judge(faults, first), Violations: first.Violations,
 		RunID: first.RunID, Missed: first.Missed,
 	}
 	repeats := x.repeat(ctx, faults)
-	failure.Repeats, failure.Reproduced = len(repeats), same(repeats, signature)
+	failure.Repeats, failure.Reproduced = len(repeats), same(repeats, faults, signature)
 	if failure.Reproduced < failure.Repeats {
 		failure.Verdict = Unstable
 		return failure, x.runs, nil

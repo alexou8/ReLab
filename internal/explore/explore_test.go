@@ -26,6 +26,8 @@ type fake struct {
 	// executions, if given, are those of the effect that is repeated. Otherwise
 	// attempts 1 and 2 performed it the way the first did.
 	executions []explore.Execution
+	// executed, if given, decides that by the run.
+	executed func(faults []fault.Fault, call int) []explore.Execution
 
 	mu    sync.Mutex
 	calls int
@@ -65,6 +67,9 @@ func (f *fake) Run(_ context.Context, faults []fault.Fault) (*explore.Trial, err
 		broken = invariant
 		if broken == explore.NoDuplicateEffects {
 			executions := f.executions
+			if f.executed != nil {
+				executions = f.executed(faults, call)
+			}
 			if executions == nil {
 				protected := f.attempts[1].Effects[0].Protected
 				executions = []explore.Execution{{Attempt: 1, Protected: protected}, {Attempt: 2, Protected: protected}}
@@ -403,6 +408,78 @@ func TestMinimizeFindsTheFaultsThatMatter(t *testing.T) {
 	if none, _, err := explore.Minimize(context.Background(), f, noisy[3:4], options()); err != nil || none != nil {
 		t.Errorf("a scenario that breaks nothing gave %+v, %v", none, err)
 	}
+}
+
+// TestAFailureIsNotConfirmedOrReducedToAHazard: the same effect is repeated by a
+// retry that goes around the ledger, which is a bug, and by a crash before the
+// record, which is not. Only by what was executed can the two be told apart.
+func TestAFailureIsNotConfirmedOrReducedToAHazard(t *testing.T) {
+	window := []explore.Execution{{Attempt: 1, Protected: true}, {Attempt: 2, Protected: true}}
+	bug := []explore.Execution{{Attempt: 1, Protected: true}, {Attempt: 2}}
+	crash := fault.Fault{Type: fault.WorkerCrash, At: fault.AfterEffect,
+		Target: fault.Target{Task: "charge", Attempt: 1, Effect: "pay"}}
+	duplicated := func(faults []fault.Fault, _ int) string {
+		if hits(faults, "charge", 1, fault.AfterEffect) {
+			return explore.NoDuplicateEffects
+		}
+		return ""
+	}
+	t.Run("reduced", func(t *testing.T) {
+		f := &fake{attempts: threeSteps(true), breaks: duplicated,
+			executed: func(faults []fault.Fault, _ int) []explore.Execution {
+				if hits(faults, "import", 1, fault.AfterTaskStart) {
+					return bug
+				}
+				return window
+			}}
+		failure, _, err := explore.Minimize(context.Background(), f,
+			[]fault.Fault{crashAt("import"), crash, crashAt("report")}, options())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(failure.Faults) != 2 || failure.Verdict != explore.Failed {
+			t.Errorf("reduced to %v (%s), want the two that make the bug show", failure.Faults, failure.Verdict)
+		}
+	})
+	t.Run("confirmed", func(t *testing.T) {
+		shown := false
+		f := &fake{attempts: threeSteps(true), breaks: duplicated,
+			executed: func([]fault.Fault, int) []explore.Execution {
+				if !shown {
+					shown = true
+					return bug
+				}
+				return window
+			}}
+		opts := options()
+		opts.Parallel, opts.SkipPairs = 1, true
+		result, err := explore.Explore(context.Background(), f, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Failures) != 1 || result.Failures[0].Verdict != explore.Unstable || result.Failures[0].Reproduced != 0 {
+			t.Errorf("got %+v, want one failure that no repeat confirmed", result.Failures)
+		}
+	})
+	t.Run("a hazard as given", func(t *testing.T) {
+		for _, given := range []fault.Target{crash.Target, {Task: "charge"}} {
+			crash := crash
+			crash.Target = given
+			f := &fake{attempts: threeSteps(true), executions: window, breaks: func(faults []fault.Fault, _ int) string {
+				if slices.ContainsFunc(faults, func(f fault.Fault) bool { return f.At == fault.AfterEffect }) {
+					return explore.NoDuplicateEffects
+				}
+				return ""
+			}}
+			failure, _, err := explore.Minimize(context.Background(), f, []fault.Fault{crashAt("import"), crash}, options())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(failure.Faults) != 1 || failure.Verdict != explore.Hazard {
+				t.Errorf("%v: reduced to %v (%s), want the crash alone, and that it is a hazard", given, failure.Faults, failure.Verdict)
+			}
+		}
+	})
 }
 
 func crashAt(task string) fault.Fault {

@@ -120,7 +120,9 @@ with notes added it is used as it is, and with the scenario changed it is an err
 
 "The same way" is the same invariant broken for the same thing: this effect
 repeated, those tasks unfinished. Another effect repeated is another failure, and
-so is running out of time over another task.
+so is running out of time over another task. So is the same effect repeated by the
+crash that [the hazard](#the-hazard) is about: a bug is not confirmed by a run that
+only shows the known window, and not reduced to one.
 
 A failure that does not repeat is reported as unstable, with how often it did.
 It still exits 1.
@@ -134,7 +136,8 @@ A scenario from elsewhere can be reduced the same way:
 relab explore workflow.yaml --minimize noisy-scenario.yaml
 ```
 
-If that breaks nothing the exit code is 0, or 2 when not every fault in it fired.
+A scenario that shows nothing but the hazard is reduced as well, and said to be one.
+If it breaks nothing the exit code is 0, or 2 when not every fault in it fired.
 
 ## Your own handlers
 

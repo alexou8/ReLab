@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/alexou8/relab/internal/fault"
 )
 
 // Verdict is what came of trying a point or a pair.
@@ -75,22 +77,29 @@ type Execution struct {
 	Protected bool
 }
 
-// signature identifies a failure by which invariants it broke and for what, so
-// that a repeat can be recognised as the same failure and not merely another one.
-func (t *Trial) signature() string {
+// signature identifies what a trial of some faults broke, so that a repeat can be
+// recognised as the same failure and not merely another one: which invariants,
+// for what, and whether the known window explains it. The same effect repeated
+// through a bug and through the window looks the same otherwise, and a failure
+// would be confirmed by, or reduced to, something that is none.
+func (t *Trial) signature(faults []fault.Fault) string {
 	names := make([]string, 0, len(t.Violations))
 	for _, v := range t.Violations {
 		names = append(names, fmt.Sprintf("%s(%s)", v.Invariant, v.Subject))
 	}
 	slices.Sort(names)
-	return strings.Join(slices.Compact(names), ",")
+	broken := strings.Join(slices.Compact(names), ",")
+	if len(t.Violations) > 0 && explainedByCrash(faults, t) {
+		return string(Hazard) + " " + broken
+	}
+	return broken
 }
 
 // judge decides what one trial of some points means. Failed is provisional: only
 // repeating it tells it from Unstable.
-func judge(points []Point, t *Trial) Verdict {
+func judge(faults []fault.Fault, t *Trial) Verdict {
 	switch {
-	case len(t.Violations) > 0 && explainedByCrash(points, t):
+	case len(t.Violations) > 0 && explainedByCrash(faults, t):
 		return Hazard
 	case len(t.Violations) > 0:
 		return Failed
@@ -110,22 +119,30 @@ func judge(points []Point, t *Trial) Verdict {
 //
 // An execution outside the ledger is never excused. Its repeat has a remedy, and
 // the remedy is Do.
-func explainedByCrash(points []Point, t *Trial) bool {
+func explainedByCrash(faults []fault.Fault, t *Trial) bool {
 	for _, v := range t.Violations {
 		if v.Invariant != NoDuplicateEffects {
 			return false
 		}
 	}
-	type place struct {
-		effect  EffectID
-		attempt int
-	}
-	crashes := map[place]int{}
-	for i, p := range points {
-		if p.Kind == BeforeRecord && i < len(t.Fired) && t.Fired[i] {
-			crashes[place{EffectID{p.Task, p.Effect}, p.Attempt}]++
+	var crashes []fault.Target
+	for i, f := range faults {
+		if f.Type == fault.WorkerCrash && f.At == fault.AfterEffect && i < len(t.Fired) && t.Fired[i] {
+			crashes = append(crashes, f.Target)
 		}
 	}
+	// A scenario from elsewhere may leave open which attempt or effect it means.
+	// Those crashes are used last, for what no other one accounts for.
+	open := func(at fault.Target) int {
+		n := 0
+		for _, unsaid := range []bool{at.Task == "", at.Attempt == 0, at.Effect == ""} {
+			if unsaid {
+				n++
+			}
+		}
+		return n
+	}
+	slices.SortStableFunc(crashes, func(a, b fault.Target) int { return open(a) - open(b) })
 	for id, executions := range t.Repeated {
 		for i, e := range executions {
 			if !e.Protected {
@@ -135,11 +152,15 @@ func explainedByCrash(points []Point, t *Trial) bool {
 				// Nothing came of this one being the last.
 				continue
 			}
-			at := place{id, e.Attempt}
-			if crashes[at] == 0 {
+			crash := slices.IndexFunc(crashes, func(at fault.Target) bool {
+				return (at.Task == "" || at.Task == id.Task) &&
+					(at.Attempt == 0 || at.Attempt == e.Attempt) &&
+					(at.Effect == "" || at.Effect == id.Op)
+			})
+			if crash < 0 {
 				return false
 			}
-			crashes[at]--
+			crashes = slices.Delete(crashes, crash, crash+1)
 		}
 	}
 	return len(t.Repeated) > 0
