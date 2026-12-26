@@ -204,8 +204,16 @@ func TestLeaseExpiryRequeuesTheTask(t *testing.T) {
 	assertContains(t, types, event.TaskLeaseExpired, event.TaskRequeued)
 
 	// A live worker now finishes the run, which is the whole point of the
-	// requeue: recovery has to actually recover.
-	final := f.drive(run)
+	// requeue: recovery has to actually recover. It registers now, because one that
+	// had been idle all this time would by rights be declared lost as well.
+	live, err := engine.NewLocalRunner(f.ctx, f.eng, f.reg, discardLogger())
+	if err != nil {
+		t.Fatalf("new runner: %v", err)
+	}
+	final, err := live.Run(f.ctx, run.ID)
+	if err != nil {
+		t.Fatalf("finish the run: %v", err)
+	}
 	if final.Status != engine.RunSucceeded {
 		t.Fatalf("after recovery the run ended %s, want SUCCEEDED", final.Status)
 	}
