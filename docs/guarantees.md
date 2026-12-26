@@ -48,6 +48,11 @@ why the project says at-least-once and never exactly-once.
 | A lease that runs out while the write waits for a lock has run out, and a success is dated after its wait | `TestAWaitForALockDoesNotReviveALease`, `TestASuccessIsDatedAfterItsWait` **[pg]** | `internal/engine/locks_test.go` | `make check` |
 | Cancelling a run cannot deadlock with what its worker or a sweep is doing | `TestCancellingARunMeetsWhateverItsWorkerIsDoing` **[pg]** | `internal/engine/locks_test.go` | `make check` |
 | A claimer steps over a busy run, and waits only when there is no other | `TestAClaimStepsOverABusyRun` **[pg]** | `internal/engine/locks_test.go` | `make check` |
+| No transaction needs a second connection, so a pool of one is enough | `TestNoTransactionNeedsASecondConnection` **[pg]** | `internal/engine/contention_test.go` | `make check` |
+| A run that stays locked costs neither other runs their leases nor the worker its heartbeat, and does not use up the pool | `TestABusyRunCostsOnlyItsOwnLeases`, `TestAWaitingWorkerStillReportsItself`, `TestCompletionsWaitingForOneRunLeaveThePoolToOthers` **[pg]** | `internal/engine/contention_test.go` | `make check` |
+| Nor does it hold up a sweep, or hide the tasks of others from a claim | `TestASweepIsNotHeldUpByABusyRun`, `TestAClaimLooksPastTheTasksOfABusyRun`, `TestAClaimThatWaitsStillLooksAround` **[pg]** | `internal/engine/contention_test.go` | `make check` |
+| All of it at once: several workers on two connections each, one run locked for more than a lease, every other run finishes on its first attempt | `TestOneStuckRunDoesNotStopTheRest` **[pg]** | `internal/worker/contention_test.go` | `make check` |
+| A worker is not written off in the middle of a claim, which would leave it a lease | `TestAWorkerIsNotWrittenOffInTheMiddleOfAClaim` **[pg]** | `internal/engine/contention_test.go` | `make check` |
 | A second delivery begins no effect once its run is cancelled or its worker lost | `TestADeliveryAfterTheRecordHasNoSayInAnEndedRun` **[pg]** | `internal/engine/locks_test.go` | `make check` |
 | No fault strikes, or is recorded for, an attempt that has been revoked | `TestNoFaultStrikesAnAttemptThatWasRevoked` **[pg]** | `internal/engine/locks_test.go` | `make check` |
 | Nor can it begin an effect through ReLab | `TestNoEffectBeginsWithoutTheLease` **[pg]** | `internal/engine/fence_test.go` | `make check` |
@@ -95,6 +100,9 @@ reads it, and it does so before they run.
 | One missed heartbeat never means failure; renewal is at most half the lease | `TestTimingValidate` | `internal/config/config_test.go` | `make test-unit` |
 | A stopping worker keeps its leases until its tasks are through, so a redeploy neither repeats nor dead-letters one | `TestAStoppingWorkerKeepsWhatItIsExecuting`, `TestAClaimUnderWayIsExecuted` **[pg]** | `internal/worker/worker_test.go` | `make check` |
 | `RELAB_DRAIN_TIMEOUT` ends that wait, and the task is handed back | `TestTheDrainTimeoutEndsTheWait` **[pg]** | `internal/worker/worker_test.go` | `make check` |
+| It counts from the request to stop, a claim under way included | `TestTheDrainTimeoutCountsFromTheRequest` **[pg]** | `internal/worker/worker_test.go` | `make check` |
+| Without it, a handler that ignores its own timeout is waited for no longer than that and two leases | `TestAStuckHandlerDoesNotKeepAWorkerForever` **[pg]** | `internal/worker/worker_test.go` | `make check` |
+| A lost worker whose handler goes on ends with an error and does not register again | `TestALostWorkerDoesNotComeBackWhileItsHandlerRuns` **[pg]** | `internal/worker/worker_test.go` | `make check` |
 | A clean shutdown does not strand in-flight work | `TestGracefulShutdownDoesNotStrandWork` **[pg, proc]** | `test/process/crash_test.go` | `make crash-tests` |
 
 ## Cancellation and restart
@@ -155,6 +163,7 @@ and the corpus fails if any other assertion does, or if that one holds.
 | Only an effect whose every repeated execution went through `Do` and was cut off by the crash is a hazard; any other repeat is a failure | `TestTheKnownWindowIsAHazardOnlyWhenItIsTheKnownWindow`, `TestAHazardIsJudgedByWhatTheRunDid`, `TestADuplicateWithoutItsCrashIsNoHazard` | `internal/explore/explore_test.go` | `make test-unit` |
 | The command a failure is reported with has the workers and the time limit it was found under | `TestAFailureIsReproducedUnderTheConditionsItWasFoundIn` | `internal/cli/run_test.go` | `make test-unit` |
 | A failure is reduced to the faults that cause it, and not to a different failure | `TestMinimizeFindsTheFaultsThatMatter`, `TestMinimizeKeepsTheFailureItWasGiven`, `TestAFailureOnlyAPairShowsIsFoundAndIsMinimal` | `internal/explore/explore_test.go` | `make test-unit` |
+| A bug is neither confirmed by nor reduced to the known window, though both repeat the same effect | `TestAFailureIsNotConfirmedOrReducedToAHazard` | `internal/explore/explore_test.go` | `make test-unit` |
 | A failure that does not repeat is reported as unstable | `TestAFailureThatDoesNotRepeatIsUnstable` | `internal/explore/explore_test.go` | `make test-unit` |
 | A fault that never fired is not counted as something the workflow survived | `TestAFaultThatNeverFiredProvesNothing` | `internal/explore/explore_test.go` | `make test-unit` |
 | Handlers from another module are explored from `go test`, with real kills, through public packages only | `TestOrderSurvivesEveryCrash`, `TestExploringFindsTheBadReservation` **[pg, proc]** | `examples/bring-your-own/shop_test.go` | `make module-tests` |

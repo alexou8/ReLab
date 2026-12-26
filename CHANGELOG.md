@@ -144,13 +144,29 @@ release, for those who used it from source.
 - **An ordinary redeploy could repeat or dead-letter a task.** A worker told to
   stop finished its tasks and no longer renewed their leases, so one that took
   longer than a lease was taken from it. It now renews until they are through, or
-  until `RELAB_DRAIN_TIMEOUT`.
+  until `RELAB_DRAIN_TIMEOUT` has passed since it was told to stop. A handler that
+  ignores its own timeout is not waited for for ever.
 - **A worker could finish a task it had lost.** Starting, completing and failing
   a task did not check that the worker was still live and its lease not revoked,
   only that nobody had taken the task yet. Every write a worker makes about an
   attempt now asks one question first, and so does beginning an effect. It is
   answered with the database's clock, read once the locks are held, so waiting for
   one does not bring an expired lease back.
+- **A few connections, or one busy run, could stop everything.** Completing, claiming
+  and recovering a task each asked the pool for a second connection while holding
+  locks, so a small pool could wait for itself for good. And whoever needed a run
+  that was locked waited without a limit, the worker's heartbeat, its other leases
+  and every coordinator along with it. A wait is now short and gives everything
+  back, and the other runs are seen to first.
+- A worker declared lost registered again while a handler that ignored its
+  cancellation was still running. It now exits with an error, for a supervisor to
+  start another.
+- An experiment that failed right after creating its run left the run open.
+- `GET /api/v1/runs/{id}/effects` could show a charge without its execution when
+  one was made during the request.
+- The dashboard compared the newest protected with the newest unprotected run,
+  whether or not one `relab demo` had made both. The demo now marks its two runs as
+  belonging together.
 - Cancelling a run could deadlock with its worker or with the recovery sweep. Every
   transaction now locks a run before its tasks.
 - A second delivery after a task's record could perform effects in a cancelled run,
@@ -164,7 +180,8 @@ release, for those who used it from source.
   run. They now close it first, and a handler that will not stop is killed.
 - A run that ended after its deadline could be dated from before it.
 - `relab explore` excused a repeated effect as the known hazard when the crash it
-  had asked for never fired or a retry had gone around `Do`, printed a command that
+  had asked for never fired or a retry had gone around `Do`, could confirm a bug by
+  that hazard or reduce it to one, printed a command that
   left out the workers and the time limit a failure was found under, took two time-outs over different tasks for one
   failure, built every pair of crash points to try a few, and wrote over notes
   added to a scenario file.

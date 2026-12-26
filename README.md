@@ -2,11 +2,16 @@
 
 **Kill real workers at the points where your workflow can crash, and get back a short scenario for what breaks.**
 
-Kill a worker after it has charged a customer and before it can report the task
-done: charged through ReLab's ledger the customer pays **once**, charged directly
-**twice**.
+Kill a worker after it has charged a customer and before its task is acknowledged.
+Charged through ReLab's ledger, which had recorded the charge by then, the
+customer pays **once**. Charged directly, **twice**.
 
 [![The same worker crash in two workflows. The protected one is charged once and passes; the unprotected one is charged twice and fails.](docs/media/same-crash-two-outcomes.gif)](https://relabca.vercel.app/#experiment)
+
+One window is left, and it is not the one shown: a crash after the charge and
+before the ledger has recorded it. The retry then charges again, with the ledger
+too. No bookkeeping on ReLab's side can close it; an idempotency key at the
+provider can. `relab explore` reports it as [a hazard](docs/explore.md#the-hazard).
 
 [![ci](https://github.com/alexou8/relab/actions/workflows/ci.yml/badge.svg)](https://github.com/alexou8/relab/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
@@ -113,6 +118,16 @@ no RPC between them; the one HTTP hop is the dashboard reading the API.
 
 ## Quick start
 
+With Docker and nothing else:
+
+```bash
+git clone https://github.com/alexou8/relab && cd relab
+docker compose run --rm --build demo
+```
+
+CI runs that command on every push. The demo carries its workflow with it, starts
+its own workers and stages the crash itself.
+
 With Go 1.26 or later and a PostgreSQL 16 database, from any directory:
 
 ```bash
@@ -126,20 +141,15 @@ export RELAB_DSN='postgres://relab:relab@localhost:5432/relab?sslmode=disable'
 relab demo
 ```
 
-The demo carries its workflow with it, starts its own workers and stages the
-crash itself. `@latest` is the newest [release](https://github.com/alexou8/relab/releases),
+`@latest` is the newest [release](https://github.com/alexou8/relab/releases),
 which also has binaries for Linux and macOS, or the newest commit on `main` while
 there is none.
 
-The workflows to explore are files of this repository:
+The workflows to explore are files of this repository, so from a checkout:
 
 ```bash
-git clone https://github.com/alexou8/relab && cd relab
 relab explore examples/effectful-unprotected.yaml   # exits 1: it broke
 ```
-
-From the checkout, Docker alone will do for the demo:
-`docker compose run --rm --build demo`.
 
 **To break something by hand**, the full stack is PostgreSQL, the API, three
 workers and the dashboard at <http://localhost:3000>:

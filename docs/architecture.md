@@ -133,12 +133,14 @@ Schema, constraints, indexes and their reasoning are in `docs/schema.md`.
 ### Transaction boundaries
 
 Every state change is one transaction that includes its events. The transactions
-are short and take row locks in a consistent order (run row, then task rows),
-which is why the system does not deadlock under a pool of contending workers.
+are short and take row locks in one order (worker row, run row, then task rows),
+which is why the system does not deadlock under a pool of contending workers. They
+use the connection they have and never ask the pool for another.
 
-The one place an explicit lock is taken is closing a run: `SELECT status FROM
-runs WHERE id = $1 FOR UPDATE`, so that two callers observing completion at once
-produce exactly one terminal event.
+A transaction that finds a lock taken waits for a tenth of a second, then rolls
+back and starts again, so that it does not sit on its connection and its other
+locks. What it is for, and which waits end, is in `internal/engine/patience.go`.
+Cancelling a run is the exception and keeps its place in the queue.
 
 ## API architecture
 
@@ -211,7 +213,8 @@ is in the API's own shapes, so nothing in the pages gets a second code path.
 
 The heartbeat and renewal loops are separate goroutines from execution, so a
 blocked handler cannot make a healthy worker look dead. If any loop is told the
-worker has been declared lost, all of them end and the process registers again.
+worker has been declared lost, all of them end and the process registers again,
+unless a handler will not stop; then it exits.
 
 ## Caching
 

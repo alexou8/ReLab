@@ -139,7 +139,17 @@ succeeded after a wait is dated after it. No process's own clock takes part.
 
 **Locks are taken in one order:** the worker, its run, the run's tasks. A
 cancellation, a completion and a recovery sweep that meet over one run line up at
-the run and cannot deadlock.
+the run and cannot deadlock. No transaction asks for a second connection while it
+has one, since a pool that has run out is a deadlock PostgreSQL cannot see.
+
+**A busy run costs only itself.** Its lock may be held for long, by a slow
+transaction or by a process that was suspended in the middle of one. Whoever wants
+it waits a tenth of a second, then gives up its connection and every other lock,
+and asks again. A renewal, a sweep and a claim see to the other runs first and come
+back to the busy one, and a worker that is waiting can still report itself. A lease
+that could not be renewed for this reason is not taken for lost: the handler goes
+on. But the lease does run out if its run stays locked for longer than it lasts,
+and the attempt is then repeated like any other whose lease ran out.
 
 **After the outcome is recorded** the lease is gone, and a scenario may still have
 the task delivered again. Such a delivery begins no effect once the run is over or
@@ -160,7 +170,14 @@ perform it again. The exception is stated beside the helper that carries the rul
 `TestADeliveryAfterTheRecordHasNoSayInAnEndedRun`,
 `TestNoFaultStrikesAnAttemptThatWasRevoked`, `TestARenewalIsForOneAttempt`,
 `TestNoEffectBeginsWithoutTheLease`,
-`TestAnEffectPerformedAsTheLeaseWentIsStillRecorded`, and
+`TestAnEffectPerformedAsTheLeaseWentIsStillRecorded`,
+`TestNoTransactionNeedsASecondConnection`, `TestABusyRunCostsOnlyItsOwnLeases`,
+`TestAWaitingWorkerStillReportsItself`,
+`TestCompletionsWaitingForOneRunLeaveThePoolToOthers`,
+`TestASweepIsNotHeldUpByABusyRun`, `TestAClaimLooksPastTheTasksOfABusyRun`,
+`TestAClaimThatWaitsStillLooksAround`,
+`TestAWorkerIsNotWrittenOffInTheMiddleOfAClaim`,
+`TestOneStuckRunDoesNotStopTheRest`, and
 `TestNoInterleavingBreaksRecovery`, which runs crash experiments with
 sub-second leases while writing off live workers at random.
 
@@ -297,9 +314,15 @@ immediately rather than serving out their remainder.
 no more and finishes what it has, renewing its leases and reporting itself alive
 until it is through. A task longer than a lease is not taken from it, and one on
 its last attempt is not dead-lettered by a redeploy. Each task's own timeout bounds
-the wait, or `RELAB_DRAIN_TIMEOUT` if that is set and shorter. What is still going
-then is cancelled and handed back, and counts as an attempt like any other that was
-cut off.
+the wait, or `RELAB_DRAIN_TIMEOUT` if that is set and shorter. It counts from the
+request to stop, and a claim that was under way comes out of the same time. What is
+still going then is cancelled and handed back, and counts as an attempt like any
+other that was cut off.
+
+**A handler that ignores its timeout does not keep a stopping worker for ever.** A
+lease duration after the last timeout has passed the worker cancels what is left,
+gives it one more, and leaves with an error. Its lease is kept until then, because
+nobody else should start on a task this process is still busy with.
 
 **It is never load-bearing either.** Having finished, the worker records itself
 `STOPPED` and releases any lease it still holds. None of that is relied on: a worker that is killed says nothing, and the reaper's `LOST` path
@@ -325,7 +348,9 @@ was a real bug, found by the process-level crash suite and recorded in
 **A worker that has been written off stays written off.** `LOST` and `STOPPED`
 workers may not heartbeat, claim or renew. A process that finds itself declared
 lost, after its machine was suspended for example, stops the tasks it was
-executing and registers again as a new worker. The in-process runner behind
+executing and registers again as a new worker. If one of them does not stop within a
+lease duration it exits with an error instead: only the end of the process ends that
+handler, and a new worker in its place could be given the same task. The in-process runner behind
 `relab run` heartbeats and renews like any other, and reports an error instead.
 
 *Tested by:* `TestWorkerBecomesSuspectBeforeLost`,
@@ -334,7 +359,10 @@ executing and registers again as a new worker. The in-process runner behind
 `TestAWorkerThatIsGoneHoldsNothing`, `TestALostWorkerStopsAndComesBackAsANewOne`,
 `TestAnInProcessRunKeepsItsLease`,
 `TestAStoppingWorkerKeepsWhatItIsExecuting`, `TestAClaimUnderWayIsExecuted`,
-`TestTheDrainTimeoutEndsTheWait`, `TestGracefulShutdownDoesNotStrandWork`.
+`TestTheDrainTimeoutEndsTheWait`, `TestTheDrainTimeoutCountsFromTheRequest`,
+`TestAStuckHandlerDoesNotKeepAWorkerForever`,
+`TestALostWorkerDoesNotComeBackWhileItsHandlerRuns`,
+`TestGracefulShutdownDoesNotStrandWork`.
 
 ---
 
@@ -357,7 +385,8 @@ effect it has begun still happens. It can begin no other through `Do` or
 **A handler that ignores its context cannot be stopped.** ReLab can refuse to
 record what it returns and refuse it further effects through `Do`; what it does
 by calling an API directly goes on until its process ends. `relab worker` does
-not kill itself over one handler, since it may be executing others. The worker
+not leave over one handler, since it may be executing others, unless it is stopping
+or has been written off. The worker
 processes of an experiment exist for nothing else: if whoever started them dies,
 they cancel the run, then their handlers, and one whose handler has not stopped a
 lease duration later is killed.
@@ -375,7 +404,8 @@ lease duration later is killed.
 Recovery is a sweep over database rows. Any number of coordinators may run at
 once — the sweep locks a run before it recovers anything in it and then looks
 again, so the second of two finds nothing left to do — and one that restarts
-simply sweeps again.
+simply sweeps again. A run that is busy, or cannot be recovered, does not keep a
+sweep from the others.
 
 *Tested by:* `TestCoordinatorRestartResumesFromTheDatabase`, which discards the
 engine mid-run and builds a new one against the same database.

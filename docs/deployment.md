@@ -271,7 +271,7 @@ Every setting is an environment variable. There is no config file.
 | `RELAB_LOG_FORMAT` | `text` | Use `json` in a deployment |
 | `RELAB_DB_MAX_CONNS` | see `store.DefaultConfig` | Per process. Multiply by process count before comparing with the server's limit |
 | `RELAB_WORKER_CONCURRENCY` | `4` | Tasks in flight per worker |
-| `RELAB_DRAIN_TIMEOUT` | unset | How long a stopping worker waits for its tasks. Unset, each task's own timeout is the limit |
+| `RELAB_DRAIN_TIMEOUT` | unset | How long a stopping worker waits for its tasks, from when it is told to stop. Unset, each task's own timeout is the limit |
 | `RELAB_OTLP_ENDPOINT` | *(unset)* | Unset disables export. A collector being down never stops a workflow |
 | `RELAB_LEASE_DURATION` | `30s` | |
 | `RELAB_LEASE_RENEW_INTERVAL` | `10s` | Must be ≤ half the lease; enforced at start-up |
@@ -311,6 +311,11 @@ Docker after 10 seconds, Kubernetes after 30, unless told otherwise with
 step timeout. Where it cannot be, set `RELAB_DRAIN_TIMEOUT` below it by at least a
 lease: the worker then cancels what is left and hands it back at once, and that
 counts as one of the task's attempts.
+
+**A worker that exits with an error should be started again.** It does so when one
+of its handlers would not stop, after a shutdown or after the worker was declared
+lost. The process has to end before that task can safely run elsewhere, and only a
+supervisor can put another in its place.
 
 None of this is load-bearing. A worker that is killed says nothing, and its
 tasks come back through lease expiry, which is the path that has to work when a
