@@ -137,6 +137,7 @@ relab explore workflow.yaml --minimize noisy-scenario.yaml
 ```
 
 A scenario that shows nothing but the hazard is reduced as well, and said to be one.
+The exit code is 1 whenever there was something to reduce, the hazard included.
 If it breaks nothing the exit code is 0, or 2 when not every fault in it fired.
 
 ## Your own handlers

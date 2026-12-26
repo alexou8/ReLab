@@ -25,6 +25,28 @@ const patience = 100 * time.Millisecond
 // that nobody else is going to do. fn may be called several times and must not
 // leave anything behind outside its transaction.
 func (e *Engine) inTx(ctx context.Context, fn func(ctx context.Context, tx store.Conn) error) error {
+	return e.inTxWhile(ctx, func() error { return nil }, fn)
+}
+
+// inTxHolding is inTx for an attempt, which has no use for the transaction once
+// its lease is gone. Its run may be locked for much longer than that, and a worker
+// has only so many attempts it can make at a time.
+func (e *Engine) inTxHolding(ctx context.Context, lease Lease, workerID uuid.UUID,
+	fn func(ctx context.Context, tx store.Conn) error) error {
+	return e.inTxWhile(ctx, func() error {
+		gone, err := e.leaseGone(ctx, lease, workerID)
+		if err != nil || !gone {
+			// Not knowing is no reason to give up; the transaction will find out.
+			return nil //nolint:nilerr // see above
+		}
+		return fmt.Errorf("%w while its run was busy", ErrLeaseLost)
+	}, fn)
+}
+
+// inTxWhile is inTx for as long as worthwhile, asked after each wait that was in
+// vain, has no objection.
+func (e *Engine) inTxWhile(ctx context.Context, worthwhile func() error,
+	fn func(ctx context.Context, tx store.Conn) error) error {
 	for {
 		err := e.db.InTxWaiting(ctx, patience, fn)
 		if !errors.Is(err, store.ErrLockTimeout) {
@@ -33,7 +55,37 @@ func (e *Engine) inTx(ctx context.Context, fn func(ctx context.Context, tx store
 		if ctx.Err() != nil {
 			return fmt.Errorf("%w: %w", ctx.Err(), err)
 		}
+		if err := worthwhile(); err != nil {
+			return err
+		}
 	}
+}
+
+// leaseGone reads without a lock whether a lease has run out or been given to
+// another. Neither is ever undone, so the answer yes is final. No is not: only
+// held can say that a lease is good.
+func (e *Engine) leaseGone(ctx context.Context, lease Lease, workerID uuid.UUID) (bool, error) {
+	var (
+		attempt int
+		holder  *uuid.UUID
+		expires *time.Time
+	)
+	if err := e.db.Conn().QueryRow(ctx, `
+		SELECT attempt, worker_id, lease_expires_at FROM tasks WHERE id = $1`,
+		lease.TaskID).Scan(&attempt, &holder, &expires); err != nil {
+		return false, fmt.Errorf("read the lease of task %s: %w", lease.TaskID, store.Classify(err))
+	}
+	now, err := e.timeIn(ctx, e.db.Conn())
+	if err != nil {
+		return false, err
+	}
+	return !lease.heldBy(workerID, attempt, holder, expires, now), nil
+}
+
+// heldBy says whether a task's row shows the lease to be the worker's and good.
+// Only LEASED and RUNNING tasks have a lease, which the schema enforces.
+func (l Lease) heldBy(workerID uuid.UUID, attempt int, holder *uuid.UUID, expires *time.Time, now time.Time) bool {
+	return attempt == l.Attempt && holder != nil && *holder == workerID && expires != nil && expires.After(now)
 }
 
 // eachInTurn calls act for every item. act opens a transaction of its own that
@@ -54,7 +106,7 @@ func eachInTurn[T any](ctx context.Context, items []T, budget time.Duration,
 			if late := !time.Now().Before(until); ctx.Err() != nil || late && (wait > 0 || len(failed) > 0) {
 				return append(busy, items[i:]...), errors.Join(append(failed, ctx.Err())...)
 			}
-			switch err := act(item, wait); {
+			switch err := act(item, min(wait, max(time.Until(until), 0))); {
 			case errors.Is(err, store.ErrLockTimeout):
 				busy = append(busy, item)
 			case err != nil:

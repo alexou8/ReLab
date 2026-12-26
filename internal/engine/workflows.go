@@ -35,7 +35,7 @@ func (e *Engine) RegisterWorkflow(ctx context.Context, def *workflow.Definition)
 		if existing.Hash != def.Hash {
 			return Workflow{}, fmt.Errorf(
 				"engine: register %s v%d: %w (registered %s, offered %s); bump the version",
-				def.Name, def.Version, ErrDefinitionChanged, existing.Hash[:12], def.Hash[:12])
+				def.Name, def.Version, ErrDefinitionChanged, shortHash(existing.Hash), shortHash(def.Hash))
 		}
 		return existing, nil
 	case !errors.Is(err, store.ErrNotFound):
@@ -75,7 +75,7 @@ func (e *Engine) registerRaced(ctx context.Context, def *workflow.Definition) (W
 	if existing.Hash != def.Hash {
 		return Workflow{}, fmt.Errorf(
 			"engine: register %s v%d: %w (registered %s, offered %s); bump the version",
-			def.Name, def.Version, ErrDefinitionChanged, existing.Hash[:12], def.Hash[:12])
+			def.Name, def.Version, ErrDefinitionChanged, shortHash(existing.Hash), shortHash(def.Hash))
 	}
 	return existing, nil
 }
@@ -123,6 +123,10 @@ func (e *Engine) Definition(ctx context.Context, id uuid.UUID) (*workflow.Defini
 	return definition(ctx, e.db.Conn(), id)
 }
 
+// shortHash abbreviates a hash for a message. A stored one may be anything: the
+// message is likely about its having been modified.
+func shortHash(hash string) string { return hash[:min(len(hash), 12)] }
+
 // definition reads with the connection it is given. A transaction has to pass its
 // own: one that asked the pool for another would wait, locks in hand, for a
 // connection that those waiting for its locks may have.
@@ -144,7 +148,7 @@ func definition(ctx context.Context, conn store.Conn, id uuid.UUID) (*workflow.D
 		return nil, fmt.Errorf(
 			"engine: stored definition for %s v%d hashes to %s but was recorded as %s; "+
 				"the row has been modified outside ReLab",
-			wf.Name, wf.Version, def.Hash[:12], wf.Hash[:12])
+			wf.Name, wf.Version, shortHash(def.Hash), shortHash(wf.Hash))
 	}
 	return def, nil
 }

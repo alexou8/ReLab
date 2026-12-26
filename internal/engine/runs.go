@@ -22,7 +22,7 @@ func (e *Engine) CreateRun(ctx context.Context, wf Workflow, def *workflow.Defin
 	if def.Hash != wf.Hash {
 		return Run{}, fmt.Errorf(
 			"engine: definition %s does not match registered workflow %s v%d (%s)",
-			def.Hash[:12], wf.Name, wf.Version, wf.Hash[:12])
+			shortHash(def.Hash), wf.Name, wf.Version, shortHash(wf.Hash))
 	}
 
 	seed := opts.Seed

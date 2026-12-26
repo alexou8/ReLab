@@ -248,6 +248,29 @@ func TestAWaitingWorkerStillReportsItself(t *testing.T) {
 	}
 }
 
+// TestACompletionGivesUpOnceItsLeaseIsGone: a worker executes only so many tasks at
+// a time, and one that goes on waiting to store an outcome that will be refused
+// takes a place from the other runs for as long as its own is locked.
+func TestACompletionGivesUpOnceItsLeaseIsGone(t *testing.T) {
+	f := newTimedFixture(t, oneStepYAML, map[string]sdk.Handler{"ok": okHandler}, slowTiming())
+	run := f.start(engine.CreateRunOptions{})
+	worker := mustRegisterWorker(t, f.eng, "waiting")
+	task := f.claimOne(worker, run)
+	if err := f.eng.StartTask(f.ctx, worker, task.Task, task.Handler); err != nil {
+		t.Fatal(err)
+	}
+	holder := f.hold(run.ID)
+	completed := make(chan error, 1)
+	go func() { completed <- f.eng.CompleteTask(f.ctx, worker, task.Task, engine.Outcome{}) }()
+	holder.waitUntilBlocking(1)
+	f.exec(`UPDATE tasks SET lease_expires_at = now() - interval '1 second' WHERE run_id = $1`, run.ID)
+	err := within(t, soon, "completion", func() (error, error) { return <-completed, nil })
+	if !errors.Is(err, engine.ErrLeaseLost) {
+		t.Errorf("the completion got %v, want ErrLeaseLost", err)
+	}
+	holder.commit()
+}
+
 // TestCompletionsWaitingForOneRunLeaveThePoolToOthers has more completions waiting
 // for a run than the process has connections. If each kept its own, nothing else
 // in the process would run until the lock was free.
@@ -425,6 +448,15 @@ func TestAWorkerIsNotWrittenOffInTheMiddleOfAClaim(t *testing.T) {
 // run was modified outside ReLab, which is an error each time the run is looked
 // at. The sweep used to end there, and nothing younger was ever recovered.
 func TestARunThatCannotBeRecoveredDoesNotStopTheSweep(t *testing.T) {
+	for name, hash := range map[string]string{
+		"another hash": "reverse(definition_hash)", "no hash to speak of": "'x'",
+	} {
+		t.Run(name, func(t *testing.T) { sweepPastABrokenRun(t, hash) })
+	}
+}
+
+func sweepPastABrokenRun(t *testing.T, hash string) {
+	t.Helper()
 	f := newTimedFixture(t, oneStepYAML, map[string]sdk.Handler{"ok": okHandler}, slowTiming())
 	broken, sound := f.start(engine.CreateRunOptions{}).ID, f.start(engine.CreateRunOptions{}).ID
 	for _, run := range []uuid.UUID{broken, sound} {
@@ -434,7 +466,7 @@ func TestARunThatCannotBeRecoveredDoesNotStopTheSweep(t *testing.T) {
 	f.exec(`UPDATE tasks SET lease_expires_at = now() - interval '1 second' WHERE run_id = $1`, sound)
 	f.exec(`WITH modified AS (
 			INSERT INTO workflows (id, name, version, definition_yaml, definition_hash)
-			SELECT gen_random_uuid(), name || '-modified', version, definition_yaml, reverse(definition_hash)
+			SELECT gen_random_uuid(), name || '-modified', version, definition_yaml, `+hash+`
 			FROM workflows WHERE id = $2 RETURNING id
 		) UPDATE runs SET workflow_id = (SELECT id FROM modified) WHERE id = $1`, broken, f.wf.ID)
 

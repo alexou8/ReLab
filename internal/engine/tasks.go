@@ -332,7 +332,7 @@ func dependencyOutputs(ctx context.Context, conn store.Conn, runID uuid.UUID, de
 // violates the primary key and it gets ErrConcurrentAttempt instead of running
 // the handler.
 func (e *Engine) StartTask(ctx context.Context, workerID uuid.UUID, task Task, handler string) error {
-	err := e.inTx(ctx, func(ctx context.Context, tx store.Conn) error {
+	err := e.inTxHolding(ctx, leaseOf(task), workerID, func(ctx context.Context, tx store.Conn) error {
 		now, err := e.held(leaseOf(task), workerID)(ctx, tx)
 		if err != nil {
 			return fmt.Errorf("start task: %w", err)

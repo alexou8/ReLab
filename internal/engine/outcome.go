@@ -33,7 +33,7 @@ import (
 // The outcome is dated by the guard, after every wait: whoever asks what had
 // succeeded by a deadline must not be told of something that had not.
 func (e *Engine) CompleteTask(ctx context.Context, workerID uuid.UUID, task Task, outcome Outcome) error {
-	err := e.inTx(ctx, func(ctx context.Context, tx store.Conn) error {
+	err := e.inTxHolding(ctx, leaseOf(task), workerID, func(ctx context.Context, tx store.Conn) error {
 		now, err := e.held(leaseOf(task), workerID)(ctx, tx)
 		if err != nil {
 			return err

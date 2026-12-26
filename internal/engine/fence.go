@@ -122,9 +122,7 @@ func (e *Engine) held(lease Lease, workerID uuid.UUID) guard {
 		if err != nil {
 			return time.Time{}, err
 		}
-		// Only LEASED and RUNNING tasks have a lease, which the schema enforces.
-		if attempt != lease.Attempt || holder == nil || *holder != workerID ||
-			expires == nil || !expires.After(now) {
+		if !lease.heldBy(workerID, attempt, holder, expires, now) {
 			return time.Time{}, ErrLeaseLost
 		}
 		return now, nil

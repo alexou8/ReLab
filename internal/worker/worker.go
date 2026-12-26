@@ -251,9 +251,10 @@ func (w *Worker) drain(working context.Context, running *sync.WaitGroup) error {
 			// Out of time, or no longer the worker's own, so that nothing they
 			// still do can be recorded.
 			cause = context.Cause(working)
-		case <-time.After(w.untilOverdue()):
+		case <-time.After(min(w.untilOverdue(), w.timing.LeaseDuration)):
 			// Without a drain timeout this is what ends the wait for a handler
-			// that ignores its own.
+			// that ignores its own. It is asked again now and then because the
+			// task with the most time may finish first.
 			if w.untilOverdue() <= 0 {
 				cause = ErrOverdue
 			}
