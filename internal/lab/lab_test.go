@@ -11,6 +11,7 @@ import (
 	"github.com/alexou8/relab/internal/engine"
 	"github.com/alexou8/relab/internal/fault"
 	"github.com/alexou8/relab/internal/lab"
+	"github.com/alexou8/relab/internal/store"
 	"github.com/alexou8/relab/internal/testsupport"
 	"github.com/alexou8/relab/internal/workflow"
 	"github.com/alexou8/relab/sdk"
@@ -87,5 +88,49 @@ func TestEveryEffectIsReadBack(t *testing.T) {
 	}
 	if len(out.Effects) != many || out.Report.EffectExecutions != many {
 		t.Errorf("read back %d effects and counted %d, want %d", len(out.Effects), out.Report.EffectExecutions, many)
+	}
+}
+
+// TestARunIsClosedHoweverSoonItFails: once a run exists it has to be closed, also
+// when the next thing goes wrong before anything was executed. It is exclusive,
+// so it would otherwise stay QUEUED for good. The next thing is asking the
+// database for the time, which is made to fail once here.
+func TestARunIsClosedHoweverSoonItFails(t *testing.T) {
+	l, e := experiment(t, func(context.Context, *sdk.TaskContext) (any, error) { return nil, nil })
+	ctx := context.Background()
+	for _, sql := range []string{
+		`CREATE SEQUENCE asked`,
+		`CREATE FUNCTION public.clock_timestamp() RETURNS timestamptz VOLATILE LANGUAGE plpgsql AS $$
+		 BEGIN
+			IF EXISTS (SELECT 1 FROM runs) AND nextval('asked') = 1 THEN
+				RAISE 'the clock has stopped';
+			END IF;
+			RETURN pg_catalog.clock_timestamp();
+		 END $$`,
+		`DO $$ BEGIN
+			EXECUTE format('ALTER DATABASE %I SET search_path = public, pg_catalog', current_database());
+		 END $$`,
+	} {
+		if _, err := l.Engine.DB().Conn().Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db, err := store.Open(ctx, store.DefaultConfig(testsupport.DatabaseDSN(t, l.Engine.DB())))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if l.Engine, err = engine.New(db, engine.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Run(ctx, e); err == nil || !strings.Contains(err.Error(), "the clock has stopped") {
+		t.Fatalf("Run returned %v, want the clock's error", err)
+	}
+	runs, err := l.Engine.ListRuns(ctx, engine.ListRunsOptions{})
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("%d runs (%v), want 1", len(runs), err)
+	}
+	if runs[0].Status != engine.RunCancelled {
+		t.Errorf("the run was left %s, want CANCELLED", runs[0].Status)
 	}
 }

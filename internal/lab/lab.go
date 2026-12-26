@@ -112,6 +112,13 @@ func (l *Lab) Run(ctx context.Context, e Experiment) (*Outcome, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Whatever happens from here on, nothing is left running or claimable. The
+	// run is exclusive, so nobody else would ever finish it.
+	defer func() {
+		cleanup, stop := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
+		defer stop()
+		l.abandon(cleanup, run.ID)
+	}()
 
 	execute := l.runInProcess
 	if e.Workers > 0 {
@@ -129,22 +136,21 @@ func (l *Lab) Run(ctx context.Context, e Experiment) (*Outcome, error) {
 	timedOut := errors.Is(runCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil
 	cancel()
 
-	// Whatever happened, nothing is left running or claimable: the journal is
-	// read as it stood and the run is then closed.
-	cleanup, stop := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
-	defer stop()
-	defer l.abandon(cleanup, run.ID)
 	switch {
 	case ctx.Err() != nil:
 		return nil, fmt.Errorf("lab: run %s interrupted: %w", run.ID, ctx.Err())
 	case err != nil && !timedOut:
 		return nil, err
 	}
-	outcome, err := l.Evaluate(cleanup, e.Scenario, run.ID)
+	// The journal is read as it stood, before the run is closed, and on a time of
+	// its own: ctx may end now without making the outcome any less true.
+	reading, stop := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
+	defer stop()
+	outcome, err := l.Evaluate(reading, e.Scenario, run.ID)
 	if err != nil {
 		return nil, err
 	}
-	final, err := l.Engine.RunByID(cleanup, run.ID)
+	final, err := l.Engine.RunByID(reading, run.ID)
 	if err != nil {
 		return nil, err
 	}
