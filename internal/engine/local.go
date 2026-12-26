@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -189,24 +190,35 @@ func (r *LocalRunner) drive(ctx context.Context, runID uuid.UUID) (Run, error) {
 }
 
 // keepAlive heartbeats and renews the lease of the task in flight until ctx
-// ends. It stops the runner if its worker has been declared lost, and only the
-// task if just the lease is gone. Any other error is a database that may answer
-// the next time.
+// ends. A renewal may have to wait for its run, which must not make the worker
+// look dead, so each has a loop of its own.
 func (r *LocalRunner) keepAlive(ctx context.Context, stop context.CancelCauseFunc) {
-	beat := time.NewTicker(r.engine.timing.HeartbeatInterval)
-	defer beat.Stop()
-	renew := time.NewTicker(r.engine.timing.LeaseRenewInterval)
-	defer renew.Stop()
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	wg.Go(func() {
+		r.repeat(ctx, stop, r.engine.timing.HeartbeatInterval, func() error {
+			return r.engine.Heartbeat(ctx, r.workerID, r.executor.Active())
+		})
+	})
+	wg.Go(func() {
+		r.repeat(ctx, stop, r.engine.timing.LeaseRenewInterval, func() error { return r.executor.Renew(ctx) })
+	})
+}
+
+// repeat calls show at an interval until ctx ends. It stops the runner if its
+// worker has been declared lost. Any other error is a database that may answer
+// the next time.
+func (r *LocalRunner) repeat(ctx context.Context, stop context.CancelCauseFunc,
+	interval time.Duration, show func() error) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
 	for {
-		var err error
 		select {
 		case <-ctx.Done():
 			return
-		case <-beat.C:
-			err = r.engine.Heartbeat(ctx, r.workerID, r.executor.Active())
-		case <-renew.C:
-			err = r.executor.Renew(ctx)
+		case <-ticker.C:
 		}
+		err := show()
 		switch {
 		case errors.Is(err, ErrWorkerLost):
 			stop(err)

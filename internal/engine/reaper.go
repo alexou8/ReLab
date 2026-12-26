@@ -2,11 +2,11 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/alexou8/relab/internal/event"
 	"github.com/alexou8/relab/internal/store"
@@ -55,26 +55,14 @@ func (e *Engine) ReapRun(ctx context.Context, runID uuid.UUID) (ReapResult, erro
 }
 
 func (e *Engine) reap(ctx context.Context, runID *uuid.UUID) (ReapResult, error) {
+	// One part failing says nothing about the others, and one bad run must not
+	// keep the rest from being recovered.
 	var result ReapResult
-
-	expired, requeued, dead, err := e.expireLeases(ctx, runID)
-	if err != nil {
-		return result, err
-	}
-	result.LeasesExpired, result.TasksRequeued, result.TasksDead = expired, requeued, dead
-
-	suspect, lost, err := e.sweepWorkers(ctx, runID)
-	if err != nil {
-		return result, err
-	}
-	result.WorkersSuspect, result.WorkersLost = suspect, lost
-
-	promoted, err := e.promoteDueRetries(ctx, runID, 200)
-	if err != nil {
-		return result, err
-	}
-	result.RetriesPromoted = promoted
-	return result, nil
+	var expiry, silence, retries error
+	result.LeasesExpired, result.TasksRequeued, result.TasksDead, expiry = e.expireLeases(ctx, runID)
+	result.WorkersSuspect, result.WorkersLost, silence = e.sweepWorkers(ctx, runID)
+	result.RetriesPromoted, retries = e.promoteDueRetries(ctx, runID, 200)
+	return result, errors.Join(expiry, silence, retries)
 }
 
 // expireLeases hands back every task whose lease has run out.
@@ -91,21 +79,19 @@ func (e *Engine) expireLeases(ctx context.Context, runID *uuid.UUID) (expired, r
 	if err != nil {
 		return 0, 0, 0, fmt.Errorf("engine: expire leases: %w", err)
 	}
-	for _, id := range runs {
-		var again, over int
-		if err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) (err error) {
-			again, over, err = e.expireLeasesIn(ctx, tx, id)
-			return err
-		}); err != nil {
-			return 0, 0, 0, fmt.Errorf("engine: expire leases of run %s: %w", id, err)
-		}
-		expired, requeued, dead = expired+again+over, requeued+again, dead+over
+	err = e.recoverRuns(ctx, runs, func(ctx context.Context, tx store.Conn, run uuid.UUID) (func(), error) {
+		again, over, err := e.expireLeasesIn(ctx, tx, run)
+		return func() { expired, requeued, dead = expired+again+over, requeued+again, dead+over }, err
+	})
+	if err != nil {
+		return expired, requeued, dead, fmt.Errorf("engine: expire leases: %w", err)
 	}
 	return expired, requeued, dead, nil
 }
 
-// sweepLimit bounds how many tasks one sweep looks for. The next one, a moment
-// later, finds the rest.
+// sweepLimit bounds how many runs one sweep looks for. The next one, a moment
+// later, finds the rest. It does not count tasks: a run with enough of them,
+// that is busy each time, would keep the sweep from ever getting to another.
 const sweepLimit = 200
 
 // runsWith returns the runs that have tasks meeting a condition at the time $1,
@@ -116,20 +102,12 @@ func (e *Engine) runsWith(ctx context.Context, condition string, runID *uuid.UUI
 	if err != nil {
 		return nil, err
 	}
-	rows, err := e.db.Conn().Query(ctx, `
-		SELECT run_id FROM (
-			SELECT run_id, coalesce(lease_expires_at, scheduled_at) AS since
-			FROM tasks
-			WHERE `+condition+` AND ($2::uuid IS NULL OR run_id = $2)
-			ORDER BY since
-			LIMIT $3
-		) found
-		GROUP BY run_id ORDER BY min(since)`, now, runID, limit)
-	if err != nil {
-		return nil, store.Classify(err)
-	}
-	runs, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-	return runs, store.Classify(err)
+	return store.Column[uuid.UUID](e.db.Conn().Query(ctx, `
+		SELECT run_id FROM tasks
+		WHERE `+condition+` AND ($2::uuid IS NULL OR run_id = $2)
+		GROUP BY run_id
+		ORDER BY min(coalesce(lease_expires_at, scheduled_at))
+		LIMIT $3`, now, runID, limit))
 }
 
 func (e *Engine) expireLeasesIn(ctx context.Context, tx store.Conn, runID uuid.UUID) (requeued, dead int, err error) {
@@ -168,7 +146,7 @@ func (e *Engine) expireLeasesIn(ctx context.Context, tx store.Conn, runID uuid.U
 		return 0, len(tasks), nil
 	}
 
-	def, err := e.definitionForRun(ctx, tx, runID)
+	def, err := definitionForRun(ctx, tx, runID)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -275,7 +253,8 @@ func (e *Engine) deadLetterExpired(ctx context.Context, tx store.Conn, task Task
 // workers` without costing the worker anything.
 //
 // Each lost worker is a transaction of its own, in which it is asked again
-// whether the worker is silent.
+// whether the worker is silent. A worker's row is not waited for: whoever has it
+// is either the worker reporting itself or another sweep.
 func (e *Engine) sweepWorkers(ctx context.Context, runID *uuid.UUID) (suspect, lost int, err error) {
 	now, err := e.Now(ctx)
 	if err != nil {
@@ -288,37 +267,44 @@ func (e *Engine) sweepWorkers(ctx context.Context, runID *uuid.UUID) (suspect, l
 	conn := e.db.Conn()
 	tag, err := conn.Exec(ctx, `
 		UPDATE workers SET status = 'SUSPECT'
-		WHERE status = 'HEALTHY' AND last_heartbeat <= $1
-		  AND ($2::uuid IS NULL OR run_id = $2)`, suspectAfter, runID)
+		WHERE id IN (
+			SELECT id FROM workers
+			WHERE status = 'HEALTHY' AND last_heartbeat <= $1 AND ($2::uuid IS NULL OR run_id = $2)
+			FOR NO KEY UPDATE SKIP LOCKED
+		)`, suspectAfter, runID)
 	if err != nil {
 		return 0, 0, fmt.Errorf("engine: mark workers suspect: %w", store.Classify(err))
 	}
 	suspect = int(tag.RowsAffected())
 
-	rows, err := conn.Query(ctx, `
+	silent, err := store.Column[uuid.UUID](conn.Query(ctx, `
 		SELECT id FROM workers
 		WHERE status IN ('HEALTHY', 'SUSPECT') AND last_heartbeat <= $1
-		  AND ($2::uuid IS NULL OR run_id = $2)`, lostAfter, runID)
+		  AND ($2::uuid IS NULL OR run_id = $2)`, lostAfter, runID))
 	if err != nil {
-		return 0, 0, fmt.Errorf("engine: find lost workers: %w", store.Classify(err))
+		return suspect, 0, fmt.Errorf("engine: find lost workers: %w", err)
 	}
-	silent, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-	if err != nil {
-		return 0, 0, fmt.Errorf("engine: find lost workers: %w", store.Classify(err))
-	}
-	for _, id := range silent {
-		if err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
-			tag, err := tx.Exec(ctx, `
-				UPDATE workers SET status = 'LOST'
-				WHERE id = $1 AND status IN ('HEALTHY', 'SUSPECT') AND last_heartbeat <= $2`, id, lostAfter)
-			if err != nil || tag.RowsAffected() == 0 {
+	// One that has work in a busy run stays as it is for now. Its other leases do
+	// not depend on it: they run out by themselves.
+	_, err = eachInTurn(ctx, silent, e.timing.LeaseDuration/10, func(id uuid.UUID, wait time.Duration) error {
+		gone := false
+		err := e.db.InTxWaiting(ctx, wait, func(ctx context.Context, tx store.Conn) error {
+			var err error
+			if gone, err = writeOff(ctx, tx, id, WorkerLost, &lostAfter); err != nil || !gone {
 				return err
 			}
-			lost++
 			return e.dispossess(ctx, tx, id)
-		}); err != nil {
-			return 0, 0, fmt.Errorf("engine: mark worker %s lost: %w", id, err)
+		})
+		if err != nil {
+			return fmt.Errorf("mark worker %s lost: %w", id, err)
 		}
+		if gone {
+			lost++
+		}
+		return nil
+	})
+	if err != nil {
+		return suspect, lost, fmt.Errorf("engine: %w", err)
 	}
 	return suspect, lost, nil
 }

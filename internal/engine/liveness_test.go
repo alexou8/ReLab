@@ -115,7 +115,7 @@ func TestAWorkerThatIsGoneHoldsNothing(t *testing.T) {
 			}
 			leave(f, gone)
 
-			renewed, err := f.eng.RenewLease(f.ctx, gone, []engine.Lease{claimed[0].Lease()})
+			renewed, _, err := f.eng.RenewLease(f.ctx, gone, []engine.Lease{claimed[0].Lease()})
 			if !errors.Is(err, engine.ErrWorkerLost) || len(renewed) != 0 {
 				t.Errorf("it renewed %v (%v), want ErrWorkerLost", renewed, err)
 			}

@@ -25,6 +25,10 @@ var (
 	// ErrSerialization reports a serialization failure or deadlock. The caller
 	// may retry the whole transaction.
 	ErrSerialization = errors.New("serialization failure")
+	// ErrLockTimeout reports that somebody else kept a lock for longer than the
+	// transaction was prepared to wait. Nothing was changed, and the caller may
+	// run the whole transaction again.
+	ErrLockTimeout = errors.New("lock not available in time")
 )
 
 // PostgreSQL SQLSTATE codes, see appendix A of the PostgreSQL manual.
@@ -34,6 +38,7 @@ const (
 	sqlStateCheckViolation      = "23514"
 	sqlStateSerializationFail   = "40001"
 	sqlStateDeadlockDetected    = "40P01"
+	sqlStateLockNotAvailable    = "55P03"
 )
 
 // ConstraintError names the constraint that a write violated. Recovery logic
@@ -85,6 +90,8 @@ func sentinelFor(code string) error {
 		return ErrCheckViolation
 	case sqlStateSerializationFail, sqlStateDeadlockDetected:
 		return ErrSerialization
+	case sqlStateLockNotAvailable:
+		return ErrLockTimeout
 	default:
 		return nil
 	}

@@ -32,7 +32,7 @@ var actions = map[string]func(f *fixture, worker uuid.UUID, task engine.ClaimedT
 		return f.eng.CompleteTask(f.ctx, worker, task.Task, engine.Outcome{Err: errors.New("no")})
 	},
 	"renew": func(f *fixture, worker uuid.UUID, task engine.ClaimedTask) error {
-		renewed, err := f.eng.RenewLease(f.ctx, worker, []engine.Lease{task.Lease()})
+		renewed, _, err := f.eng.RenewLease(f.ctx, worker, []engine.Lease{task.Lease()})
 		if err == nil && len(renewed) == 0 {
 			err = engine.ErrLeaseLost
 		}

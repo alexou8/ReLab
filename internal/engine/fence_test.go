@@ -90,7 +90,7 @@ func TestAWorkerWithoutItsLeaseChangesNothing(t *testing.T) {
 			return f.eng.CompleteTask(f.ctx, worker, task.Task, engine.Outcome{Err: errors.New("no")})
 		}},
 		"renew": {true, func(f *fixture, worker uuid.UUID, task engine.ClaimedTask) error {
-			renewed, err := f.eng.RenewLease(f.ctx, worker, []engine.Lease{task.Lease()})
+			renewed, _, err := f.eng.RenewLease(f.ctx, worker, []engine.Lease{task.Lease()})
 			if err == nil && len(renewed) == 0 {
 				err = engine.ErrLeaseLost
 			}
@@ -135,6 +135,7 @@ func TestACompletionWaitsForTheSweepThatDecidesIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	sweep := f.begin()
+	sweep.exec(`SELECT 1 FROM workers WHERE id = $1 FOR UPDATE`, worker)
 	sweep.exec(`UPDATE workers SET status = 'LOST' WHERE id = $1`, worker)
 	sweep.exec(`UPDATE tasks SET lease_expires_at = now() WHERE worker_id = $1`, worker)
 
@@ -176,7 +177,7 @@ steps:
 		t.Fatal(err)
 	}
 	second := f.claimOne(worker, run)
-	renewed, err := f.eng.RenewLease(f.ctx, worker, []engine.Lease{first.Lease(), second.Lease()})
+	renewed, _, err := f.eng.RenewLease(f.ctx, worker, []engine.Lease{first.Lease(), second.Lease()})
 	if err != nil || !slices.Equal(renewed, []engine.Lease{second.Lease()}) {
 		t.Errorf("renewed %v (%v), want only %v", renewed, err, second.Lease())
 	}

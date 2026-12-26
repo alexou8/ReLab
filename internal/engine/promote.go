@@ -30,17 +30,15 @@ func (e *Engine) promoteDueRetries(ctx context.Context, runID *uuid.UUID, limit 
 		return 0, fmt.Errorf("engine: promote due retries: %w", err)
 	}
 	promoted := 0
-	for _, id := range due {
-		if promoted == limit {
-			break
+	err = e.recoverRuns(ctx, due, func(ctx context.Context, tx store.Conn, run uuid.UUID) (func(), error) {
+		if promoted >= limit {
+			return func() {}, nil
 		}
-		if err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
-			n, err := e.promoteIn(ctx, tx, id, limit-promoted)
-			promoted += n
-			return err
-		}); err != nil {
-			return 0, fmt.Errorf("engine: promote due retries of run %s: %w", id, err)
-		}
+		n, err := e.promoteIn(ctx, tx, run, limit-promoted)
+		return func() { promoted += n }, err
+	})
+	if err != nil {
+		return promoted, fmt.Errorf("engine: promote due retries: %w", err)
 	}
 	return promoted, nil
 }

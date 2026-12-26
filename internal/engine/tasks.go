@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/alexou8/relab/internal/event"
 	"github.com/alexou8/relab/internal/retry"
@@ -77,8 +76,8 @@ const claimable = `
 	              OR (r.scenario_name = $4 AND r.scenario_hash = $5))))`
 
 const (
-	// claimWindow is how many of the oldest tasks a claim looks at to find runs
-	// that nobody is busy with.
+	// claimWindow is how many of the oldest tasks a claim looks at first to find
+	// runs that nobody is busy with.
 	claimWindow = 64
 	// claimTries bounds how often a claim that waited for a run, and then found
 	// its tasks taken, looks again.
@@ -88,42 +87,55 @@ const (
 // claim is the shared implementation. The scope is a set of parameters of one
 // condition rather than a query each, so every path takes the same locks in the
 // same order.
+//
+// When there is nothing to claim but from busy runs it waits, for at most a lease
+// duration, and looks for other work each time its patience runs out.
 func (e *Engine) claim(ctx context.Context, workerID uuid.UUID, scope claimScope, limit int) ([]ClaimedTask, error) {
 	if limit <= 0 {
 		return nil, nil
 	}
-	var claimed []ClaimedTask
-	for range claimTries {
-		beaten := false
-		err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
+	until := time.Now().Add(e.timing.LeaseDuration)
+	for tries := 0; tries < claimTries; {
+		var claimed []ClaimedTask
+		waited := false
+		err := e.db.InTxWaiting(ctx, patience, func(ctx context.Context, tx store.Conn) error {
 			if err := holdWorker(ctx, tx, workerID); err != nil {
 				return err
 			}
-			runs, waited, err := e.lockClaimableRuns(ctx, tx, workerID, scope, limit)
+			runs, waits, err := e.lockClaimableRuns(ctx, tx, workerID, scope, limit)
 			if err != nil || len(runs) == 0 {
 				return err
 			}
+			waited = waits
 			claimed, err = e.claimFrom(ctx, tx, workerID, scope, runs, limit)
-			beaten = waited && len(claimed) == 0
 			return err
 		})
-		if err != nil {
+		switch {
+		case errors.Is(err, store.ErrLockTimeout) && ctx.Err() == nil:
+			if !time.Now().Before(until) {
+				return nil, nil
+			}
+		case err != nil:
 			return nil, fmt.Errorf("engine: claim tasks for worker %s: %w", workerID, err)
-		}
-		if !beaten {
-			break
+		case waited && len(claimed) == 0:
+			// Whoever was there first took what this one came for.
+			tries++
+		default:
+			return claimed, nil
 		}
 	}
-	return claimed, nil
+	return nil, nil
 }
 
 // lockClaimableRuns takes the runs a claim is going to take tasks from, those of
 // the oldest tasks first.
 //
 // It steps over the runs somebody else is busy with, so that claimers divide the
-// queue instead of forming one. Only when that leaves nothing does it wait, for
-// the run of the oldest task, and reports that it did: whoever was there first
-// may have taken what this one came for.
+// queue instead of forming one. The oldest tasks usually do to find a run, but
+// they may all belong to busy ones, and then the whole queue is looked through:
+// a run with many tasks must not stand in front of the others. Only when that
+// leaves nothing either does it wait, for the run of the oldest task, and reports
+// that it did.
 func (e *Engine) lockClaimableRuns(ctx context.Context, tx store.Conn, workerID uuid.UUID,
 	scope claimScope, limit int) (runs []uuid.UUID, waited bool, err error) {
 	now, err := e.timeIn(ctx, tx)
@@ -131,34 +143,34 @@ func (e *Engine) lockClaimableRuns(ctx context.Context, tx store.Conn, workerID 
 		return nil, false, err
 	}
 	args := []any{now, workerID, scope.runID, scope.scenario, scope.scenarioHash}
-	const free = `
-		SELECT r.id
-		FROM runs r
-		JOIN (
-			SELECT run_id, min(scheduled_at) AS oldest
-			FROM (
-				SELECT t.run_id, t.scheduled_at
-				FROM tasks t
-				JOIN runs r ON r.id = t.run_id
-				JOIN workers w ON w.id = $2
-				WHERE ` + claimable + `
-				ORDER BY t.scheduled_at
-				LIMIT $6
-			) due
-			GROUP BY run_id
-		) waiting ON waiting.run_id = r.id
-		ORDER BY waiting.oldest
-		LIMIT $7
-		FOR NO KEY UPDATE OF r SKIP LOCKED`
-	rows, err := tx.Query(ctx, free, append(args, max(limit, claimWindow), limit)...)
-	if err != nil {
-		return nil, false, fmt.Errorf("find runs to claim from: %w", err)
+	free := func(window *int) ([]uuid.UUID, error) { // LIMIT NULL is no limit
+		runs, err := store.Column[uuid.UUID](tx.Query(ctx, `
+			SELECT r.id
+			FROM runs r
+			JOIN (
+				SELECT run_id, min(scheduled_at) AS oldest
+				FROM (
+					SELECT t.run_id, t.scheduled_at
+					FROM tasks t
+					JOIN runs r ON r.id = t.run_id
+					JOIN workers w ON w.id = $2
+					WHERE `+claimable+`
+					ORDER BY t.scheduled_at
+					LIMIT $6
+				) due
+				GROUP BY run_id
+			) waiting ON waiting.run_id = r.id
+			ORDER BY waiting.oldest
+			LIMIT $7
+			FOR NO KEY UPDATE OF r SKIP LOCKED`, append(args, window, limit)...))
+		if err != nil {
+			return nil, fmt.Errorf("find runs to claim from: %w", err)
+		}
+		return runs, nil
 	}
-	if runs, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID]); err != nil {
-		return nil, false, fmt.Errorf("find runs to claim from: %w", store.Classify(err))
-	}
-	if len(runs) > 0 {
-		return runs, false, nil
+	window := max(limit, claimWindow)
+	if runs, err = free(&window); err != nil || len(runs) > 0 {
+		return runs, false, err
 	}
 
 	var busy uuid.UUID
@@ -175,6 +187,9 @@ func (e *Engine) lockClaimableRuns(ctx context.Context, tx store.Conn, workerID 
 	}
 	if err != nil {
 		return nil, false, fmt.Errorf("find a run to claim from: %w", err)
+	}
+	if runs, err = free(nil); err != nil || len(runs) > 0 {
+		return runs, false, err
 	}
 	if _, err := lockRun(ctx, tx, busy); err != nil {
 		return nil, false, err
@@ -252,7 +267,7 @@ func (e *Engine) hydrate(ctx context.Context, tx store.Conn, task Task, leaseUnt
 		Scan(&workflowID); err != nil {
 		return ClaimedTask{}, fmt.Errorf("read run %s: %w", task.RunID, store.Classify(err))
 	}
-	def, err := e.resolveDefinition(ctx, workflowID)
+	def, err := definition(ctx, tx, workflowID)
 	if err != nil {
 		return ClaimedTask{}, err
 	}
@@ -317,7 +332,7 @@ func dependencyOutputs(ctx context.Context, conn store.Conn, runID uuid.UUID, de
 // violates the primary key and it gets ErrConcurrentAttempt instead of running
 // the handler.
 func (e *Engine) StartTask(ctx context.Context, workerID uuid.UUID, task Task, handler string) error {
-	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
+	err := e.inTx(ctx, func(ctx context.Context, tx store.Conn) error {
 		now, err := e.held(leaseOf(task), workerID)(ctx, tx)
 		if err != nil {
 			return fmt.Errorf("start task: %w", err)

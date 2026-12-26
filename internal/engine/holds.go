@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -24,6 +25,9 @@ type hold struct {
 	runID  uuid.UUID
 	cancel context.CancelCauseFunc
 	stage  stage
+	// due is when the attempt should be over at the latest. It moves when the
+	// task is delivered again.
+	due time.Time
 }
 
 // stage is how far an attempt has come, as far as its lease is concerned.
@@ -44,10 +48,10 @@ const (
 func newHolds() *holds { return &holds{byLease: map[Lease]*hold{}} }
 
 // add takes an attempt on. remove is for whoever added it, once.
-func (h *holds) add(lease Lease, runID uuid.UUID, cancel context.CancelCauseFunc) (entry *hold, remove func()) {
+func (h *holds) add(lease Lease, runID uuid.UUID, due time.Time, cancel context.CancelCauseFunc) (entry *hold, remove func()) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	entry = &hold{runID: runID, cancel: cancel}
+	entry = &hold{runID: runID, cancel: cancel, due: due}
 	if h.stopped != nil {
 		cancel(h.stopped)
 	}
@@ -63,6 +67,29 @@ func (h *holds) reach(entry *hold, s stage) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	entry.stage = s
+}
+
+// expect says when an attempt that is delivered now should be over.
+func (h *holds) expect(lease Lease, due time.Time) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if entry := h.byLease[lease]; entry != nil {
+		entry.due = due
+	}
+}
+
+// due returns when the last of the attempts here should be over, or the zero time
+// if there is none.
+func (h *holds) due() time.Time {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var last time.Time
+	for _, entry := range h.byLease {
+		if entry.due.After(last) {
+			last = entry.due
+		}
+	}
+	return last
 }
 
 // lost stops an attempt whose lease could not be renewed, if it still is at the

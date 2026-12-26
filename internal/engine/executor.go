@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"runtime/debug"
-	"slices"
 	"sync"
 	"time"
 
@@ -89,15 +88,21 @@ func (x *Executor) WithFaults(source FaultSource) *Executor {
 // Active is how many attempts the executor is executing.
 func (x *Executor) Active() int { return len(x.holds.leases()) }
 
+// Due is when the attempts in execution should all be over, by their own
+// timeouts. It is the zero time when there are none, and moves when a task is
+// delivered to its handler again. A handler that ignores its context, or an
+// outcome that cannot be stored, can make an attempt take longer.
+func (x *Executor) Due() time.Time { return x.holds.due() }
+
 // Stop cancels every attempt in execution and any taken on later. It is for a
 // process that has no business executing any more, and does not wait: a handler
 // is free to ignore its context.
 func (x *Executor) Stop(cause error) { x.holds.stop(cause) }
 
 // Renew extends the leases of the attempts in execution and stops those whose
-// lease is gone. An error leaves them running: the database being unreachable
-// is not proof that the leases are lost, and if they are, storing the outcome
-// will say so.
+// lease is gone. An error leaves them running, and so does a run that is busy:
+// neither is proof that the leases are lost, and if they are, storing the
+// outcome will say so.
 //
 // An attempt whose outcome is recorded has no lease. If it is still being
 // delivered again, it is stopped when its run has been cancelled.
@@ -113,17 +118,17 @@ func (x *Executor) Renew(ctx context.Context) error {
 	if len(leases) == 0 {
 		return nil
 	}
-	renewed, err := x.engine.RenewLease(ctx, x.workerID, leases)
-	if err != nil {
-		return err
-	}
-	for _, lease := range leases {
-		if !slices.Contains(renewed, lease) && x.holds.lost(lease) {
+	renewed, lost, err := x.engine.RenewLease(ctx, x.workerID, leases)
+	for _, lease := range lost {
+		if x.holds.lost(lease) {
 			x.log.WarnContext(ctx, "lease lost; cancelling the task",
 				"task_id", lease.TaskID, "attempt", lease.Attempt)
 		}
 	}
-	return nil
+	if busy := len(leases) - len(renewed) - len(lost); err == nil && ctx.Err() == nil && busy > 0 {
+		x.log.WarnContext(ctx, "leases not renewed yet: their runs are busy", "leases", busy)
+	}
+	return err
 }
 
 // The trigger points the executor evaluates. They are strings here rather than
@@ -162,6 +167,7 @@ func (x *Executor) deliver(ctx context.Context, handler sdk.Handler, claimed Cla
 		task: claimed.Task, workerID: x.workerID, may: may,
 		points: func(ctx context.Context) (TriggerPoints, error) { return x.pointsFor(ctx, claimed.RunID) },
 	}
+	x.holds.expect(claimed.Lease(), time.Now().Add(claimed.Timeout))
 	outcome := x.invoke(ctx, handler, sdk.NewTaskContext(claimed.RunID, claimed.Task.Name,
 		claimed.Task.Attempt, x.workerID, claimed.Inputs, effects), claimed)
 	// Outside the handler's timeout, and before the task is acknowledged: the
@@ -181,7 +187,7 @@ func (x *Executor) deliver(ctx context.Context, handler sdk.Handler, claimed Cla
 func (x *Executor) Execute(ctx context.Context, claimed ClaimedTask) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	entry, remove := x.holds.add(claimed.Lease(), claimed.RunID, cancel)
+	entry, remove := x.holds.add(claimed.Lease(), claimed.RunID, time.Now().Add(claimed.Timeout), cancel)
 	defer remove()
 
 	err := x.execute(ctx, claimed, entry)
@@ -481,7 +487,7 @@ const finishTimeout = 5 * time.Second
 func (l *ledger) measured(ctx context.Context, key string, protected bool,
 	fn func(context.Context) (any, error)) (any, error) {
 	var id uuid.UUID
-	err := l.engine.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
+	err := l.engine.inTx(ctx, func(ctx context.Context, tx store.Conn) error {
 		if _, err := l.may(ctx, tx); err != nil {
 			return err
 		}

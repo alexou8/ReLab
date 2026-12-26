@@ -105,11 +105,14 @@ var ErrWorkerLost = fmt.Errorf("worker has been declared lost and its leases rel
 //
 // The lock is what makes the check mean something. A sweep that has written the
 // worker off and not yet committed would otherwise be invisible, and a renewal
-// arriving then would undo the release of its leases. Shared, because a worker
-// claims and renews at the same time.
+// arriving then would undo the release of its leases.
+//
+// It is the weakest lock there is, which writeOff conflicts with and an ordinary
+// update does not. The holder may go on to wait for a run, and the worker has to
+// be able to report itself meanwhile, or it would be written off for waiting.
 func holdWorker(ctx context.Context, tx store.Conn, workerID uuid.UUID) error {
 	var status WorkerStatus
-	if err := tx.QueryRow(ctx, `SELECT status FROM workers WHERE id = $1 FOR SHARE`,
+	if err := tx.QueryRow(ctx, `SELECT status FROM workers WHERE id = $1 FOR KEY SHARE`,
 		workerID).Scan(&status); err != nil {
 		return fmt.Errorf("read worker %s: %w", workerID, store.Classify(err))
 	}
@@ -117,6 +120,23 @@ func holdWorker(ctx context.Context, tx store.Conn, workerID uuid.UUID) error {
 		return ErrWorkerLost
 	}
 	return nil
+}
+
+// writeOff ends a worker and reports whether there was one to end. If since is
+// given, a worker heard of later than that is left alone. It waits for whatever
+// the worker is in the middle of, see holdWorker, which an UPDATE by itself would
+// not.
+func writeOff(ctx context.Context, tx store.Conn, workerID uuid.UUID, as WorkerStatus, since *time.Time) (bool, error) {
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM workers WHERE id = $1 FOR UPDATE`, workerID); err != nil {
+		return false, fmt.Errorf("lock worker %s: %w", workerID, store.Classify(err))
+	}
+	tag, err := tx.Exec(ctx, `
+		UPDATE workers SET status = $2
+		WHERE id = $1 AND status IN ('HEALTHY', 'SUSPECT') AND ($3::timestamptz IS NULL OR last_heartbeat <= $3)`, workerID, as, since)
+	if err != nil {
+		return false, fmt.Errorf("mark worker %s %s: %w", workerID, as, store.Classify(err))
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 // ListWorkers returns the registered workers, most recently seen first.
@@ -159,17 +179,12 @@ func (e *Engine) ListWorkers(ctx context.Context) ([]Worker, error) {
 // process felt about it. A worker that finished its work before exiting — the
 // ordinary case — holds nothing and writes no events at all.
 func (e *Engine) RetireWorker(ctx context.Context, workerID uuid.UUID) error {
-	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
-		tag, err := tx.Exec(ctx, `
-			UPDATE workers SET status = 'STOPPED'
-			WHERE id = $1 AND status IN ('HEALTHY', 'SUSPECT')`, workerID)
-		if err != nil {
-			return fmt.Errorf("mark worker stopped: %w", err)
-		}
-		if tag.RowsAffected() == 0 {
+	err := e.inTx(ctx, func(ctx context.Context, tx store.Conn) error {
+		stopped, err := writeOff(ctx, tx, workerID, WorkerStopped, nil)
+		if err != nil || !stopped {
 			// Already LOST or already STOPPED. Either way there is nothing to
 			// retire, and nothing to release that the reaper has not released.
-			return nil
+			return err
 		}
 		return e.dispossess(ctx, tx, workerID)
 	})
@@ -188,7 +203,9 @@ func (e *Engine) RetireWorker(ctx context.Context, workerID uuid.UUID) error {
 func (e *Engine) CloseRunWorkers(ctx context.Context, runID uuid.UUID) error {
 	if _, err := e.db.Conn().Exec(ctx, `
 		UPDATE workers SET status = 'LOST'
-		WHERE run_id = $1 AND status IN ('HEALTHY', 'SUSPECT')`, runID); err != nil {
+		WHERE id IN (
+			SELECT id FROM workers WHERE run_id = $1 AND status IN ('HEALTHY', 'SUSPECT') FOR UPDATE
+		)`, runID); err != nil {
 		return fmt.Errorf("engine: close the workers of run %s: %w", runID, store.Classify(err))
 	}
 	return nil

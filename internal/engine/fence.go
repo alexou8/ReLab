@@ -17,7 +17,7 @@ import (
 // task of it, and nobody waits for a run while holding a task, so a cancellation
 // cannot meet a completion, a claim or a sweep coming the other way. A
 // transaction that needs several runs takes them in the order of their ids, or
-// without waiting.
+// without waiting. patience.go says how long anyone waits.
 //
 // The time is read only once the locks are held, and is the database's. A lease
 // is a promise about time made between processes that need not agree on it, and
@@ -68,7 +68,7 @@ func (e *Engine) RecordFault(ctx context.Context, runID uuid.UUID, taskName stri
 			return e.timeIn(ctx, tx)
 		}
 	}
-	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
+	err := e.inTx(ctx, func(ctx context.Context, tx store.Conn) error {
 		now, err := may(ctx, tx)
 		if err != nil {
 			return err
@@ -193,18 +193,25 @@ func (e *Engine) Now(ctx context.Context) (time.Time, error) {
 	return now, nil
 }
 
-// RenewLease extends the leases a worker holds, and returns the ones it
-// extended. The caller needs to know which are gone: executing work that has
-// been given to someone else burns capacity on a result that will be discarded.
+// RenewLease extends the leases a worker holds. It returns the ones it extended
+// and the ones that are gone: executing work that has been given to someone else
+// burns capacity on a result that will be discarded.
+//
+// A lease in neither list could not be decided, because its run was busy or, if
+// there is an error, because of that. It may be perfectly good. A busy run is
+// come back to until it is time to renew the others again.
 //
 // It returns ErrWorkerLost if the worker has been written off, whose leases were
 // released for others to take.
-func (e *Engine) RenewLease(ctx context.Context, workerID uuid.UUID, leases []Lease) ([]Lease, error) {
-	renewed := make([]Lease, 0, len(leases))
-	for _, lease := range leases {
-		// One transaction each, so that a worker with tasks in many runs never
-		// holds one run while waiting for another.
-		err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
+func (e *Engine) RenewLease(ctx context.Context, workerID uuid.UUID, leases []Lease) (renewed, lost []Lease, err error) {
+	writtenOff := false
+	// One transaction each, so that a worker with tasks in many runs never holds
+	// one run while waiting for another.
+	_, err = eachInTurn(ctx, leases, e.timing.LeaseRenewInterval, func(lease Lease, wait time.Duration) error {
+		if writtenOff {
+			return nil
+		}
+		err := e.db.InTxWaiting(ctx, wait, func(ctx context.Context, tx store.Conn) error {
 			now, err := e.held(lease, workerID)(ctx, tx)
 			if err != nil {
 				return err
@@ -216,9 +223,16 @@ func (e *Engine) RenewLease(ctx context.Context, workerID uuid.UUID, leases []Le
 		switch {
 		case err == nil:
 			renewed = append(renewed, lease)
-		case errors.Is(err, ErrWorkerLost) || !errors.Is(err, ErrLeaseLost):
-			return nil, fmt.Errorf("engine: renew leases for worker %s: %w", workerID, err)
+		case errors.Is(err, ErrWorkerLost):
+			writtenOff = true
+		case errors.Is(err, ErrLeaseLost):
+			lost = append(lost, lease)
+			return nil
 		}
+		return err
+	})
+	if err != nil {
+		err = fmt.Errorf("engine: renew leases for worker %s: %w", workerID, err)
 	}
-	return renewed, nil
+	return renewed, lost, err
 }

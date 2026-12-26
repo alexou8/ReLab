@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"context"
 	"crypto/rand"
 	"encoding/binary"
 	"fmt"
@@ -12,7 +11,6 @@ import (
 
 	"github.com/alexou8/relab/internal/config"
 	"github.com/alexou8/relab/internal/store"
-	"github.com/alexou8/relab/internal/workflow"
 )
 
 // Engine is the single writer for run and task state.
@@ -88,9 +86,4 @@ func NewSeed() (int64, error) {
 // Handlers append their own operation name; see sdk.IdempotencyKey.
 func idempotencyPrefix(runID uuid.UUID, taskName string) string {
 	return runID.String() + ":" + taskName
-}
-
-// resolveDefinition parses the stored definition for a run.
-func (e *Engine) resolveDefinition(ctx context.Context, workflowID uuid.UUID) (*workflow.Definition, error) {
-	return e.Definition(ctx, workflowID)
 }

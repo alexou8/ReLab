@@ -103,8 +103,12 @@ func (e *Engine) WorkflowByName(ctx context.Context, name string, version int) (
 
 // WorkflowByID returns a registered definition by id.
 func (e *Engine) WorkflowByID(ctx context.Context, id uuid.UUID) (Workflow, error) {
+	return workflowByID(ctx, e.db.Conn(), id)
+}
+
+func workflowByID(ctx context.Context, conn store.Conn, id uuid.UUID) (Workflow, error) {
 	var wf Workflow
-	err := e.db.Conn().QueryRow(ctx,
+	err := conn.QueryRow(ctx,
 		`SELECT `+workflowColumns+` FROM workflows WHERE id = $1`, id).Scan(
 		&wf.ID, &wf.Name, &wf.Version, &wf.YAML, &wf.Hash, &wf.CreatedAt)
 	if err != nil {
@@ -116,7 +120,14 @@ func (e *Engine) WorkflowByID(ctx context.Context, id uuid.UUID) (Workflow, erro
 // Definition parses a stored workflow back into a Definition. The stored YAML
 // is the canonical form, so this round trips.
 func (e *Engine) Definition(ctx context.Context, id uuid.UUID) (*workflow.Definition, error) {
-	wf, err := e.WorkflowByID(ctx, id)
+	return definition(ctx, e.db.Conn(), id)
+}
+
+// definition reads with the connection it is given. A transaction has to pass its
+// own: one that asked the pool for another would wait, locks in hand, for a
+// connection that those waiting for its locks may have.
+func definition(ctx context.Context, conn store.Conn, id uuid.UUID) (*workflow.Definition, error) {
+	wf, err := workflowByID(ctx, conn, id)
 	if err != nil {
 		return nil, err
 	}

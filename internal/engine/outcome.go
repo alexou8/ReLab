@@ -33,12 +33,12 @@ import (
 // The outcome is dated by the guard, after every wait: whoever asks what had
 // succeeded by a deadline must not be told of something that had not.
 func (e *Engine) CompleteTask(ctx context.Context, workerID uuid.UUID, task Task, outcome Outcome) error {
-	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
+	err := e.inTx(ctx, func(ctx context.Context, tx store.Conn) error {
 		now, err := e.held(leaseOf(task), workerID)(ctx, tx)
 		if err != nil {
 			return err
 		}
-		def, err := e.definitionForRun(ctx, tx, task.RunID)
+		def, err := definitionForRun(ctx, tx, task.RunID)
 		if err != nil {
 			return err
 		}
@@ -388,12 +388,12 @@ func (e *Engine) recordArtifacts(ctx context.Context, tx store.Conn, task Task,
 	return refs, nil
 }
 
-func (e *Engine) definitionForRun(ctx context.Context, tx store.Conn, runID uuid.UUID) (*workflow.Definition, error) {
+func definitionForRun(ctx context.Context, tx store.Conn, runID uuid.UUID) (*workflow.Definition, error) {
 	var workflowID uuid.UUID
 	if err := tx.QueryRow(ctx, `SELECT workflow_id FROM runs WHERE id = $1`, runID).Scan(&workflowID); err != nil {
 		return nil, fmt.Errorf("read run %s: %w", runID, store.Classify(err))
 	}
-	return e.resolveDefinition(ctx, workflowID)
+	return definition(ctx, tx, workflowID)
 }
 
 // errorMaxLen bounds what is stored in tasks.error and in a TASK_FAILED
@@ -420,7 +420,7 @@ func nullJSON(raw []byte) any {
 // repeat of an effect that had already happened.
 func (e *Engine) appendSideEffectSkipped(ctx context.Context, task Task, key string,
 	may guard) error {
-	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
+	err := e.inTx(ctx, func(ctx context.Context, tx store.Conn) error {
 		now, err := may(ctx, tx)
 		if err != nil {
 			return err

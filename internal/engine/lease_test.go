@@ -346,7 +346,7 @@ func TestRenewLeaseOnlyRenewsWhatTheWorkerStillHolds(t *testing.T) {
 	}
 	id := claimed[0].Lease()
 
-	renewed, err := f.eng.RenewLease(f.ctx, owner, []engine.Lease{id})
+	renewed, _, err := f.eng.RenewLease(f.ctx, owner, []engine.Lease{id})
 	if err != nil {
 		t.Fatalf("renew: %v", err)
 	}
@@ -354,7 +354,7 @@ func TestRenewLeaseOnlyRenewsWhatTheWorkerStillHolds(t *testing.T) {
 		t.Fatalf("the owner renewed %v, want just %v", renewed, id)
 	}
 
-	renewed, err = f.eng.RenewLease(f.ctx, other, []engine.Lease{id})
+	renewed, _, err = f.eng.RenewLease(f.ctx, other, []engine.Lease{id})
 	if err != nil {
 		t.Fatalf("renew as another worker: %v", err)
 	}

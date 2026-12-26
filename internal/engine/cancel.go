@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/alexou8/relab/internal/event"
 	"github.com/alexou8/relab/internal/store"
@@ -29,6 +28,8 @@ var ErrRunFinished = fmt.Errorf("run has already reached a terminal state")
 // have one in-flight handler running for up to its remaining timeout. Its
 // result is discarded.
 func (e *Engine) CancelRun(ctx context.Context, runID uuid.UUID, reason string) error {
+	// It keeps its place in the queue for the run, unlike everything else that
+	// asks for one: whoever wants a run stopped comes before what goes on in it.
 	err := e.db.InTx(ctx, func(ctx context.Context, tx store.Conn) error {
 		// Lock the run first so two concurrent cancellations, or a cancellation
 		// racing a task completion, serialise rather than interleaving.
@@ -90,14 +91,10 @@ func (e *Engine) CancelRun(ctx context.Context, runID uuid.UUID, reason string) 
 
 // cancelledAmong returns those of the runs that have been cancelled.
 func (e *Engine) cancelledAmong(ctx context.Context, runs []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := e.db.Conn().Query(ctx,
-		`SELECT id FROM runs WHERE id = ANY($1) AND status = 'CANCELLED'`, runs)
+	cancelled, err := store.Column[uuid.UUID](e.db.Conn().Query(ctx,
+		`SELECT id FROM runs WHERE id = ANY($1) AND status = 'CANCELLED'`, runs))
 	if err != nil {
-		return nil, fmt.Errorf("engine: look for cancelled runs: %w", store.Classify(err))
-	}
-	cancelled, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-	if err != nil {
-		return nil, fmt.Errorf("engine: look for cancelled runs: %w", store.Classify(err))
+		return nil, fmt.Errorf("engine: look for cancelled runs: %w", err)
 	}
 	return cancelled, nil
 }
